@@ -1257,7 +1257,11 @@ function stopPlayback(finished=false){
   playState.playing = false; playState.paused = false;
   cancelAnimationFrame(playState.rafId);
   document.getElementById('btnPlay').textContent = '▶ 하이라이트 미리 재생 (22초)';
-  if (!finished){ document.getElementById('progressBar').style.width = '0%'; document.getElementById('playInfo').textContent = '정지 표 미리보기'; }
+  if (!finished){
+    document.getElementById('progressBar').style.width = '0%';
+    document.getElementById('playTime').textContent = `0.0 / ${TOTAL_DUR().toFixed(1)}초`;
+    document.getElementById('playInfo').textContent = '정지 표 미리보기';
+  }
 }
 
 /* 내보내기용 오프스크린 렌더 (가이드 오버레이 없음) */
@@ -1652,8 +1656,9 @@ function toast(msg){
 /* 이벤트 연결 */
 function bindEvents(){
   document.getElementById('dateInput').addEventListener('change', e => {
-    if (!e.target.value) return;
-    state.date = e.target.value;
+    const v = String(e.target.value || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { e.target.value = state.date; return; }
+    state.date = v;
     refreshRowBadges();
     renderPreview();
   });
