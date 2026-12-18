@@ -238,7 +238,7 @@
         <div class="progress"><i id="videoProgress"></i></div>
         <span class="playinfo" id="videoRemain" style="min-width:96px;text-align:right">55.0초 남음</span>
       </div>
-      <div class="video-hint">화면이 꺼지지 않게 55초만 유지해 주세요 — 녹화가 끝나면 영상 파일이 자동으로 저장되고, 📤 파일 공유로 유튜브 앱에 바로 넘길 수 있어요.</div>
+      <div class="video-hint" id="videoHint">기본 '자동(고속 MP4)'은 실시간 녹화 없이 한 번에 55초 영상을 인코딩해 저장합니다. 끝나면 파일이 자동으로 저장되고, 📤 파일 공유로 유튜브 앱에 바로 넘길 수 있어요.</div>
       <div class="playinfo" id="videoStatus" style="margin-top:4px">녹화 준비 중…</div>
       <div class="video-download" id="videoDownloadWrap" hidden>
         <div class="playrow">
@@ -252,11 +252,11 @@
       <button class="btn primary" id="btnPng">⬇ preview.png (1080×1920)</button>
       <button class="btn" id="btnJson">⬇ fortunes_YYYY-MM-DD.json</button>
       <button class="btn" id="btnTheme">⬇ theme.json</button>
-      <button class="btn primary" id="btnVideo" title="브라우저에서 55초(1080×1920, 30fps) 쇼츠 영상을 만들어 MP4/WebM 파일로 바로 저장합니다">🎬 영상 만들기 (55초)</button>
-      <label class="video-format" title="모바일(안드로이드)에서는 WebM이 안정적입니다. MP4는 PC 데스크톱에서 권장하며, 실패하면 WebM으로 자동 전환합니다.">형식
-        <select id="videoFormat" aria-label="녹화 영상 형식">
-          <option value="webm">모바일 안정(WebM)</option>
-          <option value="mp4">MP4 시도</option>
+      <button class="btn primary" id="btnVideo" title="브라우저에서 55초(1080×1920, 30fps) 쇼츠 영상을 고속 MP4(WebCodecs H.264/AAC)로 만들어 바로 저장합니다 (미지원 브라우저는 호환 녹화 WebM)">🎬 영상 만들기 (55초)</button>
+      <label class="video-format" title="자동(고속 MP4): WebCodecs로 실시간 녹화 없이 H.264/AAC MP4를 한 번에 생성합니다(미지원 환경은 자동으로 호환 녹화 WebM 폴백). 호환 녹화(WebM): 실시간 MediaRecorder 녹화.">형식
+        <select id="videoFormat" aria-label="영상 생성 형식">
+          <option value="auto">자동(고속 MP4)</option>
+          <option value="compat">호환 녹화(WebM)</option>
         </select>
       </label>
       <button class="btn primary" id="btnCopyTitle" type="button" title="유튜브 제목만 클립보드에 복사합니다 (날짜 자동 반영)">📌 제목 복사</button>
@@ -289,6 +289,8 @@
 
 <div class="toast" id="toast"></div>
 
+<!-- mp4-muxer 5.1.3 (로컬 번들 — 외부 CDN 장애 없이 GitHub Pages에서 직접 로드) -->
+<script src="./vendor/mp4-muxer.min.js"></script>
 <script>
 "use strict";
 /* =========================================================================
@@ -1640,7 +1642,10 @@ function downloadPng(){
 
 /* =========================================================================
    7-B. 브라우저에서 55초 쇼츠 영상 만들기
-        (오프스크린 1080×1920 캔버스 + Web Audio 믹싱 + MediaRecorder)
+        · 기본: 비실시간 고속 MP4 (WebCodecs VideoEncoder + AudioEncoder +
+          OfflineAudioContext + mp4-muxer) — 7-C 참고
+        · 폴백: 실시간 MediaRecorder 녹화 (오프스크린 1080×1920 캔버스 +
+          Web Audio 믹싱 + MediaRecorder)
    ========================================================================= */
 const VIDEO_FPS = 30;
 const VIDEO_TIMESLICE_MS = 1000;   // 1초마다 청크를 받아 유실 방지
@@ -1650,7 +1655,7 @@ const VIDEO_WEBM_MIMES_V = ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'v
 const VIDEO_MP4_MIMES_A = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E', 'video/mp4'];
 const VIDEO_MP4_MIMES_V = ['video/mp4;codecs=avc1.42E01E', 'video/mp4'];
 function isMobileUA(){ return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ''); }
-function defaultVideoFormat(){ return isMobileUA() ? 'webm' : 'mp4'; }
+function defaultVideoFormat(){ return 'auto'; } // 자동(고속 MP4) — WebCodecs 미지원 환경은 자동으로 호환 녹화(WebM) 폴백
 function isMp4Mime(m){ return /^video\/mp4/i.test(String(m || '')); }
 function buildVideoMimeCandidates(format, hasAudio){
   // 모바일 안정(WebM): WebM만 사용. MP4 시도: MP4 먼저 → 실패하면 WebM으로 폴백.
@@ -1751,6 +1756,7 @@ function scheduleVideoAudio(audio, t0){
 }
 const videoState = {
   recording:false, finishing:false, cancelled:false, error:false, pendingRetry:false, retryCount:0, session:0, stopHandledSession:0,
+  mode:'', videoEncoder:null, audioEncoder:null,
   rafId:0, intervalId:0, timerId:0,
   recorder:null, stream:null, audio:null, wakeLock:null, canvas:null, ctx:null,
   chunks:[], mimeUsed:'', startPerf:0, lastFrameIdx:-1, lastUiTenth:-1,
@@ -1766,11 +1772,14 @@ function stopVideoResources(){
     if (audio.sources) audio.sources.forEach(s => { try { s.stop(); } catch(e){} });
     try { if (audio.ctx && audio.ctx.state !== 'closed') audio.ctx.close().catch(() => {}); } catch(e){}
   }
+  try { if (videoState.videoEncoder && videoState.videoEncoder.state !== 'closed') videoState.videoEncoder.close(); } catch(e){}
+  try { if (videoState.audioEncoder && videoState.audioEncoder.state !== 'closed') videoState.audioEncoder.close(); } catch(e){}
+  videoState.videoEncoder = null; videoState.audioEncoder = null;
   try { if (videoState.stream) videoState.stream.getTracks().forEach(t => { try { t.stop(); } catch(e){} }); } catch(e){}
   if (videoState.wakeLock){ try { videoState.wakeLock.release(); } catch(e){} videoState.wakeLock = null; }
   try { if (videoState.canvas && videoState.canvas.parentNode) videoState.canvas.parentNode.removeChild(videoState.canvas); } catch(e){}
   videoState.audio = null; videoState.stream = null; videoState.recorder = null; videoState.canvas = null; videoState.ctx = null;
-  videoState.recording = false; videoState.finishing = false;
+  videoState.recording = false; videoState.finishing = false; videoState.mode = '';
   const btn = document.getElementById('btnVideo');
   if (btn) btn.textContent = '🎬 영상 만들기 (55초)';
 }
@@ -1785,18 +1794,42 @@ function failVideoStart(session, msg){
   document.getElementById('videoStatus').textContent = `영상 녹화를 시작하지 못했어요: ${msg}`;
   toast('영상 녹화를 시작하지 못했어요 — 다시 시도해 주세요');
 }
+let videoStartPending = false;
 async function startVideoRecording(){
   if (videoState.recording){ cancelVideoRecording(); return; }
+  if (videoStartPending) return;
+  videoStartPending = true;
+  try {
+    const fmtEl = document.getElementById('videoFormat');
+    const mode = (fmtEl && fmtEl.value === 'compat') ? 'compat' : 'auto';
+    // 자동(고속 MP4): WebCodecs(VideoEncoder + AudioEncoder + mp4-muxer) 지원 시 비실시간 인코딩
+    // typeof VideoEncoder === 'undefined'이거나 지원 코덱이 하나도 없을 때만 MediaRecorder 폴백
+    if (mode !== 'compat' && hasWebCodecsMp4()){
+      const videoPick = await pickFastVideoEncoderConfig();
+      if (videoPick){
+        const audioPick = await pickFastAudioEncoderConfig();
+        startFastMp4Encoding(videoPick, audioPick);
+        return;
+      }
+    }
+    startMediaRecorderRecording(mode === 'compat' ? 'compat' : 'auto-fallback');
+  } finally {
+    videoStartPending = false;
+  }
+}
+/* 기존 실시간 MediaRecorder 녹화 경로 (호환 녹화(WebM) · WebCodecs 미지원 폴백) */
+async function startMediaRecorderRecording(reason){
   if (pickVideoMime('webm', true) === null){
     toast('이 브라우저는 영상 녹화(MediaRecorder)를 지원하지 않아요. 최신 Chrome에서 열어 주세요.');
     return;
   }
   const fmtEl = document.getElementById('videoFormat');
-  const format = (fmtEl && fmtEl.value === 'mp4') ? 'mp4' : 'webm';
+  const format = 'webm';
   if (playState.playing){ stopPlayback(false); renderPreview(); }
 
   const mySession = ++videoState.session;
   videoState.recording = true;
+  videoState.mode = 'compat';
   videoState.cancelled = false;
   videoState.finishing = false;
   videoState.error = false;
@@ -1825,6 +1858,8 @@ async function startVideoRecording(){
   document.getElementById('videoProgress').style.width = '0%';
   document.getElementById('videoRemain').textContent = `${TOTAL_DUR().toFixed(1)}초 남음`;
   document.getElementById('videoStatus').textContent = '준비 중… (글꼴·오디오를 불러오는 중)';
+  const compatHint = document.getElementById('videoHint');
+  if (compatHint) compatHint.textContent = '호환 녹화(WebM) 모드 — 화면이 꺼지지 않게 55초만 유지해 주세요. 녹화가 끝나면 영상 파일이 자동으로 저장되고, 📤 파일 공유로 유튜브 앱에 바로 넘길 수 있어요.';
 
   // 화면 꺼짐 방지 (가능한 경우)
   if (navigator.wakeLock && typeof navigator.wakeLock.request === 'function'){
@@ -1917,7 +1952,7 @@ async function startVideoRecording(){
     if (!videoState.cancelled && used){
       if (isMp4Mime(used)){
         for (const m of [...VIDEO_MP4_MIMES_A, ...VIDEO_MP4_MIMES_V]) videoState.mimeSkip.add(m);
-        if (fmtEl) fmtEl.value = 'webm';
+        if (fmtEl) fmtEl.value = 'compat';
         videoDirectRender = true; // MP4 인코더 오류 뒤에는 캐시 drawImage 캡처가 깨질 수 있어 직접 그리기로 폴백
       } else {
         videoState.mimeSkip.add(used);
@@ -1942,7 +1977,7 @@ async function startVideoRecording(){
   videoState.startPerf = performance.now() + lead * 1000;
   const ext = videoExtForMime(videoState.mimeUsed);
   const audioNote = (audio && (audio.bgmBuf || audio.narBuf)) ? 'BGM·나레이션 포함' : '무음';
-  const codecNote = ext === 'mp4' ? 'MP4' : (format === 'mp4' ? 'WebM 자동 폴백' : 'WebM 안정') + (videoDirectRender ? ' · 호환 렌더' : '');
+  const codecNote = ext === 'mp4' ? 'MP4' : (reason === 'auto-fallback' ? 'WebM 폴백 (고속 MP4 미지원)' : 'WebM 호환 녹화') + (videoDirectRender ? ' · 호환 렌더' : '');
   document.getElementById('videoStatus').textContent = `● 녹화 중 (${ext.toUpperCase()} · ${codecNote} · ${audioNote}) — 55초 동안 이 화면을 그대로 유지해 주세요`;
   startVideoTicker(mySession);
 }
@@ -2006,6 +2041,17 @@ function finishVideoRecording(){
 function cancelVideoRecording(){
   videoState.cancelled = true;
   if (!videoState.recording) return;
+  if (videoState.mode === 'fast'){
+    // 고속 MP4(WebCodecs): 세션을 무효화해 인코딩 루프를 즉시 중단하고 인코더를 닫는다
+    videoState.session++;
+    stopVideoResources();
+    videoState.cancelled = false;
+    document.getElementById('videoProgress').style.width = '0%';
+    document.getElementById('videoRemain').textContent = `${TOTAL_DUR().toFixed(1)}초 남음`;
+    document.getElementById('videoStatus').textContent = '영상 생성을 취소했어요. 다시 만들려면 🎬 영상 만들기 버튼을 눌러 주세요.';
+    toast('영상 생성을 취소했어요');
+    return;
+  }
   if (videoState.recorder && videoState.recorder.state !== 'inactive'){
     finishVideoRecording();
   } else {
@@ -2054,7 +2100,7 @@ function handleVideoRecorderStop(){
       videoDirectRender = true; // 같은 페이지에서의 재녹화는 직접 그리기(호환 모드)로
       videoState.mimeSkip.add(mime);
       for (const m of [...VIDEO_MP4_MIMES_A, ...VIDEO_MP4_MIMES_V]) videoState.mimeSkip.add(m);
-      if (fmtEl) fmtEl.value = 'webm';
+      if (fmtEl) fmtEl.value = 'compat';
       document.getElementById('videoProgress').style.width = '0%';
       document.getElementById('videoRemain').textContent = `${total.toFixed(1)}초 남음`;
       statusEl.textContent = `⚠ ${msg} — 안정 코덱(WebM · 호환 렌더)으로 자동 전환해 처음부터 다시 녹화합니다…`;
@@ -2071,7 +2117,7 @@ function handleVideoRecorderStop(){
   if (hadError || !chunks.length){
     if (shouldRetry && videoState.retryCount < 3){
       videoState.retryCount++;
-      if (isMp4Mime(mime)){ videoDirectRender = true; if (fmtEl) fmtEl.value = 'webm'; }
+      if (isMp4Mime(mime)){ videoDirectRender = true; if (fmtEl) fmtEl.value = 'compat'; }
       document.getElementById('videoProgress').style.width = '0%';
       document.getElementById('videoRemain').textContent = `${total.toFixed(1)}초 남음`;
       statusEl.textContent = '이 브라우저에서 MP4 인코더가 동작하지 않아 WebM으로 자동 전환해 다시 녹화합니다…';
@@ -2110,6 +2156,312 @@ function handleVideoRecorderStop(){
   document.getElementById('videoRemain').textContent = '0.0초 남음';
   statusEl.textContent = `✓ 완료 — ${filename} (${mb}MB, ${ext.toUpperCase()})를 저장했어요. 유튜브에 바로 올리거나 📤 파일 공유로 넘겨 보세요!`;
   toast(`🎬 ${filename} 저장 완료! (55초 · ${ext.toUpperCase()} · ${mb}MB)`);
+}
+
+/* =========================================================================
+   7-C. 고속 MP4 생성기 (비실시간 WebCodecs)
+        VideoEncoder(H.264) + AudioEncoder(AAC/Opus) + OfflineAudioContext
+        + mp4-muxer → 진짜 30fps H.264/AAC .mp4 (실시간 MediaRecorder 대체)
+   ========================================================================= */
+const FAST_SAMPLE_RATE = 48000;
+const FAST_VIDEO_BITRATE = 8_000_000;
+const FAST_AUDIO_BITRATE = 128_000;
+const FAST_VIDEO_CODECS = ['avc1.4d002a', 'avc1.64002a', 'avc1.420028', 'avc1.42E01E'];
+const FAST_KEYFRAME_INTERVAL = 60;   // 2초(60프레임)마다 키프레임
+const FAST_QUEUE_LIMIT = 6;          // VideoEncoder.encodeQueueSize 상한 (백프레셔)
+
+function hasWebCodecsMp4(){
+  return typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined'
+    && typeof Mp4Muxer !== 'undefined' && !!Mp4Muxer && typeof Mp4Muxer.Muxer === 'function'
+    && typeof Mp4Muxer.ArrayBufferTarget === 'function';
+}
+async function pickFastVideoEncoderConfig(){
+  if (typeof VideoEncoder === 'undefined' || typeof VideoEncoder.isConfigSupported !== 'function') return null;
+  for (const codec of FAST_VIDEO_CODECS){
+    const config = { codec, width: W, height: H, framerate: VIDEO_FPS, bitrate: FAST_VIDEO_BITRATE, avc: { format: 'avc' } };
+    try {
+      const res = await VideoEncoder.isConfigSupported(config);
+      if (res && res.supported) return { codec, config: res.config || config };
+    } catch(e){ /* 다음 코덱 시도 */ }
+  }
+  return null;
+}
+async function pickFastAudioEncoderConfig(){
+  if (typeof AudioEncoder === 'undefined' || typeof AudioEncoder.isConfigSupported !== 'function' || typeof AudioData === 'undefined') return null;
+  const candidates = [
+    { kind: 'aac', muxerCodec: 'aac', label: 'AAC', config: { codec: 'mp4a.40.2', sampleRate: FAST_SAMPLE_RATE, numberOfChannels: 2, bitrate: FAST_AUDIO_BITRATE } },
+    { kind: 'opus', muxerCodec: 'opus', label: 'Opus', config: { codec: 'opus', sampleRate: FAST_SAMPLE_RATE, numberOfChannels: 2, bitrate: FAST_AUDIO_BITRATE } },
+  ];
+  for (const c of candidates){
+    try {
+      const res = await AudioEncoder.isConfigSupported(c.config);
+      if (res && res.supported) return { ...c, config: res.config || c.config };
+    } catch(e){ /* 다음 코덱 시도 */ }
+  }
+  return null;
+}
+/* 55초 스테레오 48kHz 믹스를 OfflineAudioContext로 비실시간 렌더링
+   BGM(loop, gain 0.14, 0~1s 페이드인, 52.5~55.0s 페이드아웃)
+   + 나레이션(0.3s 1회, max(0, 55.0 - narDur - 0.5)s 2회, gain 1.0) */
+async function renderOfflineAudioMix(totalSec){
+  const sr = FAST_SAMPLE_RATE;
+  const frames = Math.ceil(totalSec * sr);
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const warnings = [];
+  if (!OAC) return { buffer: null, warnings: ['OfflineAudioContext 미지원 — 무음으로 진행'] };
+  let oac;
+  try { oac = new OAC(2, frames, sr); }
+  catch(e){ return { buffer: null, warnings: ['OfflineAudioContext 생성 실패: ' + (e && e.message ? e.message : e)] }; }
+  let bgmBuf = null, narBuf = null;
+  try { bgmBuf = await fetchAudioBuffer(oac, './assets/bgm_calm.mp3'); }
+  catch(e){ warnings.push('BGM 로드 실패: ' + (e && e.message ? e.message : e)); }
+  try { narBuf = await fetchAudioBuffer(oac, './assets/narration_cta.mp3'); }
+  catch(e){ warnings.push('나레이션 로드 실패: ' + (e && e.message ? e.message : e)); }
+  if (!bgmBuf && !narBuf) return { buffer: null, warnings };
+  const fadeInEnd = Math.min(1.0, totalSec);                 // 0~1초 페이드인
+  const fadeOutStart = Math.max(fadeInEnd, totalSec - 2.5);  // 52.5~55.0초 페이드아웃
+  if (bgmBuf){
+    const src = oac.createBufferSource(); src.buffer = bgmBuf; src.loop = true;
+    const gain = oac.createGain();
+    gain.gain.setValueAtTime(0.0001, 0);
+    gain.gain.linearRampToValueAtTime(0.14, fadeInEnd);
+    gain.gain.setValueAtTime(0.14, fadeOutStart);
+    gain.gain.linearRampToValueAtTime(0.0001, totalSec);
+    src.connect(gain); gain.connect(oac.destination);
+    src.start(0);
+  }
+  if (narBuf){
+    const narDur = narBuf.duration;
+    const starts = [0.3];
+    const second = Math.max(0, totalSec - narDur - 0.5);
+    if (Math.abs(second - starts[0]) > 0.05) starts.push(second);
+    for (const s of starts){
+      const src = oac.createBufferSource(); src.buffer = narBuf;
+      const gain = oac.createGain(); gain.gain.value = 1.0;
+      src.connect(gain); gain.connect(oac.destination);
+      src.start(s);
+    }
+  }
+  const buffer = await oac.startRendering();
+  return { buffer, warnings };
+}
+/* 완성된 Blob → 자동 다운로드 + ⬇ 다시 저장/📤 파일 공유 버튼 갱신 (고속 MP4 경로) */
+function deliverVideoBlob(blob, filename){
+  let url = '';
+  try {
+    if (videoState.blobUrl){ try { URL.revokeObjectURL(videoState.blobUrl); } catch(e){} }
+    url = URL.createObjectURL(blob);
+    videoState.blobUrl = url;
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+  } catch(e){ console.warn('영상 자동 다운로드 실패:', e); }
+  const mb = (blob.size / 1048576).toFixed(1);
+  if (url){
+    const link = document.getElementById('videoDownloadLink');
+    link.href = url; link.download = filename;
+    link.textContent = `⬇ ${filename} 다시 저장 (${mb}MB)`;
+    document.getElementById('videoDownloadWrap').hidden = false;
+  } else {
+    document.getElementById('videoDownloadWrap').hidden = true;
+  }
+  videoState.lastFilename = filename; videoState.lastBytes = blob.size; videoState.lastBlob = blob;
+  document.getElementById('videoProgress').style.width = '100%';
+  return mb;
+}
+
+async function startFastMp4Encoding(videoPick, audioPick){
+  const mySession = ++videoState.session;
+  videoState.recording = true;
+  videoState.mode = 'fast';
+  videoState.cancelled = false;
+  videoState.finishing = false;
+  videoState.error = false;
+  videoState.recorder = null; videoState.stream = null;
+  videoState.canvas = null; videoState.ctx = null;
+  videoState.videoEncoder = null; videoState.audioEncoder = null;
+  videoState.chunks = []; videoState.mimeUsed = 'video/mp4'; videoState.lastError = '';
+  videoState.pendingRetry = false;
+  videoState.startPerf = performance.now(); videoState.lastFrameIdx = -1; videoState.lastUiTenth = -1;
+
+  const btn = document.getElementById('btnVideo');
+  if (btn) btn.textContent = '⏹️ 생성 취소';
+  document.getElementById('videoPanel').hidden = false;
+  document.getElementById('videoDownloadWrap').hidden = true;
+  document.getElementById('videoProgress').style.width = '0%';
+  document.getElementById('videoRemain').textContent = '준비 중…';
+  const hintEl = document.getElementById('videoHint');
+  if (hintEl) hintEl.textContent = '고속 MP4 모드 — 55초 영상을 실시간 녹화 없이 한 번에 인코딩해 저장합니다. 화면을 켠 채 잠시만 기다려 주세요.';
+  const setStatus = txt => { document.getElementById('videoStatus').textContent = txt; };
+
+  const totalSec = TOTAL_DUR();
+  const totalFrames = Math.round(totalSec * VIDEO_FPS);
+  const audioLabel = audioPick ? audioPick.label : '무음';
+  const alive = () => mySession === videoState.session && !videoState.cancelled;
+  let videoEncoder = null, audioEncoder = null, muxer = null;
+
+  try {
+    setStatus('준비 중… (웹폰트 확인)');
+    try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch(e){}
+    if (!alive()) return;
+
+    // 화면 꺼짐 방지 (가능한 경우)
+    if (navigator.wakeLock && typeof navigator.wakeLock.request === 'function'){
+      try {
+        const lock = await navigator.wakeLock.request('screen');
+        if (!alive()){ try { lock.release(); } catch(e){} return; }
+        videoState.wakeLock = lock;
+      } catch(e){ /* 잠금 실패는 무시 */ }
+    }
+
+    // ---- 1) 오프라인 오디오 믹싱 (OfflineAudioContext) ----
+    setStatus('🎧 오프라인 오디오 믹싱 중… (BGM·나레이션 55초)');
+    const mixStart = performance.now();
+    const mix = await renderOfflineAudioMix(totalSec);
+    if (!alive()) return;
+    if (mix.warnings && mix.warnings.length) console.warn('영상 오디오 일부 생략:', mix.warnings.join(' / '));
+    const audioBuffer = mix.buffer;
+    const hasAudio = !!(audioBuffer && audioPick && typeof AudioEncoder !== 'undefined' && typeof AudioData !== 'undefined');
+    if (audioBuffer) console.log(`[고속 MP4] OfflineAudioContext 렌더 ${Math.round(performance.now() - mixStart)}ms, ${audioBuffer.length}샘플 @${audioBuffer.sampleRate}Hz ${audioBuffer.numberOfChannels}ch`);
+
+    // ---- 2) mp4-muxer 준비 ----
+    muxer = new Mp4Muxer.Muxer({
+      target: new Mp4Muxer.ArrayBufferTarget(),
+      video: { codec: 'avc', width: W, height: H, frameRate: VIDEO_FPS },
+      audio: hasAudio ? { codec: audioPick.muxerCodec, numberOfChannels: 2, sampleRate: FAST_SAMPLE_RATE } : undefined,
+      fastStart: 'in-memory',
+    });
+    const muxerRef = muxer;
+    let muxErr = '';
+    const noteMuxErr = e => { if (!muxErr){ muxErr = 'mp4-muxer: ' + (e && e.message ? e.message : e); console.warn('mp4-muxer 오류:', e); } };
+
+    // ---- 3) 오디오 인코딩 (AudioData f32-planar 청크 → AudioEncoder → AAC/Opus) ----
+    if (hasAudio){
+      setStatus(`🎧 오디오 인코딩 중… (${audioLabel} 48kHz 스테레오)`);
+      audioEncoder = new AudioEncoder({
+        output: (chunk, meta) => { try { muxerRef.addAudioChunk(chunk, meta); } catch(e){ noteMuxErr(e); } },
+        error: e => { videoState.lastError = 'AudioEncoder: ' + (e && (e.message || e.name || e)); console.warn('AudioEncoder 오류:', e); },
+      });
+      videoState.audioEncoder = audioEncoder;
+      audioEncoder.configure(audioPick.config);
+      const sr = audioBuffer.sampleRate;
+      const ch = Math.min(2, audioBuffer.numberOfChannels);
+      const ch0 = audioBuffer.getChannelData(0);
+      const ch1 = ch > 1 ? audioBuffer.getChannelData(1) : null;
+      const totalSamples = audioBuffer.length;
+      const chunkSamples = audioPick.kind === 'opus' ? 960 : 1024;
+      let chunkIdx = 0;
+      for (let off = 0; off < totalSamples; off += chunkSamples, chunkIdx++){
+        if (!alive()) return;
+        if (videoState.lastError) throw new Error(videoState.lastError);
+        const n = Math.min(chunkSamples, totalSamples - off);
+        const data = new Float32Array(n * ch);
+        data.set(ch0.subarray(off, off + n), 0);
+        if (ch1) data.set(ch1.subarray(off, off + n), n);
+        const audioData = new AudioData({
+          format: 'f32-planar', sampleRate: sr, numberOfFrames: n, numberOfChannels: ch,
+          timestamp: Math.round(off * 1_000_000 / sr), data,
+        });
+        audioEncoder.encode(audioData);
+        audioData.close();
+        if (audioEncoder.encodeQueueSize > 16) await new Promise(r => setTimeout(r, 2));
+        if (chunkIdx % 256 === 255) await new Promise(r => setTimeout(r, 0));
+      }
+      await audioEncoder.flush();
+      if (!alive()) return;
+      if (videoState.lastError) throw new Error(videoState.lastError);
+      try { audioEncoder.close(); } catch(e){}
+      audioEncoder = null; videoState.audioEncoder = null;
+    }
+
+    // ---- 4) 비디오 인코딩 (1,650프레임 · 30fps · H.264) ----
+    const vc = document.createElement('canvas');
+    vc.width = W; vc.height = H;
+    vc.setAttribute('aria-hidden', 'true');
+    vc.style.cssText = 'position:fixed; left:-10000px; top:0; width:1080px; height:1920px; opacity:0; pointer-events:none;';
+    document.body.appendChild(vc);
+    const vctx = vc.getContext('2d', { alpha: false });
+    if (!vctx) throw new Error('2D 캔버스 컨텍스트를 얻지 못했어요');
+    videoState.canvas = vc; videoState.ctx = vctx;
+    prewarmSceneCache();     // 인트로·보드·아웃트로 장면 캔버스 1회 캐싱
+    renderFrameTo(vctx, 0);
+
+    videoEncoder = new VideoEncoder({
+      output: (chunk, meta) => { try { muxerRef.addVideoChunk(chunk, meta); } catch(e){ noteMuxErr(e); } },
+      error: e => { videoState.lastError = (e && (e.name || e.message)) ? `${e.name || 'VideoEncoderError'}: ${e.message || e}` : String(e); console.warn('VideoEncoder 오류:', e); },
+    });
+    videoState.videoEncoder = videoEncoder;
+    videoEncoder.configure(videoPick.config);
+
+    const encStart = performance.now();
+    for (let i = 0; i < totalFrames; i++){
+      if (!alive()) return;
+      if (videoState.lastError) throw new Error(videoState.lastError);
+      if (muxErr) throw new Error(muxErr);
+      if (videoEncoder.state !== 'configured') throw new Error('VideoEncoder가 중지되었어요');
+      renderFrameTo(vctx, i / VIDEO_FPS);
+      const frame = new VideoFrame(vc, {
+        timestamp: Math.round(i * 1_000_000 / VIDEO_FPS),
+        duration: Math.round(1_000_000 / VIDEO_FPS),
+      });
+      videoEncoder.encode(frame, { keyFrame: i % FAST_KEYFRAME_INTERVAL === 0 });
+      frame.close();
+      if (videoEncoder.encodeQueueSize > FAST_QUEUE_LIMIT){
+        while (videoEncoder.encodeQueueSize > FAST_QUEUE_LIMIT){
+          if (!alive()) return;
+          await new Promise(r => setTimeout(r, 8));
+        }
+      } else if (i % 24 === 23){
+        await new Promise(r => setTimeout(r, 0));   // UI 갱신·취소 클릭 처리
+      }
+      if (i % 15 === 0 || i === totalFrames - 1){
+        const done = i + 1, pct = Math.round(done / totalFrames * 100);
+        document.getElementById('videoProgress').style.width = `${(done / totalFrames * 100).toFixed(1)}%`;
+        document.getElementById('videoRemain').textContent = done < totalFrames ? `${totalFrames - done}프레임 남음` : '마무리 중…';
+        setStatus(`● 고속 MP4 인코딩 중… ${pct}% (${done}/${totalFrames}프레임 · H.264/${audioLabel} · ${VIDEO_FPS}fps · ${videoPick.codec})`);
+      }
+    }
+    await videoEncoder.flush();
+    if (!alive()) return;
+    try { videoEncoder.close(); } catch(e){}
+    videoEncoder = null; videoState.videoEncoder = null;
+    if (videoState.lastError) throw new Error(videoState.lastError);
+    if (muxErr) throw new Error(muxErr);
+    const encSec = Math.round((performance.now() - encStart) / 10) / 100;
+
+    // ---- 5) muxer 마무리 → Blob → 자동 저장 ----
+    setStatus('📦 MP4 파일 마무리 중… (fastStart moov 정리)');
+    await new Promise(r => setTimeout(r, 0));
+    muxer.finalize();
+    const mp4Buffer = muxer.target.buffer;
+    muxer = null;
+    const blob = new Blob([mp4Buffer], { type: 'video/mp4' });
+    if (!alive()) return;
+
+    stopVideoResources();
+    const filename = `fortune_shorts_${state.date}.mp4`;
+    const mb = deliverVideoBlob(blob, filename);
+    document.getElementById('videoProgress').style.width = '100%';
+    document.getElementById('videoRemain').textContent = '완료';
+    document.getElementById('videoStatus').textContent = `✓ 완료 — ${filename} (${mb}MB · 고속 MP4 · H.264/${audioLabel} · 1080×1920 · ${VIDEO_FPS}fps ${totalFrames}프레임)를 저장했어요. 유튜브에 바로 올리거나 📤 파일 공유로 넘겨 보세요!`;
+    toast(`🎬 ${filename} 저장 완료! (55초 · 고속 MP4 · ${mb}MB)`);
+    console.log(`[고속 MP4] 완료: ${totalFrames}프레임, ${blob.size}B, 인코딩 ${encSec}초, 총 ${Math.round((performance.now() - encStart) / 10) / 100}초`);
+  } catch(err){
+    if (mySession !== videoState.session || videoState.cancelled) return;   // 취소로 인한 중단은 조용히 종료
+    const name = (err && err.name) ? err.name : '';
+    const message = (err && err.message) ? err.message : String(err);
+    const msg = name ? `${name}: ${message}` : message;
+    console.warn('[고속 MP4] 실패:', err);
+    try { if (videoEncoder && videoEncoder.state !== 'closed') videoEncoder.close(); } catch(e){}
+    try { if (audioEncoder && audioEncoder.state !== 'closed') audioEncoder.close(); } catch(e){}
+    videoState.videoEncoder = null; videoState.audioEncoder = null;
+    stopVideoResources();
+    videoState.lastError = msg;
+    document.getElementById('videoProgress').style.width = '0%';
+    document.getElementById('videoRemain').textContent = `${totalSec.toFixed(1)}초 남음`;
+    document.getElementById('videoStatus').textContent = `영상 생성에 실패했어요 (${msg}). 형식을 '호환 녹화(WebM)'로 바꿔 다시 시도해 보세요.`;
+    toast('영상 생성에 실패했어요 — 호환 녹화(WebM)로 다시 시도해 주세요');
+  }
 }
 
 /* 녹화된 영상을 공유 시트(안드로이드 유튜브 앱 등)로 바로 넘기기 */
