@@ -112,6 +112,14 @@ class FortuneDay:
     day_ganji_name: str = ""   # 예: '병인일'
     day_ganji_hanja: str = ""  # 예: '丙寅'
     day_ganji_index: int = -1  # 0..59 (0=갑자)
+    daily_tip: str = ""        # 오늘의 일진·계절 생활 한 줄 팁 (45~70자)
+    narration_script: str = "" # 오늘의 나레이션 대본 (날짜·일진·오행·대길 띠·팁·CTA)
+
+    @property
+    def element(self) -> str:
+        """오늘 일진 천간의 오행 키(불러오지 않은 경우 날짜로 다시 계산)."""
+        from .ganji import day_ganji
+        return day_ganji(self.date).element
 
     @property
     def date_label(self) -> str:

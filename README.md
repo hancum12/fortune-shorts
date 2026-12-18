@@ -16,15 +16,64 @@
 | 60갑자 일진 엔진 | 양력 날짜 → **오늘의 60갑자 일진** 계산 (`2000-01-01 = 무오(戊午, index 54)` 기준) |
 | 12띠 전통 상성 | 일진의 지지 × 띠 지지로 **본명일·육합·삼합·상충·형·해·파·평** 판정 → 등급 `○`(길) / `△`(보통) / `!`(주의) + 근거 라벨 + 쉬운 한 줄 설명 |
 | 운세 자동 생성 | API 키 없이 동작하는 **일진·상성 기반 내장 생성기**, 키가 있으면 **Gemini / OpenAI**가 일진·상성을 근거로 문구 작성 |
-| 영상 렌더링 | 1080×1920, 30fps, **55초**(인트로 3.0초 + 12띠 × 4.0초 하이라이트 + 아웃트로 4.0초), H.264(`libx264`, `yuv420p`) + AAC MP4 |
-| 오디오 | 기본 잔잔한 인스트루멘탈 BGM `assets/bgm_calm.mp3`(가야금·피아노·어쿠스틱, 보컬 없음, 30초, `volume=0.14` + 페이드 인/아웃, `-stream_loop -1`로 55초 전체 재생) + 한국어 나레이션 `assets/narration_cta.mp3`("내 띠를 찾으면, 화면을 두 번 눌러서 복을 받아 가세요.", `volume=1.0`)을 **앞뒤 2회** 자동 믹싱 — 1회차 0.30~3.85초(초반, `narration_delay_sec: 0.3`), 2회차 50.95~54.50초(아웃트로, `narration_repeat_outro: true`, 영상 끝 0.5초 전 종료). `--no-bgm` / `--no-narration` / `--bgm` / `--narration` / `--narration-delay`로 제어, 띠 전환 SFX 믹싱, 모두 없으면 무음 AAC 트랙 자동 생성 |
+| 영상 렌더링 | 1080×1920, 30fps, **56.5초**(인트로 4.5초 — ‘오늘의 일진 & 한 줄 팁’ 카드 + 12띠 × 4.0초 하이라이트 + 아웃트로 4.0초), H.264(`libx264`, `yuv420p`) + AAC MP4 |
+| 오디오 | BGM `assets/bgm_calm.mp3`(30초 루프, `volume=0.14`, 페이드 인/아웃) + **오늘의 일진 해설 자동 나레이션** `outputs/YYYY-MM-DD/narration_daily.mp3`(`edge-tts` `ko-KR-SunHiNeural`가 그날의 `narration_script`를 낭독, 16~18초, 초반 0.30초부터) + 아웃트로 CTA `assets/narration_cta.mp3`(영상 끝 0.5초 전 종료). `--no-bgm` / `--no-narration` / `--no-daily-narration` / `--daily-narration 파일` / `--tts-provider edge|gemini` / `--voice` / `--tts-rate` / `--force-tts`로 제어, 띠 전환 SFX 믹싱, 모두 없으면 무음 AAC 트랙 자동 생성 |
 | 일진·상성 화면 표시 | 상단 날짜 배지에 오늘의 일진(`• 12월 18일 금요일 · 병인일(호랑이 날) •`) 표시(고정) + 카드 오른쪽에 입체 알약 등급 배지(표정 아이콘 + `대길`/`무난`/`조심`) + 하단 고정 범례(`대길(합·내 띠 날)  무난(평·파)  조심(충·형·해)`, 표정 얼굴 벡터 아이콘과 초록·주황·빨강). 순서는 **12띠 카드 → 등급 범례(크게) → 붉은 배너 → 입춘 안내문**이며, 붉은 배너(`내 띠 찾으면 두 번 눌러 복 받아 가세요 ♥`)는 하이라이트 중에도 바뀌지 않고 영상 내내 고정 |
 | 유튜브 쇼츠 안전 영역 | **기본값 OFF — 9:16 전체 화면(1080×1920)에 꽉 차게** 렌더링. `theme.json`의 `safe_area.enabled`를 `true`로 켜면 우측 18%(x≥885) · 하단 28%(y≥1382)를 비우고 비율도 조절 가능 |
 | 자동 재생 | `--play` — Windows `os.startfile` / macOS `open` / Linux `xdg-open` 또는 `--player-cmd` / `FORTUNE_PLAYER_CMD` |
 | 유튜브 업로드 | YouTube Data API v3 (`--upload` 시에만 동작), OAuth 파일 경로 분리(`--client-secrets`, `--token`, `YOUTUBE_CLIENT_SECRETS`, `YOUTUBE_TOKEN_PATH`) |
 | 웹 스튜디오 | 실시간 9:16 Canvas 미리보기(꽉 찬 화면 기본), 12띠 편집, 상성 근거 뱃지 + 쉬운 설명, 하이라이트 55초 미리 재생, 자동 채우기(로컬/AI), **🎬 55초 영상 바로 만들기 — 기본 자동(고속 MP4): 비실시간 WebCodecs(VideoEncoder H.264 + AudioEncoder AAC/Opus + OfflineAudioContext + 로컬 번들 mp4-muxer)로 진짜 30fps H.264/AAC .mp4 생성 / 호환 녹화(WebM): MediaRecorder 폴백, 장면 캔버스 캐싱, 📤 파일 공유, BGM+나레이션 2회 믹싱**, 📌 제목 / 📝 설명·해시태그 / 💬 고정 댓글 3단 복붙 버튼(각각 클립보드 복사 + 날짜 연동 실시간 미리보기), PNG·JSON·theme.json 내보내기, 모바일(390px)~PC 반응형 |
+| 🎨 일진 오행 5색 테마 | 천간 오행(`갑·을=목` `병·정=화` `무·기=토` `경·신=금` `임·계=수`)을 60갑자 계산기에 추가하고, 5종 전통 팔레트(**목** 청록·비취 `#0F4C3A→#1E7A5E` / **화** 단청 홍색 `#A8241E→#D9462F` / **토** 황금·황토 `#7E4E12→#C48324` / **금** 먹색·은빛+금테 `#252E3D→#45536B` / **수** 깊은 남색·청자 `#13264B→#244880`)로 배경·금테·제목·배지·배너·구름·복주머니를 함께 바꿉니다. `theme_mode: auto_element`(기본 — 그날 일진 오행 자동) / `wood`·`fire`·`earth`·`metal`·`water`(수동 고정) / `custom`(theme.json colors 그대로). 어떤 테마에서도 12띠 크림 카드·대길/무난/조심 표정 배지·날짜 배지·하단 배너·입춘 안내문 대비 유지 |
+| 💡 오늘의 한 줄 팁 (`daily_tip`) | 그날의 일진(천간 오행·지지 띠)·계절(월)에 맞춰 45~70자 다정한 생활 조언을 매일 새로 만듭니다(일진 index·올해 일수·연도로 조합 → 60일 주기 반복 없음). Gemini 프롬프트·규칙 폴백 모두 지원, 인트로 카드에 크게 표시(아웃트로에도 한 번 더) |
+| 🎙️ 오늘의 나레이션 대본 (`narration_script`) | `12월 19일 토요일, 오늘은 정묘일이에요. 따뜻한 불기운이 도는 토끼의 날이라 토끼띠와 양띠, 개띠, 돼지띠가 특히 좋습니다. …복 받아 가세요!` 형식으로 날짜·일진·오행·가장 좋은(○ 대길) 띠·한 줄 팁·CTA를 묶은 16~18초 낭독용 대본. `metadata.txt`의 `[오늘의 나레이션 대본]` 섹션에 저장되고 `edge-tts` 나레이션이 이 대본을 그대로 읽습니다 |
+| 📚 날짜별 해설 음성 배포 | `python3 main.py narrate --date 2026-12-18 --days 5` → `docs/assets/daily/YYYY-MM-DD.mp3`(+`.json`, `index.json`)를 미리 만들어 GitHub Pages에서 **API 키 없이** 그날의 일진 해설을 바로 재생·믹싱 |
 
 ---
+
+---
+
+## 🎨 일진 오행 5색 테마 · 오늘의 한 줄 팁 · 나레이션 대본
+
+### 1) 오행 5색 테마 (`theme_mode`)
+
+```bash
+python3 main.py generate --date 2026-12-19                    # 화(火) 정묘일 → 단청 홍색 자동
+python3 main.py generate --date 2026-12-20                    # 토(土) 무진일 → 황금·황토 자동
+python3 main.py generate --date 2026-12-22 --theme-mode water  # 테마 수동 고정 (수(水) 청자)
+python3 main.py preview  --date 2026-12-21 --theme-mode metal  # 미리보기만
+```
+
+| 오행 | 천간 | 팔레트(위→아래) | 포인트 |
+|---|---|---|---|
+| 목(木) | 갑·을 | `#0F4C3A` → `#155C47` → `#1E7A5E` → `#C4E3D5` | 청록·비취 한옥 톤 |
+| 화(火) | 병·정 | `#A8241E` → `#C03024` → `#D9462F` → `#F8C7A5` | 단청 홍색(기존 레퍼런스) |
+| 토(土) | 무·기 | `#7E4E12` → `#96601A` → `#C48324` → `#F7E1B4` | 황금·황토 |
+| 금(金) | 경·신 | `#252E3D` → `#2F3B4F` → `#45536B` → `#D5DEEA` | 먹색·은빛 + 금테 |
+| 수(水) | 임·계 | `#13264B` → `#19325F` → `#244880` → `#C5D8EF` | 깊은 남색·청자 |
+
+- 배경 그라데이션만 바뀌면 하단 안내문·범례 대비가 무너지므로, 팔레트마다 **금색·금테·제목 남색/금테·날짜 배지·카드 그림자/금테·배너·구름·복주머니·안내문 글자색**을 함께 정의합니다(`src/theme.py` `ELEMENT_THEMES`). 12띠 카드는 모든 테마에서 크림색(`#FFF6E4`) 그대로, 표정 배지(초록 대길·주황 무난·빨강 조심)도 공통입니다.
+- 해석 순서: `--theme-mode` > `theme.json theme_mode` > `auto_element`. `custom`이면 `theme.json colors`를 그대로 씁니다.
+- 로그/출력에 `배경 테마 : 화(火) 단청 홍색 톤`처럼 적용 내역이 표시됩니다.
+
+### 2) 오늘의 한 줄 팁 · 나레이션 대본
+
+- `src/fortune_generator.py`가 **규칙 기반**으로 그날의 팁·대본을 만들고(오행 × 계절 문구 뱅크, 실천 조언 뱅크), `--auto --provider gemini`면 Gemini가 `daily_tip`·`narration_script`를 함께 작성합니다(LLM 대본이 130자를 넘으면 규칙 기반 문장으로 정리해 초반이 늘어지지 않게 함).
+- `data/fortunes_YYYY-MM-DD.json`에 `daily_tip`·`narration_script`가 저장됩니다(예전 JSON·CSV처럼 없으면 일진·상성으로 자동 생성해 붙임).
+- `outputs/YYYY-MM-DD/metadata.txt`에 `[오늘의 나레이션 대본]` 섹션이 추가됩니다.
+
+### 3) 나레이션 — 자동 일진 해설 + 내 목소리 + 기본 멘트
+
+```bash
+pip install edge-tts          # 키 없이 쓰는 한국어 신경망 TTS
+python3 main.py generate --date 2026-12-19                     # 자동 일진 해설 포함
+python3 main.py generate --date 2026-12-19 --no-daily-narration # 해설 없이 CTA만
+python3 main.py generate --date 2026-12-19 --voice ko-KR-InJoonNeural --tts-rate "+8%"
+python3 main.py narrate --date 2026-12-18 --days 5             # 웹용 음성 5일치 미리 생성·배포
+```
+
+- `outputs/YYYY-MM-DD/narration_daily.mp3` + `narration_daily.json`(대본·목소리·길이·지문) 생성, 대본·목소리·속도가 같으면 캐시 재사용(`--force-tts`로 강제 재생성).
+- 배치: 오늘의 해설 **0.30초~(약 17초)** → 12띠 카드 3~4장 구간까지 이어지고, 아웃트로 CTA는 `영상 끝 - 0.5초`에 끝나게 배치(서로 겹치면 CTA를 뒤로 밀어 겹침 제거).
+- Gemini TTS(`gemini-2.5-flash-preview-tts`)도 지원: `--tts-provider gemini`(edge 실패 시 자동 폴백).
 
 ## 📁 폴더 구조
 

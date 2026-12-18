@@ -26,6 +26,11 @@ logger = logging.getLogger(__name__)
 
 RGBA = tuple[int, int, int, int]
 
+# 오행 키 → 읽기 좋은 이름(인트로 칩 문구)
+ELEMENT_NAMES: dict[str, str] = {
+    "wood": "나무", "fire": "불", "earth": "흙", "metal": "쇠", "water": "물",
+}
+
 
 # --------------------------------------------------------------------------- #
 # 색/그라데이션 유틸
@@ -378,6 +383,10 @@ class SceneRenderer:
         self.show_ganji_in_canvas = bool(theme.get("show_ganji_in_canvas", True))
         self.ganji = day_ganji(day.date)
         self.ganji_label = f"{self.ganji.name}일({self.ganji.animal} 날)"
+        self.element = self.ganji.element
+        self.element_label = self.ganji.element_label
+        self.daily_tip = (day.daily_tip or "").strip()
+        self.narration_script = (day.narration_script or "").strip()
 
         tmpl = template_image if template_image else (theme.resolve_path(str(theme.get("background_image", "") or "")) if theme.get("background_image") else None)
         if tmpl is not None:
@@ -636,11 +645,11 @@ class SceneRenderer:
         max_w = max(240, (L.content_right - L.content_left) - 4)
         size = font_size
         # 배지 밖으로 글자가 넘치지 않게 글자 크기를 자동으로 줄인다
-        while size > 14 and self.fonts.text_width(text, size, bold=True) + 52 > max_w:
+        while size > 14 and self.fonts.text_width(text, size, bold=True) + 84 > max_w:
             size -= 1
         font_size = size
         tw = self.fonts.text_width(text, font_size, bold=True)
-        w = int(round(tw + 52))
+        w = int(round(tw + 84))
         h = height
         x0 = int(round(self.layout.cx - w / 2))
         y0 = int(round(cy - h / 2))
@@ -658,7 +667,7 @@ class SceneRenderer:
         # 금테 + 양끝 장식
         d.rounded_rectangle((x0, y0, x0 + w - 1, y0 + h - 1), radius=h // 2, outline=border, width=3)
         d.rounded_rectangle((x0 + 5, y0 + 5, x0 + w - 6, y0 + h - 6), radius=h // 2, outline=(255, 226, 160, 120), width=1)
-        for dx in (x0 + 20, x0 + w - 20):
+        for dx in (x0 + 26, x0 + w - 26):
             d.polygon([(dx, cy - 6), (dx + 5, cy), (dx, cy + 6), (dx - 5, cy)], fill=border)
         self.fonts.draw(d, (self.layout.cx, cy - 1), text, font_size, hex_rgba(self.theme.color("badge_text", "#FFE7AB")), bold=True, anchor="mm")
         return (x0, y0, x0 + w, y0 + h)
@@ -837,9 +846,10 @@ class SceneRenderer:
             x += w_desc + gap_group
         canvas.alpha_composite(pill, (int(round(L.cx - pill_w / 2)), int(round(L.legend_cy - pill_h / 2))))
 
-    def _draw_notice(self, canvas: Image.Image, d: ImageDraw.ImageDraw, notice: str) -> None:
+    def _draw_notice(self, canvas: Image.Image, d: ImageDraw.ImageDraw, notice: str, legend: bool = True) -> None:
         L = self.layout
-        self._draw_legend(canvas)
+        if legend:
+            self._draw_legend(canvas)
         size = 21
         while size > 14 and self.fonts.text_width(notice, size, bold=False) > (L.content_right - L.content_left):
             size -= 1
@@ -1016,59 +1026,185 @@ class SceneRenderer:
         return out
 
     # ---- 인트로/아웃트로 --------------------------------------------------- #
+    def _wrap_text(self, text: str, size: int, max_w: float, bold: bool = True, max_lines: int = 4) -> list[str]:
+        """공백 기준 줄바꿈(한글 문장). max_w를 넘지 않는 줄 목록을 돌려준다."""
+        text = " ".join(str(text or "").split())
+        if not text:
+            return []
+        lines: list[str] = []
+        cur = ""
+        for word in text.split(" "):
+            cand = f"{cur} {word}".strip()
+            if not cur or self.fonts.text_width(cand, size, bold=bold) <= max_w:
+                cur = cand
+                continue
+            lines.append(cur)
+            cur = word
+            if len(lines) >= max_lines - 1:
+                break
+        if cur and len(lines) < max_lines:
+            lines.append(cur)
+        # 너무 길면 마지막 줄을 말줄임으로 줄인다
+        if lines and self.fonts.text_width(lines[-1], size, bold=bold) > max_w:
+            last = lines[-1]
+            while last and self.fonts.text_width(last + "…", size, bold=bold) > max_w:
+                last = last[:-1]
+            lines[-1] = last + "…"
+        return lines
+
+    def _best_zodiacs(self) -> list[ZodiacFortune]:
+        """오늘 가장 좋은(○ 대길) 띠 — 최대 4개(본명일 포함)."""
+        best = [f for f in self.day.fortunes if f.icon == "○"]
+        return best[:4] if best else list(self.day.fortunes[:2])
+
     def _build_intro(self) -> Image.Image:
+        """인트로(0~4.5초) — 오늘의 일진(60갑자·오행)과 한 줄 팁 카드를 크게 보여 준다."""
         L = self.layout
         canvas = self.bg_layer.convert("RGBA")
         d = ImageDraw.Draw(canvas)
         content = self.theme.get("content", {}) or {}
         cx = L.cx
-        self._draw_badge(canvas, d, 398, height=58, font_size=32)
+        cw = L.content_right - L.content_left
+
+        # 1) 날짜 · 일진 배지
+        self._draw_badge(canvas, d, 300, height=60, font_size=34)
         d = ImageDraw.Draw(canvas)
-        title_lines = str(content.get("intro_title", "오늘의\n띠별 운세")).split("\n")
-        size = 116 if len(title_lines) > 1 else 96
-        line_h = int(size * 1.16)
-        top = 470
-        for i, line in enumerate(title_lines[:2]):
-            self._draw_title(d, cx, top + i * line_h, line, size, anchor="mt")
-        # 부제
-        sub = str(content.get("intro_subtitle", "12띠의 오늘 운세를 하나씩 짚어드립니다"))
-        sub_size = 33
-        while sub_size > 20 and self.fonts.text_width(sub, sub_size, bold=True) > (L.content_right - L.content_left):
-            sub_size -= 1
-        sub_y = top + line_h * len(title_lines[:2]) + 66
-        self.fonts.draw(d, (cx + 2, sub_y + 3), sub, sub_size, (70, 22, 10, 160), bold=True, anchor="mm")
-        self.fonts.draw(d, (cx, sub_y), sub, sub_size, hex_rgba(self.theme.color("subtitle_text", "#FFF3DC")), bold=True, anchor="mm")
-        # 12띠 아이콘 2줄
-        icon_size = 76
-        gap_x = 96
-        rows = [self.day.fortunes[:6], self.day.fortunes[6:12]]
-        base_y = sub_y + 92
-        for r, row in enumerate(rows):
-            for c, fortune in enumerate(row):
-                ix = int(cx + (c - (len(row) - 1) / 2) * gap_x - icon_size / 2)
-                iy = base_y + r * 92
-                # 크림색 원형 받침
-                d.ellipse((ix - 5, iy - 5, ix + icon_size + 5, iy + icon_size + 5), fill=(255, 246, 228, 235), outline=(244, 200, 105, 255), width=3)
-                canvas.alpha_composite(zodiac_icon(fortune.key, icon_size), (ix, iy))
+
+        # 2) 제목 ‘오늘의 일진’
+        title = str(content.get("intro_title", "오늘의 일진")).replace("\n", " ")
+        title_size = 104
+        while title_size > 60 and self.fonts.text_width(title, title_size, bold=True) > cw - 20:
+            title_size -= 2
+        self._draw_title(d, cx, 372, title, title_size, anchor="mt")
+
+        # 3) 일진 큰 글씨 + 띠 이름
+        ganji_line = f"{self.ganji.name}일 · {self.ganji.animal}의 날"
+        g_size = 48
+        while g_size > 30 and self.fonts.text_width(ganji_line, g_size, bold=True) > cw - 30:
+            g_size -= 1
+        self.fonts.draw(d, (cx + 2, 536 + 3), ganji_line, g_size, (60, 20, 8, 150), bold=True, anchor="mm")
+        self.fonts.draw(d, (cx, 536), ganji_line, g_size, hex_rgba(self.theme.color("subtitle_text", "#FFF3DC")), bold=True, anchor="mm")
+
+        # 4) 천간 오행 칩 (예: 천간 오행 · 화(火) 기운)
+        chip_text = f"천간 오행 · {self.ganji.element_label} {ELEMENT_NAMES.get(self.ganji.element, '기운')} 기운"
+        chip_size = 30
+        chip_w = int(self.fonts.text_width(chip_text, chip_size, bold=True) + 64)
+        chip_h = 54
+        chip_x = int(cx - chip_w / 2)
+        chip_y = 590
+        chip = _rounded_gradient(chip_w, chip_h, chip_h // 2, self.theme.color("badge_fill", "#6B2440"), self.theme.color("badge_fill_dark", "#43142A"))
+        sh = Image.new("RGBA", (chip_w + 20, chip_h + 20), (0, 0, 0, 0))
+        ImageDraw.Draw(sh).rounded_rectangle((10, 14, 10 + chip_w, 14 + chip_h), radius=chip_h // 2, fill=(50, 12, 6, 90))
+        canvas.alpha_composite(sh.filter(ImageFilter.GaussianBlur(4)), (chip_x - 10, chip_y - 10))
+        canvas.alpha_composite(chip, (chip_x, chip_y))
         d = ImageDraw.Draw(canvas)
-        # 안내 배너
+        d.rounded_rectangle((chip_x, chip_y, chip_x + chip_w - 1, chip_y + chip_h - 1), radius=chip_h // 2,
+                            outline=hex_rgba(self.theme.color("badge_border", "#F4C869")), width=2)
+        self.fonts.draw(d, (cx, chip_y + chip_h / 2 - 1), chip_text, chip_size,
+                        hex_rgba(self.theme.color("badge_text", "#FFE7AB")), bold=True, anchor="mm")
+
+        # 5) 오늘의 한 줄 팁 카드 (크림색 — 어떤 오행 테마에서도 대비 선명)
+        tip = (self.day.daily_tip or "").strip()
+        if tip:
+            card_top = 686
+            card_h = 324
+            card_x = L.content_left + 4
+            card_w = cw - 8
+            radius = 26
+            sh = Image.new("RGBA", (card_w + 36, card_h + 36), (0, 0, 0, 0))
+            ImageDraw.Draw(sh).rounded_rectangle((18, 26, 18 + card_w, 26 + card_h), radius=radius, fill=(40, 14, 4, 120))
+            canvas.alpha_composite(sh.filter(ImageFilter.GaussianBlur(8)), (card_x - 18, card_top - 18))
+            card = _rounded_gradient(card_w, card_h, radius, self.theme.color("card_fill", "#FFF6E4"), self.theme.color("card_fill", "#FFF6E4"))
+            canvas.alpha_composite(card, (card_x, card_top))
+            d = ImageDraw.Draw(canvas)
+            d.rounded_rectangle((card_x, card_top, card_x + card_w - 1, card_top + card_h - 1), radius=radius,
+                                outline=hex_rgba(self.theme.color("card_border_highlight", "#F2B24A")), width=4)
+            d.rounded_rectangle((card_x + 8, card_top + 8, card_x + card_w - 9, card_top + card_h - 9), radius=radius - 6,
+                                outline=(244, 200, 105, 110), width=1)
+            tip_title = str(content.get("intro_tip_title", "오늘의 한 줄 팁"))
+            badge_w = int(self.fonts.text_width(tip_title, 30, bold=True) + 44)
+            badge_h = 46
+            bxx = int(cx - badge_w / 2)
+            byy = card_top - badge_h // 2 + 2
+            fill1 = self.theme.color("cta_fill_left", "#C4241B")
+            fill2 = self.theme.color("cta_fill_right", "#E43B2B")
+            tag = _rounded_gradient(badge_w, badge_h, badge_h // 2, fill1, fill2, horizontal=True)
+            canvas.alpha_composite(tag, (bxx, byy))
+            d = ImageDraw.Draw(canvas)
+            d.rounded_rectangle((bxx, byy, bxx + badge_w - 1, byy + badge_h - 1), radius=badge_h // 2,
+                                outline=hex_rgba(self.theme.color("cta_border", "#FFD98F")), width=2)
+            self.fonts.draw(d, (cx, byy + badge_h / 2 - 1), tip_title, 30, (255, 255, 255, 255), bold=True, anchor="mm")
+            # 팁 본문: 카드 폭에 맞춰 2~3줄로 자동 줄바꿈
+            max_w = card_w - 92
+            tip_size = 42
+            lines = self._wrap_text(tip, tip_size, max_w, bold=True, max_lines=3)
+            while tip_size > 26 and len(lines) > 3:
+                tip_size -= 2
+                lines = self._wrap_text(tip, tip_size, max_w, bold=True, max_lines=3)
+            line_gap = int(tip_size * 1.34)
+            block_h = line_gap * len(lines)
+            start_y = card_top + card_h / 2 - block_h / 2 + line_gap / 2 + 10
+            for i, ln in enumerate(lines):
+                self.fonts.draw(d, (cx, start_y + i * line_gap), ln, tip_size,
+                                hex_rgba(self.theme.color("text_fortune", "#1D2B5C")), bold=True, anchor="mm")
+        else:
+            card_top, card_h = 686, 0
+
+        # 6) 오늘 특히 좋은 띠 (○ 대길) — 작은 아이콘 + 이름
+        best = self._best_zodiacs()
+        zy = card_top + card_h + 92
+        label = "오늘 특히 좋은 띠"
+        self.fonts.draw(d, (cx + 2, zy + 3), label, 32, (60, 20, 8, 150), bold=True, anchor="mm")
+        self.fonts.draw(d, (cx, zy), label, 32, hex_rgba(self.theme.color("subtitle_text", "#FFF3DC")), bold=True, anchor="mm")
+        icon_size = 88
+        gap = 150
+        ry = zy + 74
+        for i, f in enumerate(best):
+            ix = cx + (i - (len(best) - 1) / 2) * gap
+            d.ellipse((ix - icon_size / 2 - 6, ry - 6, ix + icon_size / 2 + 6, ry + icon_size + 6),
+                      fill=(255, 246, 228, 240), outline=(244, 200, 105, 255), width=3)
+            canvas.alpha_composite(zodiac_icon(f.key, icon_size), (int(ix - icon_size / 2), int(ry)))
+        d = ImageDraw.Draw(canvas)
+        for i, f in enumerate(best):
+            ix = cx + (i - (len(best) - 1) / 2) * gap
+            self.fonts.draw(d, (ix, ry + icon_size + 30), f.name, 26,
+                            hex_rgba(self.theme.color("subtitle_text", "#FFF3DC")), bold=True, anchor="mm")
+
+        # 7) 안내 배너
         hint = str(content.get("intro_hint", "좋아요·구독하고 내일 운세도 받아보세요"))
-        hint_size = 27
-        while hint_size > 18 and self.fonts.text_width(hint, hint_size, bold=True) > (L.content_right - L.content_left - 90):
+        hint_size = 28
+        while hint_size > 18 and self.fonts.text_width(hint, hint_size, bold=True) > (cw - 90):
             hint_size -= 1
         bw = int(self.fonts.text_width(hint, hint_size, bold=True) + 76)
-        bh = 58
+        bh = 62
         bx = int(cx - bw / 2)
-        by = base_y + 2 * 92 + 34
-        pill = _rounded_gradient(bw, bh, bh // 2, self.theme.color("card_fill", "#FFF6E4"), self.theme.color("card_fill", "#FFF6E4"))
+        by = ry + icon_size + 74
         shadow = Image.new("RGBA", (bw + 24, bh + 24), (0, 0, 0, 0))
-        ImageDraw.Draw(shadow).rounded_rectangle((12, 16, 12 + bw, 16 + bh), radius=bh // 2, fill=(70, 20, 8, 100))
+        ImageDraw.Draw(shadow).rounded_rectangle((12, 16, 12 + bw, 16 + bh), radius=bh // 2, fill=(60, 18, 6, 100))
         canvas.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(5)), (bx - 12, by - 12))
+        pill = _rounded_gradient(bw, bh, bh // 2, self.theme.color("card_fill", "#FFF6E4"), self.theme.color("card_fill", "#FFF6E4"))
         canvas.alpha_composite(pill, (bx, by))
         d = ImageDraw.Draw(canvas)
-        d.rounded_rectangle((bx, by, bx + bw - 1, by + bh - 1), radius=bh // 2, outline=hex_rgba(self.theme.color("card_border", "#EAD2A2")), width=2)
-        self.fonts.draw(d, (cx, by + bh / 2 - 1), hint, hint_size, hex_rgba(self.theme.color("text_name", "#1D2B5C")), bold=True, anchor="mm")
-        self._draw_notice(canvas, d, str(content.get("notice_text", "오늘과 내 띠의 전통 풀이 · 출생년도는 입춘 이후 기준")))
+        d.rounded_rectangle((bx, by, bx + bw - 1, by + bh - 1), radius=bh // 2,
+                            outline=hex_rgba(self.theme.color("card_border", "#EAD2A2")), width=2)
+        self.fonts.draw(d, (cx, by + bh / 2 - 1), hint, hint_size,
+                        hex_rgba(self.theme.color("text_name", "#1D2B5C")), bold=True, anchor="mm")
+
+        # 8) 12띠 미니 아이콘 줄 — 이어서 12띠 표가 시작됨을 알린다
+        strip_label = "이어서 12띠 운세가 이어집니다"
+        strip_y = by + bh + 150
+        self.fonts.draw(d, (cx + 2, strip_y + 3), strip_label, 26, (60, 20, 8, 150), bold=True, anchor="mm")
+        self.fonts.draw(d, (cx, strip_y), strip_label, 26, hex_rgba(self.theme.color("subtitle_text", "#FFF3DC")), bold=True, anchor="mm")
+        mini = 66
+        mini_gap = (cw - mini * len(self.day.fortunes)) / max(1, len(self.day.fortunes) - 1)
+        mini_y = strip_y + 46
+        for i, f in enumerate(self.day.fortunes):
+            ix = L.content_left + i * (mini + mini_gap)
+            d.ellipse((ix - 4, mini_y - 4, ix + mini + 4, mini_y + mini + 4),
+                      fill=(255, 246, 228, 225), outline=(244, 200, 105, 235), width=2)
+            canvas.alpha_composite(zodiac_icon(f.key, mini), (int(ix), int(mini_y)))
+        d = ImageDraw.Draw(canvas)
+        self._draw_notice(canvas, d, str(content.get("notice_text", "오늘과 내 띠의 전통 풀이 · 출생년도는 입춘 이후 기준")), legend=False)
         return canvas.convert("RGB")
 
     def _build_outro(self) -> Image.Image:
@@ -1077,6 +1213,7 @@ class SceneRenderer:
         d = ImageDraw.Draw(canvas)
         content = self.theme.get("content", {}) or {}
         cx = L.cx
+        cw = L.content_right - L.content_left
         line1 = str(content.get("outro_line1", "오늘의 운세는 어떠셨나요?"))
         line2 = str(content.get("outro_line2", "내일도 좋은 기운 가득하세요!"))
         l1_size = 38
@@ -1106,6 +1243,47 @@ class SceneRenderer:
         d = ImageDraw.Draw(canvas)
         footer_text = str(content.get("outro_footer", "내일 다시 만나요!"))
         self._draw_title(d, cx, 1112, footer_text, 46, anchor="mt")
+
+        # 오늘의 한 줄 팁 카드 (아웃트로에도 한 번 더 — 빈 공간을 채우고 체류시간을 돕는다)
+        tip = (self.day.daily_tip or "").strip()
+        if tip:
+            card_top = 1236
+            card_h = 268
+            card_x = L.content_left + 4
+            card_w = cw - 8
+            radius = 24
+            sh = Image.new("RGBA", (card_w + 32, card_h + 32), (0, 0, 0, 0))
+            ImageDraw.Draw(sh).rounded_rectangle((16, 22, 16 + card_w, 22 + card_h), radius=radius, fill=(40, 14, 4, 110))
+            canvas.alpha_composite(sh.filter(ImageFilter.GaussianBlur(7)), (card_x - 16, card_top - 16))
+            card = _rounded_gradient(card_w, card_h, radius, self.theme.color("card_fill", "#FFF6E4"), self.theme.color("card_fill", "#FFF6E4"))
+            canvas.alpha_composite(card, (card_x, card_top))
+            d = ImageDraw.Draw(canvas)
+            d.rounded_rectangle((card_x, card_top, card_x + card_w - 1, card_top + card_h - 1), radius=radius,
+                                outline=hex_rgba(self.theme.color("card_border_highlight", "#F2B24A")), width=3)
+            tip_title = str(content.get("intro_tip_title", "오늘의 한 줄 팁"))
+            badge_w = int(self.fonts.text_width(tip_title, 27, bold=True) + 40)
+            badge_h = 42
+            bxx = int(cx - badge_w / 2)
+            byy = card_top - badge_h // 2 + 1
+            tag = _rounded_gradient(badge_w, badge_h, badge_h // 2, self.theme.color("cta_fill_left", "#C4241B"), self.theme.color("cta_fill_right", "#E43B2B"), horizontal=True)
+            canvas.alpha_composite(tag, (bxx, byy))
+            d = ImageDraw.Draw(canvas)
+            d.rounded_rectangle((bxx, byy, bxx + badge_w - 1, byy + badge_h - 1), radius=badge_h // 2,
+                                outline=hex_rgba(self.theme.color("cta_border", "#FFD98F")), width=2)
+            self.fonts.draw(d, (cx, byy + badge_h / 2 - 1), tip_title, 27, (255, 255, 255, 255), bold=True, anchor="mm")
+            tip_size = 34
+            max_w = card_w - 84
+            lines = self._wrap_text(tip, tip_size, max_w, bold=True, max_lines=3)
+            while tip_size > 22 and len(lines) > 3:
+                tip_size -= 2
+                lines = self._wrap_text(tip, tip_size, max_w, bold=True, max_lines=3)
+            line_gap = int(tip_size * 1.32)
+            block_h = line_gap * len(lines)
+            start_y = card_top + card_h / 2 - block_h / 2 + line_gap / 2 + 8
+            for i, ln in enumerate(lines):
+                self.fonts.draw(d, (cx, start_y + i * line_gap), ln, tip_size,
+                                hex_rgba(self.theme.color("text_fortune", "#1D2B5C")), bold=True, anchor="mm")
+
         self._draw_notice(canvas, d, str(content.get("notice_text", "오늘과 내 띠의 전통 풀이 · 출생년도는 입춘 이후 기준")))
         return canvas.convert("RGB")
 

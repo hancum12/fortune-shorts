@@ -115,6 +115,34 @@
   .modal-back{display:none;}
   .ai-status{font-size:12.5px; margin-top:6px;}
   .ai-status.ok{color:#7ee2ae}.ai-status.err{color:#ff9c99}
+  /* 오늘의 한 줄 팁 */
+  .tip-box{margin-top:10px; background:rgba(0,0,0,.22); border:1px solid rgba(244,200,105,.35); border-radius:12px; padding:10px 12px;}
+  .tip-head{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; font-size:13px; color:var(--gold2);}
+  .tip-box textarea{width:100%; background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:9px; padding:8px 10px; font-size:14px; line-height:1.5; resize:vertical; min-height:56px;}
+  /* 오행 테마 선택 */
+  .theme-mode-bar{display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;}
+  .theme-mode-bar button{border:1px solid var(--line); background:var(--panel2); color:var(--text); border-radius:10px; padding:7px 10px; font-size:13px; font-weight:800;}
+  .theme-mode-bar button.on{border-color:var(--gold); color:#2a1508; background:var(--gold);}
+  .theme-mode-bar button.wood.on{background:#1E7A5E; color:#fff;}
+  .theme-mode-bar button.fire.on{background:#D9462F; color:#fff;}
+  .theme-mode-bar button.earth.on{background:#C48324; color:#fff;}
+  .theme-mode-bar button.metal.on{background:#45536B; color:#fff;}
+  .theme-mode-bar button.water.on{background:#244880; color:#fff;}
+  .theme-now{margin-top:8px; display:inline-block; font-size:12.5px; font-weight:800; padding:4px 10px; border-radius:99px; background:rgba(255,255,255,.06); border:1px solid var(--line); color:var(--muted);}
+  .theme-now.wood{color:#8fe3bf; border-color:#2f7d63;} .theme-now.fire{color:#ffb4a3; border-color:#a83a29;}
+  .theme-now.earth{color:#f0cf8a; border-color:#9a6a1f;} .theme-now.metal{color:#cfd9e8; border-color:#5d6c85;}
+  .theme-now.water{color:#a9c6ee; border-color:#33507f;}
+  /* 나레이션 */
+  .nar-panel{border-color:#4a6b3a; background:linear-gradient(160deg,#1e2a20,#1b1f24);}
+  .nar-mode-bar button{font-size:12.5px;}
+  .nar-status{margin-top:8px; font-size:12.5px; color:var(--muted); background:rgba(0,0,0,.25); border-radius:9px; padding:7px 10px; border:1px solid var(--line); word-break:break-word;}
+  .nar-status.ok{color:#9be7bf;} .nar-status.warn{color:#ffd28a;} .nar-status.err{color:#ff9c99;}
+  .record-box{margin-top:10px; padding:10px; border:1px dashed rgba(244,200,105,.45); border-radius:12px; background:rgba(0,0,0,.2);}
+  .rec-time{font-size:12.5px; color:var(--muted); font-variant-numeric:tabular-nums;}
+  .script-box{margin-top:12px; padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:rgba(0,0,0,.22);}
+  .script-head{display:flex; flex-wrap:wrap; align-items:center; gap:8px; justify-content:space-between; margin-bottom:6px; font-size:13px; color:var(--gold2);}
+  .script-meta{font-size:12px; color:var(--muted); font-weight:700;}
+  .script-box textarea{width:100%; background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:9px; padding:9px 10px; font-size:14px; line-height:1.6; resize:vertical; min-height:92px;}
 </style>
 </head>
 <body>
@@ -149,8 +177,15 @@
 
   <section class="editor-col">
     <div class="panel ganji-panel">
-      <div class="ganji-badge" id="ganjiBadge">오늘의 일진: <span id="ganjiText">계산 중…</span></div>
-      <div class="ganji-sub">2000-01-01 무오(戊午) 기준 60갑자 일진 계산 × 12띠 전통 상성(본명일·육합·삼합·상충·형·해·파·평)으로 등급(○ 대길 / △ 무난 / ! 조심)을 정합니다.</div>
+      <div class="ganji-badge" id="ganjiBadge">오늘의 일진: <span id="ganjiText">계산 중…</span><span class="tag" id="elementTag">화(火)</span></div>
+      <div class="ganji-sub">2000-01-01 무오(戊午) 기준 60갑자 일진 계산 × 12띠 전통 상성(본명일·육합·삼합·상충·형·해·파·평)으로 등급(○ 대길 / △ 무난 / ! 조심)을 정합니다. 날짜의 <b>천간 오행</b>에 따라 배경 테마(목·화·토·금·수)가 자동으로 바뀝니다.</div>
+      <div class="tip-box">
+        <div class="tip-head">
+          <b>💡 오늘의 한 줄 팁</b>
+          <button class="btn small" id="btnTipRegen" type="button" title="그날의 일진·오행·계절 문구 뱅크에서 새로 뽑습니다">🔄 다시 만들기</button>
+        </div>
+        <textarea id="tipInput" rows="2" maxlength="150" aria-label="오늘의 한 줄 팁 (직접 수정 가능)"></textarea>
+      </div>
       <details class="rel-help">
         <summary>상성 기준 안내 — 초보자용 쉬운 설명 보기</summary>
         <ul class="rel-list" id="relHelpList"></ul>
@@ -220,7 +255,18 @@
         <label class="checkline"><input type="checkbox" id="showGanji"> 캔버스에 일진·상성 설명 표시</label>
       </div>
       <div class="hint">기본값은 <b>꺼짐</b>이라 9:16 전체 화면에 꽉 차게 그려집니다. 체크하면 유튜브 쇼츠 UI(우측 좋아요·댓글 버튼, 하단 설명)에 가리지 않도록 우측 18%·하단 28%를 비워 두고, 비율을 바꾸면 카드가 자동으로 커집니다.</div>
-      <h2 style="margin-top:10px">테마 색상</h2>
+      <h2 style="margin-top:10px">배경 테마 (일진 오행 5색)</h2>
+      <div class="theme-mode-bar" id="themeModeBar">
+        <button type="button" data-mode="auto_element" class="on" title="그날 일진의 천간 오행에 맞춰 5색 테마를 자동으로 고릅니다">🪄 오행 자동 (기본)</button>
+        <button type="button" data-mode="wood" class="wood">목(木) 청록</button>
+        <button type="button" data-mode="fire" class="fire">화(火) 단청</button>
+        <button type="button" data-mode="earth" class="earth">토(土) 황금</button>
+        <button type="button" data-mode="metal" class="metal">금(金) 은빛</button>
+        <button type="button" data-mode="water" class="water">수(水) 청자</button>
+        <button type="button" data-mode="custom" class="custom" title="아래 색상 값을 직접 고릅니다">🎨 직접 지정</button>
+      </div>
+      <div class="theme-now" id="themeNow">—</div>
+      <h2 style="margin-top:10px">테마 색상 (직접 조정하면 ‘직접 지정’으로 바뀝니다)</h2>
       <div class="grid" id="colorGrid"></div>
       <div class="controls-row">
         <button class="btn small" id="btnResetColors">기본 색상으로 되돌리기</button>
@@ -247,6 +293,43 @@
         </div>
       </div>
     </div>
+
+    <details class="panel nar-panel" id="narPanel" open>
+      <summary>🔊 나레이션 · 🎙️ 오늘의 대본</summary>
+      <div class="theme-mode-bar nar-mode-bar" id="narModeBar">
+        <button type="button" data-mode="auto" class="on" title="그날의 일진 해설 음성(docs/assets/daily/날짜.mp3) 또는 Gemini TTS로 자동 나레이션을 넣습니다">🔊 자동 일진 해설 (기본)</button>
+        <button type="button" data-mode="record" title="직접 녹음한 목소리를 인트로 나레이션으로 씁니다">🎤 내 목소리 녹음</button>
+        <button type="button" data-mode="basic" title="고정 안내 멘트만 씁니다">📢 기본 안내 멘트만</button>
+      </div>
+      <div class="nar-status" id="narStatus">음성 준비 중…</div>
+      <div class="playrow" id="narPreviewRow" style="margin-top:6px">
+        <button class="btn small" id="btnNarPreview" type="button">▶ 자동 해설 미리 듣기</button>
+        <button class="btn small" id="btnNarReload" type="button" title="오늘 날짜의 일진 해설 음성을 다시 받아옵니다">🔄 음성 다시 받기</button>
+      </div>
+      <div class="record-box" id="recordBox" hidden>
+        <div class="playrow">
+          <button class="btn small primary" id="btnRecStart" type="button">🎤 녹음 시작</button>
+          <button class="btn small" id="btnRecStop" type="button" disabled>⏹️ 녹음 끝</button>
+          <button class="btn small" id="btnRecPlay" type="button" disabled>▶ 내 목소리 미리 듣기</button>
+          <button class="btn small" id="btnRecDelete" type="button" disabled>🗑️ 삭제</button>
+          <span class="rec-time" id="recTime">0.0초</span>
+        </div>
+        <audio id="recPlayer" controls hidden style="width:100%; margin-top:8px"></audio>
+        <div class="hint" id="recHint">대본을 읽으며 8~20초 정도 녹음하면 인트로 나레이션으로 들어갑니다. (녹음은 이 브라우저 밖으로 나가지 않아요)</div>
+      </div>
+      <div class="script-box">
+        <div class="script-head">
+          <b>🎙️ 오늘의 나레이션 대본 (읽기용)</b>
+          <span class="script-meta" id="scriptMeta"></span>
+        </div>
+        <textarea id="scriptInput" rows="4" aria-label="오늘의 나레이션 대본 (직접 수정 가능)"></textarea>
+        <div class="playrow" style="margin-top:6px">
+          <button class="btn small primary" id="btnScriptCopy" type="button">📋 대본 복사</button>
+          <button class="btn small" id="btnScriptRegen" type="button">🔄 대본 다시 만들기</button>
+          <span class="hint" style="margin:0">날짜·일진·오행·가장 좋은 띠·한 줄 팁·마무리 멘트가 자연스럽게 이어집니다. 직접 고쳐도 됩니다.</span>
+        </div>
+      </div>
+    </details>
 
     <div class="export-bar">
       <button class="btn primary" id="btnPng">⬇ preview.png (1080×1920)</button>
@@ -278,6 +361,10 @@
         <div class="meta-label">💬 고정 댓글</div>
         <div class="meta-text" id="metaCommentPreview"></div>
       </div>
+      <div class="meta-block">
+        <div class="meta-label">🎙️ 오늘의 나레이션 대본 <span class="hint" style="font-weight:400">— 그대로 읽으면 됩니다</span></div>
+        <div class="meta-text" id="metaScriptPreview"></div>
+      </div>
     </details>
   </section>
 </main>
@@ -297,7 +384,7 @@
    0. 기본 상수
    ========================================================================= */
 const W = 1080, H = 1920;
-const TIMING = { intro: 3.0, row: 4.0, outro: 4.0, up: 0.22, down: 0.28, xf: 0.30, fadeIn: 0.30 };
+const TIMING = { intro: 4.5, row: 4.0, outro: 4.0, up: 0.22, down: 0.28, xf: 0.30, fadeIn: 0.30 };
 const FONT_STACK = '"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo","NanumGothic",sans-serif';
 
 const ZODIAC = [
@@ -356,13 +443,103 @@ function dayGanji(dateStr){
   const stem = STEMS[stemIdx], branch = BRANCHES[branchIdx];
   const hanja = STEMS_HANJA[stemIdx] + BRANCHES_HANJA[branchIdx];
   const animal = BRANCH_ANIMALS[branchIdx];
+  const element = STEM_ELEMENTS[stemIdx];
+  const em = ELEMENT_META[element];
   return {
     dateStr, idx, stemIdx, branchIdx, stem, branch, hanja, animal,
+    element, elementKo: em.ko, elementHanja: em.hanja, elementName: em.name,
+    elementLabel: `${em.ko}(${em.hanja})`,
     name: stem + branch,
     dayLabel: `${stem}${branch}(${hanja})일`,
     animalLabel: `${animal}의 날`,
     fullLabel: `${stem}${branch}(${hanja})일 · ${animal}의 날`,
   };
+}
+
+/* =========================================================================
+   1-B. 오늘의 한 줄 팁(daily_tip) · 나레이션 대본(narration_script)
+        Python src/fortune_generator.py 와 같은 날짜·일진·계절 계산식
+   ========================================================================= */
+function seasonKeyOf(dateStr){
+  const m = Number(String(dateStr).split('-')[1]);
+  return SEASON_BY_MONTH[String(m)] || SEASON_BY_MONTH[m] || 'winter';
+}
+function dayOfYear(dateStr){
+  const [y,m,d] = String(dateStr).split('-').map(Number);
+  const start = Date.UTC(y, 0, 1), cur = Date.UTC(y, m-1, d);
+  return Math.round((cur - start) / 86400000) + 1;
+}
+function clipTip(text, g){
+  text = String(text || '').replace(/\s+/g, ' ').trim();
+  if (text.length >= 40 && text.length <= 74) return text;
+  if (text.length < 40){
+    const tails = { wood:'작은 시작이 복을 불러요.', fire:'따뜻한 마음이 복을 불러요.', earth:'차분함이 복을 지켜 줘요.', metal:'깔끔함이 복을 불러요.', water:'여유가 복을 불러요.' };
+    const cand = `${text} ${tails[g.element] || '좋은 기운이 함께해요.'}`;
+    return cand.length <= 74 ? cand : text;
+  }
+  const season = seasonKeyOf(g.dateStr);
+  for (const opener of (TIP_OPENERS[g.element][season] || [])){
+    for (const action of (TIP_ACTIONS[g.element] || [])){
+      const cand = `${g.name}일인 오늘은 ${/^[.!?]$/.test(opener.slice(-1)) ? opener : opener + '.'} ${action}`;
+      if (cand.length >= 40 && cand.length <= 74) return cand;
+    }
+  }
+  return text.slice(0, 74).trim();
+}
+function buildDailyTip(dateStr, salt=0){
+  const g = dayGanji(dateStr);
+  const season = seasonKeyOf(dateStr);
+  const openers = (TIP_OPENERS[g.element] && TIP_OPENERS[g.element][season]) || TIP_OPENERS[g.element].winter;
+  const actions = TIP_ACTIONS[g.element] || TIP_ACTIONS.earth;
+  const yday = dayOfYear(dateStr);
+  const year = Number(String(dateStr).split('-')[0]);
+  const seed1 = g.idx * 37 + yday * 13 + year * 3 + salt * 7;
+  const seed2 = g.idx * 53 + yday * 17 + year * 7 + salt * 11;
+  let opener = openers[((seed1 % openers.length) + openers.length) % openers.length];
+  const action = actions[((seed2 % actions.length) + actions.length) % actions.length];
+  if (!/[.!?]$/.test(opener)) opener += '.';
+  return clipTip(`${g.name}일인 오늘은 ${opener} ${action}`, g);
+}
+function bestZodiacNames(dateStr){
+  const rels = allRelations(dateStr);
+  let names = rels.filter(r => r.grade === '○').map(r => ZODIAC[r.zodiacIndex].name);
+  if (!names.length) names = rels.filter(r => r.grade === '△').slice(0, 2).map(r => ZODIAC[r.zodiacIndex].name);
+  return names.slice(0, 4);
+}
+function joinZodiacs(names){
+  names = (names || []).filter(Boolean);
+  if (!names.length) return '';
+  if (names.length === 1) return names[0];
+  return `${names[0]}와 ` + names.slice(1).join(', ');
+}
+function tipActionClause(tip){
+  const text = String(tip || '').replace(/\s+/g, ' ').trim();
+  if (!text) return '';
+  const parts = text.split('. ').map(s => s.trim()).filter(Boolean);
+  let action = (parts.length > 1 ? parts[parts.length - 1] : text).replace(/[.。]+$/,'');
+  const tails = [['보세요','보시고'],['하세요','하시고'],['마세요','마시고'],['좋아요','좋고'],['좋습니다','좋고'],['예요','이고']];
+  for (const [tail, repl] of tails){
+    if (action.endsWith(tail)){ action = action.slice(0, -tail.length) + repl; break; }
+  }
+  return action + ',';
+}
+function buildNarrationScript(dateStr, compact=false, tip){
+  const g = dayGanji(dateStr);
+  const spoken = ELEMENT_SPOKEN[g.element] || '좋은 기운이 도는';
+  const names = bestZodiacNames(dateStr);
+  const z = joinZodiacs(names);
+  const label = dateLabelOf(dateStr);
+  if (compact){
+    const head = `${label}, 오늘은 ${spoken} ${g.name}일이에요.`;
+    const mid = z ? ` ${z}가 특히 좋아요.` : '';
+    return `${head}${mid} ${NARRATION_CTA}`;
+  }
+  const parts = [`${label}, 오늘은 ${g.name}일이에요.`];
+  parts.push(z ? `${spoken} ${g.animal}의 날이라 ${z}가 특히 좋습니다.` : `${spoken} ${g.animal}의 날이에요.`);
+  const action = tipActionClause(tip === undefined ? state.dailyTip : tip);
+  if (action) parts.push(action);
+  parts.push(NARRATION_CTA);
+  return parts.join(' ');
 }
 function dateLabelOf(dateStr){
   const [y,m,d] = String(dateStr).split('-').map(Number);
@@ -558,6 +735,31 @@ const COLOR_FIELDS = [
   ['textName','띠 이름 글자'], ['textFortune','운세 글자'], ['ctaFillLeft','배너 빨강'], ['ctaFillRight','배너 주황'],
 ];
 
+/* 일진 천간 오행 · 5색 전통 테마 팔레트 (Python src/theme.py 와 동일) */
+const STEM_ELEMENTS = ['wood','wood','fire','fire','earth','earth','metal','metal','water','water'];
+const ELEMENT_META = {
+  wood: { key:'wood', ko:'목', hanja:'木', name:'나무', tone:'청록·비취 한옥 톤' },
+  fire: { key:'fire', ko:'화', hanja:'火', name:'불', tone:'단청 홍색 톤' },
+  earth: { key:'earth', ko:'토', hanja:'土', name:'흙', tone:'황금·황토 톤' },
+  metal: { key:'metal', ko:'금', hanja:'金', name:'쇠', tone:'먹색·은빛+금테 톤' },
+  water: { key:'water', ko:'수', hanja:'水', name:'물', tone:'깊은 남색·청자 톤' },
+};
+const ELEMENT_ORDER = ['wood','fire','earth','metal','water'];
+/* 오행별 colors 오버라이드 (나머지 색은 DEFAULT_COLORS 공통값 유지) */
+const ELEMENT_PALETTES = {
+  wood: { "bgTop":"#0F4C3A", "bgMid":"#1D775C", "bgBottom":"#C4E3D5", "gold":"#F3D27C", "goldLight":"#FFF1C9", "goldDark":"#7E5F1C", "frame":"#F0D486", "titleFill":"#123B2E", "titleOutline":"#FFE9B4", "titleOutlineEdge":"#7A5A1C", "titleShadow":"#06251B", "badgeFill":"#0B3B2D", "badgeFillDark":"#06251B", "badgeBorder":"#F3D27C", "badgeText":"#FFF1C9", "cardShadow":"#06251B", "cardBorderHighlight":"#F2C24A", "textNotice":"#0B3A2C", "ctaFillLeft":"#0E5C45", "ctaFillRight":"#1E8A68", "ctaBorder":"#FFE9B4", "sparkle":"#FFF0C0", "cloudFill":"#E9F6EF", "cloudOutline":"#F3D27C", "pouchFill":"#16805F", "pouchDark":"#0B4A38" },
+  fire: { "bgTop":"#A8241E", "bgMid":"#D9462F", "bgBottom":"#F8C7A5", "gold":"#F4C869", "goldLight":"#FFE9B4", "goldDark":"#A56E26", "frame":"#F2C369", "titleFill":"#1E2C60", "titleOutline":"#FFD98F", "titleOutlineEdge":"#B9782A", "titleShadow":"#4A1D0E", "badgeFill":"#6B2440", "badgeFillDark":"#43142A", "badgeBorder":"#F4C869", "badgeText":"#FFE7AB", "cardShadow":"#5A1A0A", "cardBorderHighlight":"#F2B24A", "textNotice":"#5A2414", "ctaFillLeft":"#C4241B", "ctaFillRight":"#E43B2B", "ctaBorder":"#FFD98F", "sparkle":"#FFE6A8", "cloudFill":"#FFE9CC", "cloudOutline":"#F4C869", "pouchFill":"#D8352A", "pouchDark":"#9E1F18" },
+  earth: { "bgTop":"#7E4E12", "bgMid":"#BF7F23", "bgBottom":"#F7E1B4", "gold":"#F7D57E", "goldLight":"#FFF2CC", "goldDark":"#7A4E10", "frame":"#F6D88E", "titleFill":"#4A2A08", "titleOutline":"#FFE9B0", "titleOutlineEdge":"#6E3E08", "titleShadow":"#3A1D04", "badgeFill":"#5A3608", "badgeFillDark":"#3C2204", "badgeBorder":"#F7D57E", "badgeText":"#FFF2CC", "cardShadow":"#3E2004", "cardBorderHighlight":"#F0A93B", "textNotice":"#4A2A08", "ctaFillLeft":"#8F4E10", "ctaFillRight":"#B76818", "ctaBorder":"#FFE9B0", "sparkle":"#FFF1C4", "cloudFill":"#FFF1D6", "cloudOutline":"#F7D57E", "pouchFill":"#C9751F", "pouchDark":"#8A4A10" },
+  metal: { "bgTop":"#252E3D", "bgMid":"#425068", "bgBottom":"#D5DEEA", "gold":"#F4C869", "goldLight":"#FFE9B4", "goldDark":"#8E6A24", "frame":"#F4C869", "titleFill":"#1B2432", "titleOutline":"#FFE3A0", "titleOutlineEdge":"#8E6A24", "titleShadow":"#0B1018", "badgeFill":"#2B3648", "badgeFillDark":"#151C28", "badgeBorder":"#F4C869", "badgeText":"#FFE9B4", "cardShadow":"#0E141E", "cardBorderHighlight":"#F4C869", "textNotice":"#1E2635", "ctaFillLeft":"#2C3648", "ctaFillRight":"#4A5B78", "ctaBorder":"#F4C869", "sparkle":"#FFF0C8", "cloudFill":"#E8EDF5", "cloudOutline":"#F4C869", "pouchFill":"#5A6B88", "pouchDark":"#2C3648" },
+  water: { "bgTop":"#13264B", "bgMid":"#23457C", "bgBottom":"#C5D8EF", "gold":"#F2D07C", "goldLight":"#FFF0C8", "goldDark":"#84631F", "frame":"#EED184", "titleFill":"#0E2142", "titleOutline":"#FFE9B4", "titleOutlineEdge":"#7E5E1C", "titleShadow":"#07132A", "badgeFill":"#142A52", "badgeFillDark":"#0A1A36", "badgeBorder":"#F2D07C", "badgeText":"#FFF0C8", "cardShadow":"#081832", "cardBorderHighlight":"#F2C24A", "textNotice":"#0F1E3C", "ctaFillLeft":"#1A3A6E", "ctaFillRight":"#2C5C9C", "ctaBorder":"#FFE9B4", "sparkle":"#FFF0C8", "cloudFill":"#E5EEF8", "cloudOutline":"#F2D07C", "pouchFill":"#2A5A96", "pouchDark":"#132A52" },
+};
+/* 오늘의 한 줄 팁 · 나레이션 대본 문구 뱅크 (Python src/fortune_generator.py 와 동일) */
+const SEASON_BY_MONTH = {"12": "winter", "1": "winter", "2": "winter", "3": "spring", "4": "spring", "5": "spring", "6": "summer", "7": "summer", "8": "summer", "9": "autumn", "10": "autumn", "11": "autumn"};
+const ELEMENT_SPOKEN = {"wood": "싱그러운 나무 기운이 도는", "fire": "따뜻한 불기운이 도는", "earth": "든든한 흙기운이 도는", "metal": "단단한 쇠기운이 도는", "water": "맑은 물기운이 도는"};
+const TIP_OPENERS = {"wood": {"spring": ["새싹처럼 마음이 쑥쑥 트이는 날이에요", "봄볕처럼 기분이 환해지는 날이에요", "새 학기처럼 설레는 하루예요", "꽃샘추위를 이겨 낼 힘이 생기는 날이에요"], "summer": ["푸른 나무 그늘이 반가운 날이에요", "초록빛처럼 생각이 맑아지는 날이에요", "쑥쑥 자라듯 기분이 좋아지는 날이에요", "싱그러운 바람이 반기는 날이에요"], "autumn": ["결실을 향해 한 뼘 자라기 좋은 날이에요", "가을 나무처럼 차분히 익어 가는 날이에요", "알찬 열매를 맺기 좋은 날이에요", "단풍처럼 곱게 물드는 날이에요"], "winter": ["겨울 나무처럼 속을 단단히 채우는 날이에요", "눈 덮인 소나무처럼 곧은 마음이 드는 날이에요", "새해를 준비하듯 씨앗을 심기 좋은 날이에요", "추위 속에도 푸른 기운이 살아 있는 날이에요"]}, "fire": {"spring": ["따뜻한 봄 햇살처럼 기분이 오르는 날이에요", "활기찬 하루가 새 시작을 돕는 날이에요", "따뜻한 말 한마디가 큰 복을 부르는 날이에요", "꽃샘추위를 녹이는 온기가 도는 날이에요"], "summer": ["뜨거운 열정이 잘 통하는 날이에요", "마음의 온도를 조절하면 좋은 날이에요", "활기찬 기분이 주변까지 번지는 날이에요", "뜨거운 햇살만큼 의욕이 넘치는 날이에요"], "autumn": ["따뜻한 온기가 결실을 밝혀 주는 날이에요", "차분히 빛을 내기 좋은 날이에요", "따뜻한 한마디가 복을 부르는 날이에요", "가을 햇살처럼 포근한 날이에요"], "winter": ["찬 바람 속에 온기를 나누기 좋은 날이에요", "따뜻한 말 한마디가 큰 복을 부르는 날이에요", "모닥불처럼 마음이 따뜻해지는 날이에요", "찬 날씨를 녹이는 온기가 반기는 날이에요"]}, "earth": {"spring": ["새 흙을 만지는 듯 마음이 든든해지는 날이에요", "묵묵히 자리를 지키면 복이 오는 날이에요", "중심을 잡고 천천히 가기 좋은 날이에요", "씨앗을 품은 흙처럼 넉넉한 날이에요"], "summer": ["넉넉한 마음이 편안해지는 날이에요", "땀 흘린 만큼 든든히 채워지는 날이에요", "그늘처럼 포근한 하루예요", "대지처럼 묵직한 중심이 잡히는 날이에요"], "autumn": ["알찬 결실을 차분히 거두기 좋은 날이에요", "재물을 지키기 좋은 날이에요", "가을 들판처럼 넉넉한 날이에요", "낟알처럼 차곡차곡 쌓이는 날이에요"], "winter": ["따뜻한 방처럼 포근한 날이에요", "겨울 창고를 채우듯 차곡차곡 쌓기 좋은 날이에요", "몸을 따뜻이 돌보면 복이 따르는 날이에요", "언 땅 아래 뿌리처럼 힘이 차는 날이에요"]}, "metal": {"spring": ["단단한 마음이 새 결심을 벼려 주는 날이에요", "깔끔하게 정리하면 길이 열리는 날이에요", "가위처럼 또렷한 결단이 빛을 보는 날이에요", "반짝이는 마음으로 새 출발을 돕는 날이에요"], "summer": ["반짝이는 기운이 재물을 부르는 날이에요", "정리정돈이 시원한 성과로 이어지는 날이에요", "칼날처럼 맑은 집중력이 돋는 날이에요", "쇠처럼 단단한 의지가 빛을 보는 날이에요"], "autumn": ["가을 서리처럼 매사가 또렷해지는 날이에요", "결실을 단단히 묶기 좋은 날이에요", "깔끔한 마무리가 빛을 보는 날이에요", "가을 바람처럼 머리가 맑아지는 날이에요"], "winter": ["차가운 바람이 마음을 맑게 해 주는 날이에요", "한 해를 가지런히 정리하기 좋은 날이에요", "단단한 마음으로 결정하기 좋은 날이에요", "서릿발처럼 또렷한 판단이 서는 날이에요"]}, "water": {"spring": ["맑은 봄물처럼 생각이 잘 흐르는 날이에요", "유유히 흐르는 물처럼 여유가 필요한 날이에요", "물길이 트이듯 길이 열리는 날이에요", "봄비처럼 부드럽게 스며드는 날이에요"], "summer": ["시원한 물줄기가 더위를 식혀 주는 날이에요", "물처럼 유연하게 움직이면 이기는 날이에요", "맑은 기운이 지혜를 불러오는 날이에요", "계곡물처럼 시원하게 트이는 날이에요"], "autumn": ["고요한 호수처럼 마음이 맑아지는 날이에요", "흐르는 물처럼 유연하게 풀리는 날이에요", "깊은 물처럼 생각이 익어 가는 날이에요", "가을 물빛처럼 차분한 하루예요"], "winter": ["얼음 밑 흐르는 물처럼 조용히 힘이 차는 날이에요", "따뜻한 차 한 잔이 복을 부르는 날이에요", "맑은 물줄기가 마음을 씻어 주는 날이에요", "눈 녹은 물처럼 길이 트이는 날이에요"]}};
+const TIP_ACTIONS = {"wood": ["서두르지 말고 오늘 할 일 하나를 새로 시작해 보세요.", "오래 미뤄 둔 공부나 연락을 하나씩 챙겨 보세요.", "따뜻한 말 한마디를 먼저 건네 보세요.", "초록빛 바깥 공기를 잠깐 마셔 보세요.", "작은 계획을 세워 차근차근 키워 보세요.", "주변 사람에게 고마운 마음을 표현해 보세요.", "몸을 가볍게 움직여 기운을 깨워 보세요.", "새로 배우고 싶던 것에 첫걸음을 떼어 보세요."], "fire": ["서두르지 말고 오후 약속을 한 번 더 챙겨 보세요.", "화가 날 땐 한 박자 쉬고 부드럽게 말해 보세요.", "고마운 마음을 솔직하게 표현해 보세요.", "따뜻한 차 한 잔으로 마음을 가라앉혀 보세요.", "귀한 사람에게 먼저 안부를 전해 보세요.", "일은 하나씩 순서대로 처리하면 좋아요.", "즐거운 약속을 하나 잡아 기분을 올려 보세요.", "무리한 지출은 잠시 참아 두면 좋아요."], "earth": ["식사를 정해진 시간에 챙겨 먹어 보세요.", "집안 곳곳을 조금만 정돈하면 기운이 밝아져요.", "큰 결정은 서두르지 말고 하루 더 생각해 보세요.", "가족이나 오랜 친구에게 연락해 보세요.", "몸을 따뜻하게 하고 일찍 쉬는 게 좋아요.", "돈은 필요한 곳에만 차분히 써 보세요.", "하던 일을 끝까지 마무리하면 복이 와요.", "고집을 살짝 내려놓고 남의 말을 들어 보세요."], "metal": ["책상과 서류를 깔끔하게 정리해 보세요.", "미뤄 둔 결정은 오늘 또렷하게 내려 보세요.", "말은 짧고 다정하게 하면 금상첨화예요.", "지출 내역을 한 번 점검해 보세요.", "약속 시간은 5분 일찍 움직여 보세요.", "불필요한 물건 하나를 정리하면 기분이 좋아요.", "중요한 서류와 계약은 꼼꼼히 확인해 보세요.", "날카로운 말은 삼가고 웃음을 더해 보세요."], "water": ["물 한 잔을 자주 마시고 잠깐 쉬어 가세요.", "망설이던 일은 작은 것부터 시작해 보세요.", "생각이 많을 땐 종이에 적어 정리해 보세요.", "흐름에 맡기고 유연하게 대처해 보세요.", "조용히 산책하며 마음을 비워 보세요.", "주변의 조언을 귀담아들어 보세요.", "중요한 답장은 한 박자 늦게 보내 보세요.", "따뜻한 물로 몸을 풀고 푹 쉬어 보세요."]};
+const NARRATION_CTA = "내 띠를 찾으셨다면 화면을 두 번 눌러 복 받아 가세요!";
+
 const SAMPLE_2026_12_18 = [
   ['쥐띠',   '48·60·72·84·96', '한 주 마무리가 편해요',      '밀린 연락 해 봐요',        '○'],
   ['소띠',   '49·61·73·85·97', '몸이 좀 무거워요',          '따뜻하게 입고 나가요',      '△'],
@@ -582,11 +784,22 @@ function sampleFortunes(){
 
 const state = {
   date: '2026-12-18',
+  themeMode: 'auto_element',   // auto_element | custom (수동 색상) — 날짜별 오행 테마 자동 적용
+  dailyTip: '',                // 오늘의 일진 · 생활 한 줄 팁 (자동 생성, 직접 수정 가능)
+  tipSalt: 0,                  // ‘다시 만들기’ 횟수(문구 뱅크에서 다른 조합을 고를 때)
+  tipEdited: false,            // 사용자가 한 줄 팁을 직접 고쳤는지
+  narrationScript: '',         // 오늘의 나레이션 대본 (읽기용)
+  scriptEdited: false,         // 사용자가 대본을 직접 고쳤는지
+  narrationMode: 'auto',       // auto | record | basic
+  recordedBlob: null,          // 🎤 내 목소리 녹음 결과 (Blob)
+  recordedBuffer: null,        // 디코드된 녹음 AudioBuffer (영상 합성용)
+  recordedDuration: 0,
   title: '오늘의 띠별 운세',
   ctaText: '내 띠 찾으면 두 번 눌러 복 받아 가세요 ♥',
   ctaEmphasis: '두 번 눌러 복 받아 가세요',
   noticeText: '오늘과 내 띠의 전통 풀이 · 출생년도는 입춘 이후 기준',
-  introTitle: '오늘의\n띠별 운세',
+  introTitle: '오늘의 일진',
+  introTipTitle: '오늘의 한 줄 팁',
   introSubtitle: '12띠의 오늘 운세를 하나씩 짚어드립니다',
   introHint: '좋아요·구독하고 내일 운세도 받아보세요',
   outroLine1: '오늘의 운세는 어땠어요?',
@@ -601,6 +814,39 @@ const state = {
   templateImage: null,
   fortunes: sampleFortunes(),
 };
+
+/* =========================================================================
+   3-B. 날짜별 오행 테마 적용 (auto_element / 수동 오행 / custom)
+   ========================================================================= */
+function elementOfDate(dateStr){
+  if (state.themeMode === 'custom') return null;
+  if (ELEMENT_META[state.themeMode]) return state.themeMode;
+  return dayGanji(dateStr).element;
+}
+function applyThemeForDate(dateStr){
+  const el = elementOfDate(dateStr);
+  if (!el){ refreshThemeUi(el); return null; }
+  state.colors = Object.assign({}, DEFAULT_COLORS, ELEMENT_PALETTES[el] || {});
+  _cloudCache.clear();
+  refreshThemeUi(el);
+  return el;
+}
+function refreshThemeUi(el){
+  const badge = document.getElementById('themeNow');
+  if (badge){
+    if (!el){
+      badge.textContent = '🎨 직접 고른 색상 사용 중';
+      badge.className = 'theme-now custom';
+    } else {
+      const m = ELEMENT_META[el];
+      badge.textContent = `${m.hanja} ${m.ko} · ${m.tone}`;
+      badge.className = 'theme-now ' + el;
+    }
+  }
+  document.querySelectorAll('#themeModeBar button').forEach(btn => {
+    btn.classList.toggle('on', btn.dataset.mode === state.themeMode);
+  });
+}
 
 /* =========================================================================
    4. 캔버스 그리기 유틸
@@ -941,14 +1187,14 @@ function drawBackground(c, L){
 /* ---------- 배지 · 제목 ---------- */
 function drawBadge(c, L, cy, height=54, fontSize=31){
   const text = state.showGanjiInCanvas
-    ? `• ${dateLabelOf(state.date)} · ${ganjiLabelOf(state.date)} •`
-    : `• ${dateLabelOf(state.date)} •`;
-  const maxTextW = Math.max(200, (L.contentRight - L.contentLeft) - 4 - 52);
+    ? `${dateLabelOf(state.date)} · ${ganjiLabelOf(state.date)}`
+    : `${dateLabelOf(state.date)}`;
+  const maxTextW = Math.max(200, (L.contentRight - L.contentLeft) - 4 - 84);
   let size = fontSize;
   c.save(); c.font = F(size, 900);
   while (size > 14 && c.measureText(text).width > maxTextW){ size--; c.font = F(size, 900); }
   const tw = c.measureText(text).width;
-  const w = Math.round(tw + 52 + size*0.09*2);
+  const w = Math.round(tw + 84 + size*0.09*2);
   const h = height, x0 = Math.round(L.cx - w/2), y0 = Math.round(cy - h/2);
   // 그림자
   c.save(); c.shadowColor = 'rgba(60,14,8,0.5)'; c.shadowBlur = 12; c.shadowOffsetY = 4;
@@ -958,7 +1204,7 @@ function drawBadge(c, L, cy, height=54, fontSize=31){
   g.addColorStop(0, state.colors.badgeFill); g.addColorStop(1, state.colors.badgeFillDark);
   fillRR(c, x0, y0, w, h, h/2, g, state.colors.badgeBorder, 3);
   fillRR(c, x0+5, y0+5, w-10, h-10, (h-10)/2, null, 'rgba(255,226,160,0.5)', 1);
-  for (const dx of [x0+20, x0+w-20]){
+  for (const dx of [x0+26, x0+w-26]){
     c.beginPath(); c.moveTo(dx, cy-6); c.lineTo(dx+5, cy); c.lineTo(dx, cy+6); c.lineTo(dx-5, cy); c.closePath();
     c.fillStyle = state.colors.badgeBorder; c.fill();
   }
@@ -1256,9 +1502,9 @@ function drawLegend(c, L){
   }
   c.restore();
 }
-function drawNotice(c, L, text){
+function drawNotice(c, L, text, legend=true){
   c.save();
-  drawLegend(c, L);
+  if (legend) drawLegend(c, L);
   let size = 21;
   const maxW = L.contentRight - L.contentLeft;
   while (size > 14){ c.font = F(size, 500); if (c.measureText(text).width <= maxW) break; size--; }
@@ -1291,40 +1537,144 @@ function drawBoard(c, highlightIndex=null, intensity=0){
   return L;
 }
 
+/* 한글 문장 줄바꿈(공백 기준) — Python renderer._wrap_text 와 같은 방식 */
+function wrapText(c, text, size, maxW, weight=900, maxLines=4){
+  text = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!text) return [];
+  c.save(); c.font = F(size, weight);
+  const words = text.split(' ');
+  const lines = []; let cur = '';
+  for (const w of words){
+    const cand = cur ? cur + ' ' + w : w;
+    if (!cur || c.measureText(cand).width <= maxW){ cur = cand; continue; }
+    lines.push(cur); cur = w;
+    if (lines.length >= maxLines - 1) break;
+  }
+  if (cur && lines.length < maxLines) lines.push(cur);
+  if (lines.length && c.measureText(lines[lines.length-1]).width > maxW){
+    let last = lines[lines.length-1];
+    while (last && c.measureText(last + '…').width > maxW) last = last.slice(0, -1);
+    lines[lines.length-1] = last + '…';
+  }
+  c.restore();
+  return lines;
+}
+function bestZodiacFortunes(){
+  const best = state.fortunes.filter(f => f.icon === '○');
+  return (best.length ? best : state.fortunes.slice(0, 2)).slice(0, 4);
+}
+
 function drawIntro(c){
   const L = computeLayout();
   const col = state.colors;
+  const g = dayGanji(state.date);
+  const cw = L.contentRight - L.contentLeft;
   drawBackground(c, L);
-  drawBadge(c, L, 398, 58, 32);
-  const lines = (state.introTitle || '오늘의\n띠별 운세').split('\n').slice(0, 2);
-  const size = lines.length > 1 ? 116 : 96;
-  const lineH = Math.round(size * 1.16);
-  const top = 470;
-  lines.forEach((ln, i) => drawOutlinedTitle(c, L.cx, top + i*lineH, ln, size, 'center'));
-  const subY = top + lineH*lines.length + 66;
-  drawText(c, state.introSubtitle, L.cx + 2, subY + 3, { size: 33, weight: 900, color: 'rgba(70,22,10,0.63)', align: 'center', baseline: 'middle' });
-  drawText(c, state.introSubtitle, L.cx, subY, { size: 33, weight: 900, color: col.subtitleText, align: 'center', baseline: 'middle' });
-  const iconSize = 76, gapX = 96, baseY = subY + 92;
-  for (let r = 0; r < 2; r++){
-    for (let cc = 0; cc < 6; cc++){
-      const zi = r*6 + cc;
-      const ix = Math.round(L.cx + (cc - 2.5)*gapX - iconSize/2), iy = baseY + r*92;
-      c.save(); c.beginPath(); c.ellipse(ix + iconSize/2, iy + iconSize/2, iconSize/2 + 5, iconSize/2 + 5, 0, 0, Math.PI*2);
-      c.fillStyle = 'rgba(255,246,228,0.92)'; c.fill(); c.strokeStyle = 'rgba(244,200,105,1)'; c.lineWidth = 3; c.stroke(); c.restore();
-      drawZodiacIcon(c, ZODIAC[zi].key, ix + iconSize/2, iy + iconSize/2, iconSize);
-    }
+
+  // 1) 날짜 · 일진 배지
+  drawBadge(c, L, 300, 60, 34);
+
+  // 2) 제목 ‘오늘의 일진’
+  const title = String(state.introTitle || '오늘의 일진').replace(/\n/g, ' ');
+  let tSize = 104;
+  c.save(); c.font = F(tSize, 900);
+  while (tSize > 60 && c.measureText(title).width > cw - 20){ tSize -= 2; c.font = F(tSize, 900); }
+  c.restore();
+  drawOutlinedTitle(c, L.cx, 372, title, tSize, 'center');
+
+  // 3) 일진 큰 글씨 + 띠 이름
+  const ganjiLine = `${g.name}일 · ${g.animal}의 날`;
+  let gSize = 48;
+  c.save(); c.font = F(gSize, 900);
+  while (gSize > 30 && c.measureText(ganjiLine).width > cw - 30){ gSize -= 1; c.font = F(gSize, 900); }
+  c.restore();
+  drawText(c, ganjiLine, L.cx + 2, 539, { size: gSize, weight: 900, color: 'rgba(60,20,8,0.6)', align:'center', baseline:'middle' });
+  drawText(c, ganjiLine, L.cx, 536, { size: gSize, weight: 900, color: col.subtitleText, align:'center', baseline:'middle' });
+
+  // 4) 천간 오행 칩
+  const chipText = `천간 오행 · ${g.elementLabel} ${g.elementName} 기운`;
+  const chipSize = 30;
+  c.save(); c.font = F(chipSize, 900);
+  const chipW = Math.round(c.measureText(chipText).width + 64);
+  c.restore();
+  const chipH = 54, chipX = Math.round(L.cx - chipW/2), chipY = 590;
+  c.save(); c.shadowColor = 'rgba(50,12,6,0.35)'; c.shadowBlur = 8; c.shadowOffsetY = 4;
+  fillRR(c, chipX, chipY, chipW, chipH, chipH/2, col.badgeFillDark); c.restore();
+  const chipG = c.createLinearGradient(0, chipY, 0, chipY + chipH);
+  chipG.addColorStop(0, col.badgeFill); chipG.addColorStop(1, col.badgeFillDark);
+  fillRR(c, chipX, chipY, chipW, chipH, chipH/2, chipG, col.badgeBorder, 2);
+  drawText(c, chipText, L.cx, chipY + chipH/2 - 1, { size: chipSize, weight: 900, color: col.badgeText, align:'center', baseline:'middle' });
+
+  // 5) 오늘의 한 줄 팁 카드
+  const tip = String(state.dailyTip || '').trim();
+  let cardTop = 686, cardH = 0;
+  if (tip){
+    cardTop = 686; cardH = 324;
+    const cardX = L.contentLeft + 4, cardW = cw - 8, radius = 26;
+    c.save(); c.shadowColor = 'rgba(40,14,4,0.45)'; c.shadowBlur = 16; c.shadowOffsetY = 8;
+    fillRR(c, cardX, cardTop, cardW, cardH, radius, col.cardFill); c.restore();
+    fillRR(c, cardX, cardTop, cardW, cardH, radius, col.cardFill, col.cardBorderHighlight, 4);
+    fillRR(c, cardX + 8, cardTop + 8, cardW - 16, cardH - 16, Math.max(6, radius - 6), null, 'rgba(244,200,105,0.43)', 1);
+    const tipTitle = String(state.introTipTitle || '오늘의 한 줄 팁');
+    c.save(); c.font = F(30, 900);
+    const tagW = Math.round(c.measureText(tipTitle).width + 44);
+    c.restore();
+    const tagH = 46, tagX = Math.round(L.cx - tagW/2), tagY = cardTop - tagH/2 + 2;
+    const tagG = c.createLinearGradient(tagX, 0, tagX + tagW, 0);
+    tagG.addColorStop(0, col.ctaFillLeft); tagG.addColorStop(1, col.ctaFillRight);
+    fillRR(c, tagX, tagY, tagW, tagH, tagH/2, tagG, col.ctaBorder, 2);
+    drawText(c, tipTitle, L.cx, tagY + tagH/2 - 1, { size: 30, weight: 900, color:'#fff', align:'center', baseline:'middle' });
+    const maxW = cardW - 92;
+    let tipSize = 42;
+    let lines = wrapText(c, tip, tipSize, maxW, 900, 3);
+    while (tipSize > 26 && lines.length > 3){ tipSize -= 2; lines = wrapText(c, tip, tipSize, maxW, 900, 3); }
+    const lineGap = Math.round(tipSize * 1.34);
+    const blockH = lineGap * lines.length;
+    const startY = cardTop + cardH/2 - blockH/2 + lineGap/2 + 10;
+    lines.forEach((ln, i) => drawText(c, ln, L.cx, startY + i*lineGap, { size: tipSize, weight: 900, color: col.textFortune, align:'center', baseline:'middle' }));
   }
-  // 안내 배너
-  c.save(); c.font = F(27, 900);
-  const hint = state.introHint;
-  const bw = Math.round(c.measureText(hint).width + 76), bh = 58;
-  const bx = Math.round(L.cx - bw/2), by = baseY + 2*92 + 34;
-  c.save(); c.shadowColor = 'rgba(70,20,8,0.4)'; c.shadowBlur = 12; c.shadowOffsetY = 4;
+
+  // 6) 오늘 특히 좋은 띠
+  const best = bestZodiacFortunes();
+  const zy = cardTop + cardH + 92;
+  drawText(c, '오늘 특히 좋은 띠', L.cx + 2, zy + 3, { size: 32, weight: 900, color:'rgba(60,20,8,0.6)', align:'center', baseline:'middle' });
+  drawText(c, '오늘 특히 좋은 띠', L.cx, zy, { size: 32, weight: 900, color: col.subtitleText, align:'center', baseline:'middle' });
+  const iconSize = 88, gap = 150, ry = zy + 74;
+  best.forEach((f, i) => {
+    const ix = L.cx + (i - (best.length - 1)/2) * gap;
+    c.save(); c.beginPath(); c.ellipse(ix, ry + iconSize/2, iconSize/2 + 6, iconSize/2 + 6, 0, 0, Math.PI*2);
+    c.fillStyle = 'rgba(255,246,228,0.94)'; c.fill(); c.strokeStyle = 'rgba(244,200,105,1)'; c.lineWidth = 3; c.stroke(); c.restore();
+    drawZodiacIcon(c, ZODIAC[f.zodiacIndex].key, ix, ry + iconSize/2, iconSize);
+    drawText(c, ZODIAC[f.zodiacIndex].name, ix, ry + iconSize + 30, { size: 26, weight: 900, color: col.subtitleText, align:'center', baseline:'middle' });
+  });
+
+  // 7) 안내 배너
+  const hint = String(state.introHint || '좋아요·구독하고 내일 운세도 받아보세요');
+  let hintSize = 28;
+  c.save(); c.font = F(hintSize, 900);
+  while (hintSize > 18 && c.measureText(hint).width > cw - 90){ hintSize--; c.font = F(hintSize, 900); }
+  const bw = Math.round(c.measureText(hint).width + 76);
+  c.restore();
+  const bh = 62, bx = Math.round(L.cx - bw/2), by = ry + iconSize + 74;
+  c.save(); c.shadowColor = 'rgba(60,18,6,0.4)'; c.shadowBlur = 12; c.shadowOffsetY = 4;
   fillRR(c, bx, by, bw, bh, bh/2, col.cardFill); c.restore();
   fillRR(c, bx, by, bw, bh, bh/2, col.cardFill, col.cardBorder, 2);
-  drawText(c, hint, L.cx, by + bh/2 - 1, { size: 27, weight: 900, color: col.textName, align: 'center', baseline: 'middle' });
-  c.restore();
-  drawNotice(c, L, state.noticeText);
+  drawText(c, hint, L.cx, by + bh/2 - 1, { size: hintSize, weight: 900, color: col.textName, align:'center', baseline:'middle' });
+
+  // 8) 12띠 미니 아이콘 줄
+  const stripY = by + bh + 150;
+  drawText(c, '이어서 12띠 운세가 이어집니다', L.cx + 2, stripY + 3, { size: 26, weight: 900, color:'rgba(60,20,8,0.6)', align:'center', baseline:'middle' });
+  drawText(c, '이어서 12띠 운세가 이어집니다', L.cx, stripY, { size: 26, weight: 900, color: col.subtitleText, align:'center', baseline:'middle' });
+  const mini = 66;
+  const miniGap = (cw - mini * ZODIAC.length) / Math.max(1, ZODIAC.length - 1);
+  const miniY = stripY + 46;
+  for (let i = 0; i < ZODIAC.length; i++){
+    const ix = L.contentLeft + i * (mini + miniGap);
+    c.save(); c.beginPath(); c.ellipse(ix + mini/2, miniY + mini/2, mini/2 + 4, mini/2 + 4, 0, 0, Math.PI*2);
+    c.fillStyle = 'rgba(255,246,228,0.88)'; c.fill(); c.strokeStyle = 'rgba(244,200,105,0.92)'; c.lineWidth = 2; c.stroke(); c.restore();
+    drawZodiacIcon(c, ZODIAC[i].key, ix + mini/2, miniY + mini/2, mini);
+  }
+  drawNotice(c, L, state.noticeText, false);
 }
 
 function drawOutro(c){
@@ -1350,6 +1700,31 @@ function drawOutro(c){
     }
   }
   drawOutlinedTitle(c, L.cx, 1112, state.outroFooter, 46, 'center');
+  // 아웃트로에도 오늘의 한 줄 팁(체류시간·오리지널리티)
+  const tip = String(state.dailyTip || '').trim();
+  if (tip){
+    const cardTop = 1236, cardH = 268, cardX = L.contentLeft + 4, cardW = (L.contentRight - L.contentLeft) - 8, radius = 24;
+    c.save(); c.shadowColor = 'rgba(40,14,4,0.4)'; c.shadowBlur = 14; c.shadowOffsetY = 7;
+    fillRR(c, cardX, cardTop, cardW, cardH, radius, col.cardFill); c.restore();
+    fillRR(c, cardX, cardTop, cardW, cardH, radius, col.cardFill, col.cardBorderHighlight, 3);
+    const tipTitle = String(state.introTipTitle || '오늘의 한 줄 팁');
+    c.save(); c.font = F(27, 900);
+    const tagW = Math.round(c.measureText(tipTitle).width + 40);
+    c.restore();
+    const tagH = 42, tagX = Math.round(L.cx - tagW/2), tagY = cardTop - tagH/2 + 1;
+    const tagG = c.createLinearGradient(tagX, 0, tagX + tagW, 0);
+    tagG.addColorStop(0, col.ctaFillLeft); tagG.addColorStop(1, col.ctaFillRight);
+    fillRR(c, tagX, tagY, tagW, tagH, tagH/2, tagG, col.ctaBorder, 2);
+    drawText(c, tipTitle, L.cx, tagY + tagH/2 - 1, { size: 27, weight: 900, color:'#fff', align:'center', baseline:'middle' });
+    const maxW = cardW - 84;
+    let tipSize = 34;
+    let lines = wrapText(c, tip, tipSize, maxW, 900, 3);
+    while (tipSize > 22 && lines.length > 3){ tipSize -= 2; lines = wrapText(c, tip, tipSize, maxW, 900, 3); }
+    const lineGap = Math.round(tipSize * 1.32);
+    const blockH = lineGap * lines.length;
+    const startY = cardTop + cardH/2 - blockH/2 + lineGap/2 + 8;
+    lines.forEach((ln, i) => drawText(c, ln, L.cx, startY + i*lineGap, { size: tipSize, weight: 900, color: col.textFortune, align:'center', baseline:'middle' }));
+  }
   drawNotice(c, L, state.noticeText);
 }
 
@@ -1582,7 +1957,10 @@ function buildFortunesJson(){
     day_ganji: {
       index: g.idx, name: g.name, hanja: g.hanja, day_label: g.dayLabel,
       animal: g.animal, animal_label: g.animalLabel, full_label: g.fullLabel,
+      element: g.element, element_ko: g.elementKo, element_hanja: g.elementHanja, element_label: g.elementLabel,
     },
+    daily_tip: state.dailyTip,
+    narration_script: state.narrationScript,
     fortunes: state.fortunes.map((f, i) => {
       const rel = rels[i];
       return {
@@ -1618,10 +1996,15 @@ function buildThemeJson(){
       hl_good_left: col.hlGoodLeft, hl_good_right: col.hlGoodRight, hl_neutral_left: col.hlNeutralLeft, hl_neutral_right: col.hlNeutralRight,
       hl_caution_left: col.hlCautionLeft, hl_caution_right: col.hlCautionRight, hl_text: col.hlText,
     },
+    theme_mode: state.themeMode,
+    resolved_element: elementOfDate(state.date) || '',
     content: {
       title: state.title,
-      date_badge_format: '• {date_label} · {ganji_label} •',
-      date_badge_format_plain: '• {date_label} •',
+      date_badge_format: '{date_label} · {ganji_label}',
+      date_badge_format_plain: '{date_label}',
+      intro_tip_title: state.introTipTitle || '오늘의 한 줄 팁',
+      daily_tip: state.dailyTip,
+      narration_script: state.narrationScript,
       years_format: 'short', year_suffix: '년생',
       cta_text: state.ctaText, cta_emphasis: state.ctaEmphasis, notice_text: state.noticeText,
       intro_title: state.introTitle, intro_subtitle: state.introSubtitle, intro_hint: state.introHint,
@@ -1706,6 +2089,23 @@ async function fetchAudioBuffer(actx, url){
   if (!res.ok) throw new Error(`HTTP ${res.status} (${url})`);
   return decodeAudioBuffer(actx, await res.arrayBuffer());
 }
+/* 나레이션 모드별 음성 준비: auto(오늘의 일진 해설) / record(내 목소리) / basic(기본 CTA) */
+async function resolveNarrationBuffers(actx){
+  const mode = state.narrationMode || 'auto';
+  const out = { mode, intro:null, introLabel:'', cta:null };
+  try { out.cta = await fetchAudioBuffer(actx, './assets/narration_cta.mp3'); } catch(e){}
+  if (mode === 'basic') return out;
+  if (mode === 'record' && state.recordedBuffer){
+    out.intro = state.recordedBuffer; out.introLabel = '내 목소리 녹음';
+    return out;
+  }
+  if (!narState.dailyBuffer) await loadDailyNarration(state.date, { force: true });
+  if (narState.dailyBuffer){
+    out.intro = narState.dailyBuffer;
+    out.introLabel = narState.source === 'gemini' ? 'Gemini TTS 일진 해설' : '오늘의 일진 해설(mp3)';
+  }
+  return out;
+}
 async function prepareVideoAudio(audio){
   // AudioContext는 사용자 제스처(버튼 클릭) 직후에 만들어 넘겨받는다. fetch/디코드 실패는 경고로만 남기고 진행.
   if (!audio || !audio.ctx){
@@ -1726,13 +2126,30 @@ async function prepareVideoAudio(audio){
   }
   try { audio.bgmBuf = await fetchAudioBuffer(actx, './assets/bgm_calm.mp3'); }
   catch(e){ audio.warnings.push('BGM 로드 실패: ' + (e && e.message ? e.message : e)); }
-  try { audio.narBuf = await fetchAudioBuffer(actx, './assets/narration_cta.mp3'); }
-  catch(e){ audio.warnings.push('나레이션 로드 실패: ' + (e && e.message ? e.message : e)); }
+  const nb = await resolveNarrationBuffers(actx);
+  audio.narBuf = nb.cta; audio.interBuf = nb.intro; audio.introLabel = nb.introLabel; audio.narMode = nb.mode;
   // 로드를 기다리는 동안 suspended로 되돌아갔을 수 있으니 다시 깨운다
   if (actx.state === 'suspended'){
     try { await Promise.race([actx.resume(), new Promise(r => setTimeout(r, 800))]); } catch(e){}
   }
   return audio;
+}
+/* 나레이션 시작 시각(초) — 오늘의 해설은 초반(0.3초), CTA는 아웃트로 끝자락 */
+function narrationPlan(total, interDur, ctaDur){
+  const plan = { intro:[], cta:[] };
+  const endMargin = 0.5;
+  if (interDur > 0){
+    plan.intro.push(Math.max(0, Math.min(0.3, total - interDur - endMargin)));
+    if (ctaDur > 0){
+      const outro = Math.max(0, total - ctaDur - endMargin);
+      plan.cta.push(Math.max(outro, plan.intro[0] + interDur + 0.25));
+    }
+  } else if (ctaDur > 0){
+    plan.cta.push(0.3);
+    const second = Math.max(0, total - ctaDur - endMargin);
+    if (Math.abs(second - plan.cta[0]) > 0.05) plan.cta.push(second);
+  }
+  return plan;
 }
 function scheduleVideoAudio(audio, t0){
   if (!audio || !audio.ctx || !audio.master) return;
@@ -1751,18 +2168,17 @@ function scheduleVideoAudio(audio, t0){
     src.start(t0);
     audio.sources.push(src);
   }
-  if (audio.narBuf){
-    const narDur = audio.narBuf.duration;
-    const starts = [0.3];
-    const second = Math.max(0, total - narDur - 0.5);
-    if (Math.abs(second - starts[0]) > 0.05) starts.push(second);
-    for (const s of starts){
+  const plan = narrationPlan(total, audio.interBuf ? audio.interBuf.duration : 0, audio.narBuf ? audio.narBuf.duration : 0);
+  for (const pair of [[audio.interBuf, plan.intro], [audio.narBuf, plan.cta]]){
+    const buf = pair[0];
+    if (!buf) continue;
+    for (const st of pair[1]){
       const src = audio.ctx.createBufferSource();
-      src.buffer = audio.narBuf;
+      src.buffer = buf;
       const gain = audio.ctx.createGain();
       gain.gain.value = 1.0;
       src.connect(gain); gain.connect(audio.master);
-      src.start(t0 + s);
+      src.start(t0 + st);
       audio.sources.push(src);
     }
   }
@@ -2251,12 +2667,23 @@ async function renderOfflineAudioMix(totalSec){
   let oac;
   try { oac = new OAC(2, frames, sr); }
   catch(e){ return { buffer: null, warnings: ['OfflineAudioContext 생성 실패: ' + (e && e.message ? e.message : e)] }; }
-  let bgmBuf = null, narBuf = null;
+  let bgmBuf = null, narBuf = null, interBuf = null;
   try { bgmBuf = await fetchAudioBuffer(oac, './assets/bgm_calm.mp3'); }
   catch(e){ warnings.push('BGM 로드 실패: ' + (e && e.message ? e.message : e)); }
   try { narBuf = await fetchAudioBuffer(oac, './assets/narration_cta.mp3'); }
   catch(e){ warnings.push('나레이션 로드 실패: ' + (e && e.message ? e.message : e)); }
-  if (!bgmBuf && !narBuf) return { buffer: null, warnings };
+  if (state.narrationMode === 'record' && state.recordedBuffer){
+    // 오프라인 컨텍스트에 녹음 버퍼를 복사해 넣는다(다른 컨텍스트의 버퍼는 start() 불가)
+    try {
+      const src0 = state.recordedBuffer;
+      interBuf = oac.createBuffer(Math.min(2, src0.numberOfChannels || 1), src0.length, src0.sampleRate);
+      for (let ch = 0; ch < interBuf.numberOfChannels; ch++) interBuf.copyToChannel(src0.getChannelData(ch), ch);
+    } catch(e){ warnings.push('녹음 음성 복사 실패: ' + (e && e.message ? e.message : e)); }
+  } else if (state.narrationMode !== 'basic'){
+    if (!narState.dailyBuffer){ try { await loadDailyNarration(state.date, { force: true }); } catch(e){} }
+    interBuf = narState.dailyBuffer || null;
+  }
+  if (!bgmBuf && !narBuf && !interBuf) return { buffer: null, warnings };
   const fadeInEnd = Math.min(1.0, totalSec);                 // 0~1초 페이드인
   const fadeOutStart = Math.max(fadeInEnd, totalSec - 2.5);  // 52.5~55.0초 페이드아웃
   if (bgmBuf){
@@ -2269,16 +2696,15 @@ async function renderOfflineAudioMix(totalSec){
     src.connect(gain); gain.connect(oac.destination);
     src.start(0);
   }
-  if (narBuf){
-    const narDur = narBuf.duration;
-    const starts = [0.3];
-    const second = Math.max(0, totalSec - narDur - 0.5);
-    if (Math.abs(second - starts[0]) > 0.05) starts.push(second);
-    for (const s of starts){
-      const src = oac.createBufferSource(); src.buffer = narBuf;
+  const plan = narrationPlan(totalSec, interBuf ? interBuf.duration : 0, narBuf ? narBuf.duration : 0);
+  for (const pair of [[interBuf, plan.intro], [narBuf, plan.cta]]){
+    const buf = pair[0];
+    if (!buf) continue;
+    for (const st of pair[1]){
+      const src = oac.createBufferSource(); src.buffer = buf;
       const gain = oac.createGain(); gain.gain.value = 1.0;
       src.connect(gain); gain.connect(oac.destination);
-      src.start(s);
+      src.start(st);
     }
   }
   const buffer = await oac.startRendering();
@@ -2582,14 +3008,16 @@ function buildMetadataParts(){
     trimmedTags.push(tg);
     totalLen += tg.length + 1;
   }
+  const script = String(state.narrationScript || '').trim();
   const text = [
     '[제목]', title, '',
     '[설명]', description, '',
+    ...(script ? ['[오늘의 나레이션 대본]', script, ''] : []),
     '[고정 댓글]', comment, '',
     '[해시태그]', hashtags.join(' '), '',
     '[태그]', trimmedTags.join(', '), '',
   ].join('\n');
-  return { title, description, hashtags, comment, tags: trimmedTags, text };
+  return { title, description, hashtags, comment, tags: trimmedTags, narrationScript: script, text };
 }
 function buildMetadataText(){
   return buildMetadataParts().text;
@@ -2600,6 +3028,7 @@ function refreshMetadataPreview(){
   set('metaTitlePreview', p.title);
   set('metaDescPreview', p.description);
   set('metaCommentPreview', p.comment);
+  set('metaScriptPreview', p.narrationScript || '');
 }
 async function copyTextToClipboard(text, doneMsg){
   try {
@@ -2677,9 +3106,12 @@ function buildAiPrompt(){
   const g = dayGanji(state.date);
   const rels = allRelations(state.date);
   const relLines = rels.map((r, i) => `- ${ZODIAC[i].name}: ${r.grade}(${ICON_LABEL[r.grade]}) / ${r.relation} / 근거: ${r.label} / 쉬운 설명: ${r.summary}`).join('\n');
+  const bestNames = joinZodiacs(bestZodiacNames(state.date));
   return (
 `날짜: ${state.date} (${dateLabelOf(state.date)})
 오늘의 60갑자 일진: ${g.fullLabel} (일진 index ${g.idx}, 천간 ${g.stem}${STEMS_HANJA[g.stemIdx]}, 지지 ${g.branch}${BRANCHES_HANJA[g.branchIdx]})
+오늘 천간의 오행: ${g.elementLabel} ${g.elementName} 기운 · 계절: ${Number(state.date.split('-')[1])}월
+특히 좋은(○ 대길) 띠: ${bestNames || '-'}
 아래는 오늘 일진의 지지와 각 띠(지지)의 전통 상성 판정 결과입니다. 등급(○ 길 / △ 보통 / ! 주의)과 근거는 이미 확정되어 있으니, 각 띠의 두 줄 운세 문구를 이 상성 근거에 딱 맞게 써 주세요.
 ${relLines}
 
@@ -2688,8 +3120,10 @@ ${relLines}
 2) 각 띠의 운세는 두 줄, 한 줄에 8~16자의 한국어 구어체 문장입니다. 예: '일이 술술 풀려 나가는 날이에요' / '밀려 있던 일 순서대로 해요'. 이모지/영문/따옴표 금지.
 3) 반드시 상성 근거와 어울리게 씁니다: 본명일·육합·삼합·길(○)은 좋은 기운과 추천 행동, 상충·형·해·주의(!)는 조심할 점과 한 템포 쉬어가는 조언, 파·평·보통(△)은 무난한 흐름과 루틴·정리 조언.
 4) 특정인의 죽음·질병·사고 같은 불안한 예언이나 단정적 위험 문구는 쓰지 않습니다.
-5) 출력은 아래 JSON 스키마와 정확히 같은 JSON 객체 하나만 출력합니다. icon은 위에서 확정된 등급을 그대로 적습니다.
-{"fortunes":[{"zodiac":"쥐띠","text":"첫째 줄\\n둘째 줄","icon":"○"}, ...]}`
+5) daily_tip: 오늘의 일진(천간 오행·지지 띠)과 계절(월)에 맞는 다정하고 실용적인 생활 한 줄 팁. 공백 포함 45~70자, 두 문장 이내, 날짜마다 달라야 합니다. 이모지/영문/따옴표 금지.
+6) narration_script: 쇼츠 인트로에서 읽을 낭독용 대본. '12월 19일 토요일, 오늘은 정묘일이에요. 따뜻한 불기운이 도는 토끼의 날이라 토끼띠와 양띠, 개띠, 돼지띠가 특히 좋습니다. {daily_tip의 실천 조언} 내 띠를 찾으셨다면 화면을 두 번 눌러 복 받아 가세요!' 형식으로 날짜·일진·오행·가장 좋은 띠·daily_tip·마무리 CTA를 자연스러운 구어체로 담습니다. 따옴표 금지.
+7) 출력은 아래 JSON 스키마와 정확히 같은 JSON 객체 하나만 출력합니다. icon은 위에서 확정된 등급을 그대로 적습니다.
+{"daily_tip":"...","narration_script":"...","fortunes":[{"zodiac":"쥐띠","text":"첫째 줄\\n둘째 줄","icon":"○"}, ...]}`
   );
 }
 
@@ -2738,6 +3172,8 @@ async function aiGenerateTexts(cfg){
   const payload = extractJsonLoose(raw);
   const items = Array.isArray(payload) ? payload : payload.fortunes;
   if (!Array.isArray(items)) throw new Error('AI 응답에 fortunes 목록이 없어요');
+  const tip = (!Array.isArray(payload) && typeof payload.daily_tip === 'string') ? payload.daily_tip.replace(/"/g, '').replace(/\s+/g, ' ').trim() : '';
+  const script = (!Array.isArray(payload) && typeof payload.narration_script === 'string') ? payload.narration_script.replace(/"/g, '').replace(/\s+/g, ' ').trim() : '';
   const map = {};
   for (const it of items){
     if (!it || typeof it !== 'object') continue;
@@ -2749,7 +3185,7 @@ async function aiGenerateTexts(cfg){
     const lines = text.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 2);
     if (lines.length) map[z.name] = lines;
   }
-  return map;
+  return { map, dailyTip: tip, narrationScript: script };
 }
 
 let autoBusy = false;
@@ -2766,7 +3202,8 @@ async function autoFill(){
       btn.textContent = '🤖 AI가 일진·상성에 맞춰 작성 중…';
       document.getElementById('playInfo').textContent = 'AI 생성 중…';
       try {
-        const map = await aiGenerateTexts(cfg);
+        const ai = await aiGenerateTexts(cfg);
+        const map = ai.map;
         // 로컬로 기본 뼈대(등급·연도·근거)를 채운 뒤 AI 문구로 덮어쓴다.
         localAutoFill();
         const rels = allRelations(state.date);
@@ -2779,9 +3216,21 @@ async function autoFill(){
             used++;
           }
         });
+        if (ai.dailyTip && ai.dailyTip.length >= 20){ state.dailyTip = ai.dailyTip; state.tipEdited = true; }
+        else { state.dailyTip = buildDailyTip(state.date, state.tipSalt || 0); state.tipEdited = false; }
+        if (ai.narrationScript && ai.narrationScript.length >= 30 && ai.narrationScript.includes(g.name)){
+          state.narrationScript = /복 받아|두 번/.test(ai.narrationScript) ? ai.narrationScript : `${ai.narrationScript} ${NARRATION_CTA}`;
+          state.scriptEdited = true;
+        } else {
+          state.narrationScript = buildNarrationScript(state.date, false, state.dailyTip);
+          state.scriptEdited = false;
+        }
+        const tipEl = document.getElementById('tipInput'); if (tipEl) tipEl.value = state.dailyTip;
+        const sEl = document.getElementById('scriptInput'); if (sEl) sEl.value = state.narrationScript;
+        refreshScriptMeta();
         syncAllInputsFromState();
         renderPreview(); refreshRowBadges();
-        toast(`🤖 AI(${cfg.provider === 'gemini' ? 'Gemini' : 'OpenAI'})가 ${g.dayLabel} 일진·상성에 맞춰 ${used}/12띠 문구를 채웠어요`);
+        toast(`🤖 AI(${cfg.provider === 'gemini' ? 'Gemini' : 'OpenAI'})가 ${g.dayLabel} 일진·상성에 맞춰 ${used}/12띠 문구·한 줄 팁·나레이션 대본을 채웠어요`);
         document.getElementById('playInfo').textContent = `AI 생성 완료 (${used}/12띠)`;
       } catch (err){
         console.warn('AI 생성 실패 → 내장 생성기 폴백', err);
@@ -2789,12 +3238,272 @@ async function autoFill(){
         toast(`AI 생성 실패(${String(err.message || err).slice(0,80)}) → 일진·상성 내장 생성기로 채웠어요`);
       }
     } else {
-      localAutoFill(); syncAllInputsFromState(); renderPreview(); refreshRowBadges();
-      toast(`🎲 ${g.dayLabel}(${g.animalLabel}) 일진·상성에 맞춰 12띠 운세를 새로 채웠어요`);
+      localAutoFill();
+      state.tipEdited = false; state.scriptEdited = false;
+      syncAllInputsFromState(); renderPreview(); refreshRowBadges();
+      toast(`🎲 ${g.dayLabel}(${g.animalLabel}) 일진·상성에 맞춰 12띠 운세와 오늘의 팁을 새로 채웠어요`);
     }
   } finally {
     autoBusy = false; btn.disabled = false; btn.textContent = prevLabel;
   }
+}
+
+/* =========================================================================
+   8-B. 오늘의 한 줄 팁 · 나레이션 대본 · 나레이션 모드
+   ========================================================================= */
+const SCRIPT_READ_CPS = 5.6;   // 한국어 낭독 대략 초당 글자 수(안내용 추정)
+function scriptReadSeconds(text){
+  const n = String(text || '').replace(/\s+/g, ' ').trim().length;
+  return n ? n / SCRIPT_READ_CPS : 0;
+}
+function fmtSec(s){ return `${Math.max(0, s).toFixed(1)}초`; }
+function refreshDailyTexts(){
+  if (!state.tipEdited) state.dailyTip = buildDailyTip(state.date, state.tipSalt || 0);
+  if (!state.scriptEdited) state.narrationScript = buildNarrationScript(state.date, false, state.dailyTip);
+  const tipEl = document.getElementById('tipInput');
+  if (tipEl && document.activeElement !== tipEl) tipEl.value = state.dailyTip;
+  const scriptEl = document.getElementById('scriptInput');
+  if (scriptEl && document.activeElement !== scriptEl) scriptEl.value = state.narrationScript;
+  refreshScriptMeta();
+}
+function refreshScriptMeta(){
+  const meta = document.getElementById('scriptMeta');
+  if (!meta) return;
+  const n = String(state.narrationScript || '').replace(/\s+/g, ' ').trim().length;
+  meta.textContent = `${n}자 · 읽으면 약 ${fmtSec(scriptReadSeconds(state.narrationScript))}`;
+}
+function setNarrationStatus(msg, cls=''){
+  const el = document.getElementById('narStatus');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = 'nar-status' + (cls ? ' ' + cls : '');
+}
+function setNarrationMode(mode){
+  state.narrationMode = mode;
+  document.querySelectorAll('#narModeBar button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  const box = document.getElementById('recordBox');
+  if (box) box.hidden = (mode !== 'record');
+  const prevRow = document.getElementById('narPreviewRow');
+  if (prevRow) prevRow.hidden = (mode === 'record');
+  refreshNarrationStatus();
+}
+function refreshNarrationStatus(){
+  const mode = state.narrationMode || 'auto';
+  if (mode === 'basic'){
+    setNarrationStatus('📢 기본 안내 멘트만 사용합니다 — 인트로·아웃트로에 고정 CTA 음성이 들어갑니다.');
+    return;
+  }
+  if (mode === 'record'){
+    if (state.recordedBuffer){
+      setNarrationStatus(`🎤 내 목소리 녹음 사용 (${fmtSec(state.recordedDuration)}) — 인트로 나레이션으로 합성됩니다.`, 'ok');
+    } else {
+      setNarrationStatus('🎤 아직 녹음이 없습니다. 대본을 읽으며 녹음해 주세요. 녹음 전에는 자동 일진 해설로 대신합니다.', 'warn');
+    }
+    return;
+  }
+  const st = narState;
+  if (st.status === 'ready'){
+    setNarrationStatus(`🔊 ${st.message}`, 'ok');
+  } else if (st.status === 'loading'){
+    setNarrationStatus('🔊 오늘의 일진 해설 음성을 준비하는 중…');
+  } else if (st.status === 'fallback'){
+    setNarrationStatus(`🔊 ${st.message}`, 'warn');
+  } else {
+    setNarrationStatus('🔊 오늘의 일진 해설 음성을 준비하지 못했습니다 — 기본 안내 멘트로 대신합니다.', 'err');
+  }
+}
+function ensureAudioCtx(){
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  if (!narState.ctx){
+    try { narState.ctx = new AC(); } catch(e){ return null; }
+  }
+  if (narState.ctx.state === 'suspended'){ try { narState.ctx.resume(); } catch(e){} }
+  return narState.ctx;
+}
+const narState = {
+  ctx:null, status:'idle', message:'', source:'', dailyBuffer:null, dailyDuration:0,
+  ctaBuffer:null, bgmBuffer:null, date:'', pending:false, player:null,
+};
+/* Gemini TTS(브라우저) — 24kHz 16bit PCM 응답을 AudioBuffer로 만든다 */
+async function geminiTtsBuffer(text, cfg){
+  const ctx = ensureAudioCtx();
+  if (!ctx) throw new Error('AudioContext 미지원');
+  const key = (cfg && cfg.key || '').trim();
+  if (!key) throw new Error('Gemini API 키 없음');
+  const model = (cfg.model || '').trim() && /tts/.test(cfg.model) ? cfg.model.trim() : 'gemini-2.5-flash-preview-tts';
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+  const res = await fetch(url, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: `한국어로 따뜻하고 자연스럽게 읽어 주세요:\n${text}` }] }],
+      generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } },
+    }),
+  });
+  if (!res.ok) throw new Error(`Gemini TTS HTTP ${res.status}`);
+  const data = await res.json();
+  const part = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts || [])[0] || {};
+  const inline = part.inlineData || part.inline_data || {};
+  const b64 = inline.data || '';
+  if (!b64) throw new Error('Gemini TTS 응답에 오디오 없음');
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const samples = new Int16Array(bytes.buffer, bytes.byteOffset, Math.floor(bytes.byteLength / 2));
+  const sr = 24000;
+  const buf = ctx.createBuffer(1, samples.length, sr);
+  const ch = buf.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) ch[i] = samples[i] / 32768;
+  return buf;
+}
+/* 오늘 날짜의 일진 해설 음성: ① 미리 만든 docs/assets/daily/{date}.mp3 ② Gemini TTS ③ 기본 CTA */
+async function loadDailyNarration(dateStr, opts={}){
+  if (narState.pending && narState.date === dateStr && !opts.force) return;
+  narState.date = dateStr;
+  narState.status = 'loading';
+  narState.dailyBuffer = null; narState.dailyDuration = 0; narState.source = '';
+  refreshNarrationStatus();
+  const ctx = ensureAudioCtx();
+  if (!ctx){ narState.status = 'fallback'; narState.message = '이 브라우저에서 오디오를 준비할 수 없습니다'; refreshNarrationStatus(); return; }
+  narState.pending = true;
+  try {
+    // ① 미리 생성된 mp3
+    try {
+      const res = await fetch(`./assets/daily/${dateStr}.mp3`, { cache: 'no-cache' });
+      if (res.ok){
+        const buf = await decodeAudioBuffer(ctx, await res.arrayBuffer());
+        narState.dailyBuffer = buf; narState.dailyDuration = buf.duration; narState.source = 'file';
+        narState.status = 'ready';
+        narState.message = `오늘의 일진 해설 음성 준비 완료 (${fmtSec(buf.duration)} · 미리 생성된 파일)`;
+        narState.pending = false; refreshNarrationStatus();
+        return;
+      }
+    } catch(e){ console.warn('[나레이션] 미리 생성된 mp3 로드 실패:', e); }
+    // ② Gemini TTS (키가 있을 때)
+    const cfg = loadAiConfig();
+    if (cfg && cfg.provider === 'gemini' && cfg.key){
+      try {
+        setNarrationStatus('🔊 Gemini TTS로 오늘의 일진 해설을 만드는 중… (10~20초)');
+        const buf = await geminiTtsBuffer(state.narrationScript, cfg);
+        narState.dailyBuffer = buf; narState.dailyDuration = buf.duration; narState.source = 'gemini';
+        narState.status = 'ready';
+        narState.message = `오늘의 일진 해설 음성 준비 완료 (${fmtSec(buf.duration)} · Gemini TTS)`;
+        narState.pending = false; refreshNarrationStatus();
+        return;
+      } catch(e){ console.warn('[나레이션] Gemini TTS 실패:', e); }
+    }
+    // ③ CTA 폴백
+    narState.status = 'fallback';
+    narState.message = '이 날짜의 일진 해설 음성이 아직 없습니다 — 기본 안내 멘트로 대신합니다. (Gemini API 키를 넣으면 이 자리에서 바로 생성합니다)';
+  } finally {
+    narState.pending = false;
+  }
+  refreshNarrationStatus();
+}
+function playNarrationPreview(){
+  if (!narState.dailyBuffer){
+    toast('아직 미리 들을 일진 해설 음성이 없어요 — 🔄 음성 다시 받기를 눌러 보세요');
+    return;
+  }
+  const ctx = ensureAudioCtx();
+  if (!ctx) return;
+  try { if (narState.player) narState.player.stop(); } catch(e){}
+  const src = ctx.createBufferSource();
+  src.buffer = narState.dailyBuffer;
+  src.connect(ctx.destination);
+  src.start();
+  narState.player = src;
+  toast(`🔊 오늘의 일진 해설 (${fmtSec(narState.dailyBuffer.duration)}) 미리 듣기`);
+}
+
+/* ---------- 🎤 내 목소리 녹음 ---------- */
+const recState = { recorder:null, stream:null, chunks:[], started:0, timerId:0, blob:null };
+function setRecUi(stateName){
+  const startBtn = document.getElementById('btnRecStart');
+  const stopBtn = document.getElementById('btnRecStop');
+  const playBtn = document.getElementById('btnRecPlay');
+  const delBtn = document.getElementById('btnRecDelete');
+  if (!startBtn) return;
+  startBtn.disabled = (stateName === 'recording');
+  stopBtn.disabled = (stateName !== 'recording');
+  playBtn.disabled = !state.recordedBuffer;
+  delBtn.disabled = !state.recordedBuffer;
+}
+async function startVoiceRecording(){
+  if (recState.recorder) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined'){
+    toast('이 브라우저는 녹음을 지원하지 않아요 — 최신 Chrome에서 열어 주세요');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    recState.stream = stream;
+    recState.chunks = [];
+    const mimes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', ''];
+    let rec = null;
+    for (const mt of mimes){
+      try { rec = mt ? new MediaRecorder(stream, { mimeType: mt }) : new MediaRecorder(stream); if (rec) break; } catch(e){ rec = null; }
+    }
+    if (!rec){ toast('녹음기를 시작할 수 없어요'); stream.getTracks().forEach(t => t.stop()); return; }
+    recState.recorder = rec;
+    rec.ondataavailable = e => { if (e.data && e.data.size) recState.chunks.push(e.data); };
+    rec.onstop = async () => {
+      const mime = rec.mimeType || 'audio/webm';
+      const blob = new Blob(recState.chunks, { type: mime });
+      recState.blob = blob;
+      state.recordedBlob = blob;
+      clearInterval(recState.timerId);
+      document.getElementById('recTime').textContent = fmtSec((performance.now() - recState.started) / 1000);
+      const player = document.getElementById('recPlayer');
+      if (player){
+        try { if (player.src) URL.revokeObjectURL(player.src); } catch(e){}
+        player.src = URL.createObjectURL(blob); player.hidden = false;
+      }
+      try {
+        const ctx = ensureAudioCtx();
+        const buf = await decodeAudioBuffer(ctx, await blob.arrayBuffer());
+        state.recordedBuffer = buf;
+        state.recordedDuration = buf.duration;
+        document.getElementById('recHint').textContent = `녹음 완료 — ${fmtSec(buf.duration)}. 이 목소리가 인트로 나레이션으로 들어갑니다.`;
+      } catch(e){
+        state.recordedBuffer = null; state.recordedDuration = 0;
+        document.getElementById('recHint').textContent = '녹음은 저장했지만 합성용으로 읽지 못했어요. 다시 녹음해 주세요.';
+      }
+      recState.recorder = null;
+      if (recState.stream){ recState.stream.getTracks().forEach(t => { try { t.stop(); } catch(e){} }); recState.stream = null; }
+      setRecUi('done');
+      refreshNarrationStatus();
+    };
+    rec.start(250);
+    recState.started = performance.now();
+    recState.timerId = setInterval(() => {
+      document.getElementById('recTime').textContent = fmtSec((performance.now() - recState.started) / 1000);
+    }, 200);
+    setRecUi('recording');
+    document.getElementById('recHint').textContent = '녹음 중… 끝나면 ⏹️ 녹음 끝을 눌러 주세요. (8~20초 권장)';
+  } catch(e){
+    console.warn('녹음 시작 실패:', e);
+    toast('마이크 권한이 필요해요 — 브라우저 주소창의 마이크 허용을 확인해 주세요');
+  }
+}
+function stopVoiceRecording(){
+  if (!recState.recorder) return;
+  try { recState.recorder.stop(); } catch(e){}
+}
+function playRecordedVoice(){
+  if (!state.recordedBlob){ toast('먼저 녹음해 주세요'); return; }
+  const player = document.getElementById('recPlayer');
+  if (player){ player.hidden = false; player.currentTime = 0; player.play().catch(() => {}); }
+}
+function deleteRecordedVoice(){
+  state.recordedBlob = null; state.recordedBuffer = null; state.recordedDuration = 0;
+  recState.blob = null;
+  const player = document.getElementById('recPlayer');
+  if (player){ try { URL.revokeObjectURL(player.src); } catch(e){} player.removeAttribute('src'); player.hidden = true; }
+  const t = document.getElementById('recTime'); if (t) t.textContent = '0.0초';
+  const h = document.getElementById('recHint'); if (h) h.textContent = '녹음을 삭제했습니다. 대본을 읽으며 다시 녹음해 주세요.';
+  setRecUi('done'); refreshNarrationStatus();
+  toast('녹음을 삭제했어요');
 }
 
 /* =========================================================================
@@ -2821,6 +3530,7 @@ function buildEditor(){
   colorGrid.querySelectorAll('input[type=color]').forEach(inp => {
     inp.addEventListener('input', () => {
       state.colors[inp.dataset.color] = inp.value;
+      if (state.themeMode !== 'custom'){ state.themeMode = 'custom'; refreshThemeUi(null); }
       _cloudCache.clear();
       renderPreview();
     });
@@ -2893,11 +3603,18 @@ function refreshRowBadge(i){
 }
 function refreshRowBadges(){
   for (let i=0;i<ZODIAC.length;i++) refreshRowBadge(i);
-  const g = dayGanji(state.date);
-  document.getElementById('ganjiText').textContent = `${g.dayLabel} · ${g.animalLabel}`;
+  refreshGanjiMeta();
   document.getElementById('dateLabelText').textContent = dateLabelOf(state.date);
   document.getElementById('dateInput').value = state.date;
   refreshMetadataPreview();
+  refreshDailyTexts();
+}
+function refreshGanjiMeta(){
+  const g = dayGanji(state.date);
+  document.getElementById('ganjiText').textContent = `${g.dayLabel} · ${g.animalLabel}`;
+  const tag = document.getElementById('elementTag');
+  if (tag) tag.textContent = `${g.elementLabel} ${g.elementName}`;
+  refreshThemeUi(elementOfDate(state.date));
 }
 function syncRowInputs(){
   state.fortunes.forEach((f, i) => {
@@ -2919,14 +3636,23 @@ function syncTopInputs(){
   document.getElementById('showGanji').checked = state.showGanjiInCanvas;
   document.querySelectorAll('#colorGrid input[type=color]').forEach(inp => { inp.value = state.colors[inp.dataset.color]; });
 }
+function applyThemeToEditors(){
+  if (!state.colors) return;
+  document.querySelectorAll('#colorGrid input[type=color]').forEach(inp => { inp.value = state.colors[inp.dataset.color] || inp.value; });
+  _cloudCache.clear();
+}
 function syncAllInputsFromState(){ syncRowInputs(); }
 
 function loadSample(){
   state.date = '2026-12-18';
   state.fortunes = sampleFortunes();
+  state.tipEdited = false; state.scriptEdited = false; state.tipSalt = 0;
+  applyThemeForDate(state.date);
+  applyThemeToEditors();
   syncAllInputsFromState();
   refreshRowBadges();
   renderPreview();
+  loadDailyNarration(state.date, { force: true });
   toast('12월 18일 금요일 샘플 데이터를 불러왔어요');
 }
 
@@ -2951,8 +3677,84 @@ function bindEvents(){
     }
     if (!ok) { e.target.value = state.date; return; }
     state.date = v;
+    state.tipEdited = false;        // 날짜가 바뀌면 그날의 팁·대본으로 새로 만든다
+    state.scriptEdited = false;
+    state.tipSalt = 0;
+    applyThemeForDate(v);
+    applyThemeToEditors();
     refreshRowBadges();
     renderPreview();
+    loadDailyNarration(v, { force: true });
+  });
+  document.querySelectorAll('#themeModeBar button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.themeMode = btn.dataset.mode;
+      if (state.themeMode === 'custom'){
+        refreshThemeUi(null);
+        renderPreview();
+        toast('색상 값을 직접 고르는 모드입니다');
+        return;
+      }
+      applyThemeForDate(state.date);
+      applyThemeToEditors();
+      renderPreview();
+      const el = elementOfDate(state.date);
+      toast(el ? `🎨 ${ELEMENT_META[el].ko}(${ELEMENT_META[el].hanja}) ${ELEMENT_META[el].tone} 테마를 적용했어요` : '테마를 적용했어요');
+    });
+  });
+  // 오늘의 한 줄 팁
+  document.getElementById('tipInput').addEventListener('input', e => {
+    state.dailyTip = e.target.value;
+    state.tipEdited = true;
+    if (!state.scriptEdited) state.narrationScript = buildNarrationScript(state.date, false, state.dailyTip);
+    const sEl = document.getElementById('scriptInput');
+    if (sEl && document.activeElement !== sEl) sEl.value = state.narrationScript;
+    refreshScriptMeta();
+    renderPreview();
+  });
+  document.getElementById('btnTipRegen').addEventListener('click', () => {
+    state.tipEdited = false;
+    state.tipSalt = (state.tipSalt || 0) + 1;
+    state.dailyTip = buildDailyTip(state.date, state.tipSalt);
+    document.getElementById('tipInput').value = state.dailyTip;
+    if (!state.scriptEdited) state.narrationScript = buildNarrationScript(state.date, false, state.dailyTip);
+    const sEl = document.getElementById('scriptInput');
+    if (sEl) sEl.value = state.narrationScript;
+    refreshScriptMeta();
+    renderPreview();
+    toast('💡 오늘의 한 줄 팁을 새로 골랐어요');
+  });
+  // 나레이션 모드 · 대본
+  document.querySelectorAll('#narModeBar button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setNarrationMode(btn.dataset.mode);
+      if (btn.dataset.mode === 'auto') loadDailyNarration(state.date, { force: !narState.dailyBuffer });
+    });
+  });
+  document.getElementById('btnNarPreview').addEventListener('click', playNarrationPreview);
+  document.getElementById('btnNarReload').addEventListener('click', async () => {
+    toast('오늘의 일진 해설 음성을 다시 확인합니다…');
+    await loadDailyNarration(state.date, { force: true });
+    refreshNarrationStatus();
+  });
+  document.getElementById('btnRecStart').addEventListener('click', startVoiceRecording);
+  document.getElementById('btnRecStop').addEventListener('click', stopVoiceRecording);
+  document.getElementById('btnRecPlay').addEventListener('click', playRecordedVoice);
+  document.getElementById('btnRecDelete').addEventListener('click', deleteRecordedVoice);
+  document.getElementById('scriptInput').addEventListener('input', e => {
+    state.narrationScript = e.target.value;
+    state.scriptEdited = true;
+    refreshScriptMeta();
+  });
+  document.getElementById('btnScriptCopy').addEventListener('click', () => {
+    copyTextToClipboard(state.narrationScript, '🎙️ 나레이션 대본을 복사했어요');
+  });
+  document.getElementById('btnScriptRegen').addEventListener('click', () => {
+    state.scriptEdited = false;
+    state.narrationScript = buildNarrationScript(state.date, false, state.dailyTip);
+    document.getElementById('scriptInput').value = state.narrationScript;
+    refreshScriptMeta();
+    toast('🎙️ 오늘의 나레이션 대본을 다시 만들었어요');
   });
   document.getElementById('btnAuto').addEventListener('click', autoFill);
   document.getElementById('btnAutoTop').addEventListener('click', autoFill);
@@ -3000,7 +3802,10 @@ function bindEvents(){
   document.getElementById('showStatus').addEventListener('change', e => { state.showStatusIcon = e.target.checked; renderPreview(); });
   document.getElementById('showGanji').addEventListener('change', e => { state.showGanjiInCanvas = e.target.checked; renderPreview(); });
   document.getElementById('btnResetColors').addEventListener('click', () => {
-    state.colors = Object.assign({}, DEFAULT_COLORS); _cloudCache.clear(); syncTopInputs(); renderPreview(); toast('기본 색상으로 되돌렸어요');
+    if (state.themeMode === 'custom') state.themeMode = 'auto_element';
+    applyThemeForDate(state.date);
+    syncTopInputs(); renderPreview();
+    toast('그날 오행 테마의 기본 색상으로 되돌렸어요');
   });
 
   // 배경 템플릿 이미지
@@ -3041,9 +3846,23 @@ function bindEvents(){
    10. 초기화
    ========================================================================= */
 function init(){
+  applyThemeForDate(state.date);
   buildEditor();
   bindEvents();
   refreshAiUi();
+  refreshGanjiMeta();
+  refreshDailyTexts();
+  setNarrationMode('auto');
+  setRecUi('idle');
+  loadDailyNarration(state.date, { force: true });
+  // 55초 → 현재 타임라인(56.5초)으로 버튼 문구 정리
+  const total = TOTAL_DUR().toFixed(1);
+  const playBtn = document.getElementById('btnPlay');
+  if (playBtn) playBtn.textContent = `▶ 하이라이트 미리 재생 (${total}초)`;
+  const videoBtn = document.getElementById('btnVideo');
+  if (videoBtn && !videoState.recording) videoBtn.textContent = `🎬 영상 만들기 (${total}초)`;
+  const playTime = document.getElementById('playTime');
+  if (playTime) playTime.textContent = `0.0 / ${total}초`;
   // 기본 녹화 형식: 모바일(Android/iPhone/iPad)은 안정적인 WebM, PC 데스크톱은 MP4 시도
   const fmtEl = document.getElementById('videoFormat');
   if (fmtEl) fmtEl.value = defaultVideoFormat();

@@ -30,7 +30,15 @@ from src.metadata import VideoMetadata, build_metadata  # noqa: E402
 from src.models import FortuneDay, parse_date_arg  # noqa: E402
 from src.player import play_video  # noqa: E402
 from src.renderer import SceneRenderer, build_font_manager  # noqa: E402
-from src.theme import Theme, load_theme  # noqa: E402
+from src.theme import (  # noqa: E402
+    ELEMENT_META,
+    ELEMENT_ORDER,
+    THEME_MODES,
+    Theme,
+    load_theme,
+    resolve_theme_for_date,
+    theme_mode_of,
+)
 from src.uploader import load_metadata_sidecar, upload_to_youtube  # noqa: E402
 from src.video_builder import build_video, check_ffmpeg, probe_video  # noqa: E402
 
@@ -69,6 +77,17 @@ def add_common_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--no-status-icon", action="store_true", help="카드의 ○/△/! 상태 아이콘 숨기기")
     p.add_argument("--show-status-icon", action="store_true", help="카드의 ○/△/! 상태 아이콘 표시 (기본)")
     p.add_argument("--out-dir", default=None, help="출력 폴더 (기본: outputs/YYYY-MM-DD)")
+    p.add_argument(
+        "--theme-mode", default=None, choices=list(THEME_MODES),
+        help="배경 테마: auto_element(기본: 그날 일진 천간 오행 자동) | wood | fire | earth | metal | water | custom",
+    )
+    p.add_argument("--no-daily-narration", action="store_true", help="오늘의 일진 해설 자동 나레이션(edge-tts)을 넣지 않음")
+    p.add_argument("--daily-narration", default=None, help="오늘의 일진 해설 음성 파일 직접 지정 (기본: edge-tts 자동 합성)")
+    p.add_argument("--tts-provider", default="edge", choices=["edge", "gemini"], help="일진 해설 음성 합성 엔진 (기본 edge)")
+    p.add_argument("--voice", default=None, help="edge-tts 목소리 (기본 ko-KR-SunHiNeural, 남성 ko-KR-InJoonNeural)")
+    p.add_argument("--tts-rate", default=None, help="edge-tts 말하기 속도 (기본 +12%%)")
+    p.add_argument("--force-tts", action="store_true", help="같은 대본의 캐시된 나레이션 음성이 있어도 다시 합성")
+    p.add_argument("--no-publish-daily", action="store_true", help="docs/assets/daily 웹 스튜디오용 배포를 건너뜀")
     p.add_argument("-v", "--verbose", action="store_true", help="자세한 로그 출력")
 
 
@@ -85,6 +104,19 @@ def status_icon_option(args: argparse.Namespace) -> bool | None:
     if getattr(args, "show_status_icon", False):
         return True
     return None
+
+
+def themed(theme: Theme, target, args: argparse.Namespace) -> Theme:
+    """날짜(또는 --theme-mode)의 오행 테마를 적용한 Theme를 반환하고 적용 내역을 로그로 남긴다."""
+    mode = getattr(args, "theme_mode", None) or theme_mode_of(theme)
+    resolved = resolve_theme_for_date(theme, target, mode)
+    element = resolved.get("resolved_element")
+    if element:
+        meta = ELEMENT_META[str(element)]
+        log.info("배경 테마: %s(%s) — %s (theme_mode=%s)", meta["ko"], meta["hanja"], meta["tone"], mode)
+    else:
+        log.info("배경 테마: theme.json colors 그대로 (theme_mode=%s)", mode)
+    return resolved
 
 
 def load_day(args: argparse.Namespace, target, theme: Theme) -> tuple[FortuneDay, str]:
@@ -115,7 +147,7 @@ def load_day(args: argparse.Namespace, target, theme: Theme) -> tuple[FortuneDay
 # --------------------------------------------------------------------------- #
 def cmd_preview(args: argparse.Namespace) -> int:
     target = parse_date_arg(args.date)
-    theme = load_theme(args.theme, PROJECT_ROOT)
+    theme = themed(load_theme(args.theme, PROJECT_ROOT), target, args)
     day, _ = load_day(args, target, theme)
     fonts = build_font_manager(theme, args.font, args.font_bold, logger_=log)
     renderer = SceneRenderer(
@@ -129,12 +161,14 @@ def cmd_preview(args: argparse.Namespace) -> int:
     renderer.save_preview(out_path)
     print(f"미리보기 저장: {out_path}")
     print(f"날짜: {day.date_label} ({day.iso_date}) / 데이터: {day.source}")
+    print(f"일진: {day.day_ganji} / 오행: {renderer.element_label}")
+    print(f"오늘의 팁: {day.daily_tip}")
     return 0
 
 
 def cmd_generate(args: argparse.Namespace) -> int:
     target = parse_date_arg(args.date)
-    theme = load_theme(args.theme, PROJECT_ROOT)
+    theme = themed(load_theme(args.theme, PROJECT_ROOT), target, args)
     day, provider = load_day(args, target, theme)
     out_dir = resolve_out_dir(args, day)
     fonts = build_font_manager(theme, args.font, args.font_bold, logger_=log)
@@ -145,14 +179,23 @@ def cmd_generate(args: argparse.Namespace) -> int:
     meta = build_metadata(day, theme)
     bgm_arg: object = False if getattr(args, "no_bgm", False) else args.bgm
     narration_arg: object = False if getattr(args, "no_narration", False) else args.narration
+    daily_arg: object = False if getattr(args, "no_daily_narration", False) else args.daily_narration
     result = build_video(
         day, theme, out_dir, renderer=renderer, bgm=bgm_arg, sfx=args.sfx, metadata=meta,
         narration=narration_arg, narration_delay=args.narration_delay, logger_=log,
+        daily_narration=daily_arg, prepare_daily=not getattr(args, "no_daily_narration", False),
+        publish_daily=not getattr(args, "no_publish_daily", False),
+        tts_provider=getattr(args, "tts_provider", "edge"),
+        voice=getattr(args, "voice", None), tts_rate=getattr(args, "tts_rate", None),
+        force_tts=getattr(args, "force_tts", False),
     )
     print("=== 생성 완료 ===")
     print(f"날짜      : {day.date_label} ({day.iso_date})")
     if day.day_ganji:
-        print(f"일진      : {day.day_ganji}")
+        print(f"일진      : {day.day_ganji} · 오행 {renderer.element_label}")
+    print(f"배경 테마 : {theme.get('resolved_element_label', '-')} {theme.get('resolved_element_tone', '')}".rstrip())
+    print(f"오늘의 팁 : {day.daily_tip}")
+    print(f"나레이션 대본: {day.narration_script}")
     for f in day.fortunes:
         if f.basis:
             print(f"  - {f.icon} {f.name}: {f.basis} ({f.relation})")
@@ -160,6 +203,13 @@ def cmd_generate(args: argparse.Namespace) -> int:
     print(f"영상      : {result.video_path}")
     print(f"미리보기  : {result.preview_path}")
     print(f"메타데이터: {result.metadata_path}")
+    if result.daily_narration_path:
+        print(
+            f"일진 해설 : {result.daily_narration_path} ({result.daily_narration_seconds:.2f}초"
+            f"{', 캐시 재사용' if result.daily_narration_cached else ''})"
+        )
+    if result.daily_narration_public:
+        print(f"웹 배포   : {result.daily_narration_public}")
     print(
         f"스펙      : {result.width}x{result.height}, {result.probe['video_codec']}/{result.probe['audio_codec']}, "
         f"{result.duration:.2f}초, 오디오={result.audio_mode}, {result.probe['size_bytes'] / 1024 / 1024:.2f}MB"
@@ -262,6 +312,39 @@ def cmd_upload(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_narrate(args: argparse.Namespace) -> int:
+    """여러 날짜의 일진 해설 음성을 미리 만들어 docs/assets/daily/에 배포한다(웹 스튜디오용)."""
+    from datetime import date as _date, timedelta
+
+    from src.audio import prepare_daily_narration
+
+    base = load_theme(args.theme, PROJECT_ROOT)
+    start = parse_date_arg(args.date)
+    days = int(args.days or 1)
+    ok_count = 0
+    for i in range(max(1, days)):
+        target = start + timedelta(days=i)
+        theme = themed(base, target, args)
+        day, _ = load_day(args, target, theme)
+        res = prepare_daily_narration(
+            day, theme, PROJECT_ROOT / "outputs" / day.iso_date, project_root=PROJECT_ROOT,
+            provider=args.tts_provider, voice=args.voice, rate=args.tts_rate,
+            publish=not getattr(args, "no_publish_daily", False), force=args.force_tts, logger_=log,
+        )
+        if res is None:
+            print(f"{target.isoformat()} ({day.day_ganji}) — 실패")
+            continue
+        ok_count += 1
+        print(
+            f"{target.isoformat()} ({day.day_ganji}) — {res.duration_sec:.2f}초"
+            f"{' (캐시)' if res.cached else ''} → {res.path}"
+            + (f" / 웹 {res.public_path}" if res.public_path else "")
+        )
+        print(f"  대본: {res.script}")
+    print(f"완료: {ok_count}/{days}일")
+    return 0 if ok_count else 1
+
+
 def cmd_verify(args: argparse.Namespace) -> int:
     """생성된 영상을 ffprobe로 검증해 출력한다."""
     check_ffmpeg()
@@ -350,6 +433,11 @@ def build_parser() -> argparse.ArgumentParser:
     add_common_args(p_ver)
     p_ver.add_argument("--file", default=None, help="검증할 영상 경로")
     p_ver.set_defaults(func=cmd_verify)
+
+    p_nar = sub.add_parser("narrate", help="여러 날짜의 오늘의 일진 해설 음성을 미리 만들어 docs/assets/daily/에 배포")
+    add_common_args(p_nar)
+    p_nar.add_argument("--days", default=5, type=int, help="--date부터 며칠치를 만들지 (기본 5)")
+    p_nar.set_defaults(func=cmd_narrate)
 
     return parser
 

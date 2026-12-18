@@ -1,8 +1,9 @@
 {
   "resolution": { "width": 1080, "height": 1920 },
   "fps": 30,
+  "theme_mode": "auto_element",
   "timing": {
-    "intro_duration": 3.0,
+    "intro_duration": 4.5,
     "per_zodiac_duration": 4.0,
     "outro_duration": 4.0,
     "highlight_up_sec": 0.22,
@@ -45,10 +46,10 @@
   },
   "colors": {
     "bg_stops": [
-      [0.0, "#C8431F"],
-      [0.28, "#DA5A31"],
-      [0.55, "#E67547"],
-      [0.80, "#F0A172"],
+      [0.0, "#A8241E"],
+      [0.28, "#C03024"],
+      [0.55, "#D9462F"],
+      [0.80, "#ED8A68"],
       [1.0, "#F8C7A5"]
     ],
     "gold": "#F4C869",
@@ -97,14 +98,15 @@
   },
   "content": {
     "title": "오늘의 띠별 운세",
-    "date_badge_format": "• {date_label} · {ganji_label} •",
-    "date_badge_format_plain": "• {date_label} •",
+    "date_badge_format": "{date_label} · {ganji_label}",
+    "date_badge_format_plain": "{date_label}",
     "years_format": "short",
     "year_suffix": "년생",
     "cta_text": "내 띠 찾으면 두 번 눌러 복 받아 가세요 ♥",
     "cta_emphasis": "두 번 눌러 복 받아 가세요",
     "notice_text": "오늘과 내 띠의 전통 풀이 · 출생년도는 입춘 이후 기준",
-    "intro_title": "오늘의\n띠별 운세",
+    "intro_title": "오늘의 일진",
+    "intro_tip_title": "오늘의 한 줄 팁",
     "intro_subtitle": "12띠의 오늘 운세를 하나씩 짚어드립니다",
     "intro_hint": "좋아요·구독하고 내일 운세도 받아보세요",
     "outro_line1": "오늘의 운세는 어떠셨나요?",
@@ -127,6 +129,9 @@
     "narration_volume": 1.0,
     "narration_delay_sec": 0.3,
     "narration_repeat_outro": true,
-    "narration_end_margin_sec": 0.5
+    "narration_end_margin_sec": 0.5,
+    "daily_narration_voice": "ko-KR-SunHiNeural",
+    "daily_narration_rate": "+12%",
+    "daily_narration_dir": "docs/assets/daily"
   }
 }

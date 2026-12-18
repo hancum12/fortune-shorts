@@ -33,6 +33,15 @@ from .ganji import (
 )
 from .loader import FortuneSource, validate_fortunes
 from .models import ZODIAC_INFOS, ZODIAC_NAMES, FortuneDay, format_date_label, resolve_zodiac
+from .fortune_generator import (
+    NARRATION_CTA,
+    best_zodiac_names,
+    build_daily_tip,
+    build_narration_script,
+    is_usable_daily_tip,
+    is_usable_narration_script,
+)
+from .theme import ELEMENT_META
 
 logger = logging.getLogger(__name__)
 
@@ -262,6 +271,7 @@ def _build_prompt(target: date, g: DayGanji, relations: list[ZodiacRelation]) ->
     return (
         f"날짜: {target.isoformat()} ({label})\n"
         f"오늘의 60갑자 일진: {g.full_label} (일진 index {g.index}, 천간 {g.stem}{g.stem_hanja}, 지지 {g.branch}{g.branch_hanja})\n"
+        f"오늘 천간의 오행: {g.element_label} {ELEMENT_META[g.element]['name']} 기운 · 계절: {target.month}월 ({target.month}월의 계절감 반영)\n"
         "아래는 오늘 일진의 지지와 각 띠(지지)의 전통 상성 판정 결과입니다. 이미 등급(○ 길 / △ 보통 / ! 주의)과 근거는 확정되어 있으니, "
         "각 띠의 두 줄 운세 문구를 이 상성 근거에 딱 맞게 써 주세요.\n"
         f"{rel_text}\n\n"
@@ -272,8 +282,16 @@ def _build_prompt(target: date, g: DayGanji, relations: list[ZodiacRelation]) ->
         "3) 반드시 상성 근거와 어울리게 씁니다: 본명일·육합·삼합·길(○)은 좋은 기운과 추천 행동, "
         "상충·형·해·주의(!)는 조심할 점과 한 템포 쉬어가는 조언, 파·평·보통(△)은 무난한 흐름과 루틴·정리 조언.\n"
         "4) 특정인의 죽음·질병·사고 같은 불안한 예언이나 단정적 위험 문구는 쓰지 않습니다.\n"
-        "5) 출력은 아래 JSON 스키마와 정확히 같은 JSON 객체 하나만 출력합니다. icon은 위에서 확정된 등급을 그대로 적습니다.\n"
-        '{"fortunes":[{"zodiac":"쥐띠","text":"첫째 줄\\n둘째 줄","icon":"○"}, ...]}'
+        "5) daily_tip: 오늘의 일진(천간 오행·지지 띠)과 계절(월)에 맞는 다정하고 실용적인 생활 한 줄 팁. "
+        "공백 포함 45~70자, 두 문장 이내, 날짜마다 달라야 합니다. "
+        "예: '정묘일인 오늘은 따뜻한 말 한마디가 큰 복을 부르는 날이에요. 서두르지 말고 오후 약속을 한 번 더 챙겨 보세요.' "
+        "이모지/영문/따옴표 금지.\n"
+        "6) narration_script: 쇼츠 인트로에서 읽을 낭독용 대본. "
+        "'12월 19일 토요일, 오늘은 정묘일이에요. 따뜻한 불기운이 도는 토끼의 날이라 토끼띠와 양띠, 개띠, 돼지띠가 특히 좋습니다. "
+        "{daily_tip} 내 띠를 찾으셨다면 화면을 두 번 눌러 복 받아 가세요!' 와 같은 형식으로, "
+        "날짜·일진·오행·가장 좋은(○ 대길) 띠·daily_tip·마무리 CTA를 자연스러운 구어체로 담습니다. 따옴표 금지.\n"
+        "7) 출력은 아래 JSON 스키마와 정확히 같은 JSON 객체 하나만 출력합니다. icon은 위에서 확정된 등급을 그대로 적습니다.\n"
+        '{"daily_tip":"...","narration_script":"...","fortunes":[{"zodiac":"쥐띠","text":"첫째 줄\\n둘째 줄","icon":"○"}, ...]}'
     )
 
 
@@ -407,11 +425,16 @@ class LLMFortuneSource(FortuneSource):
                     pass
         raise FortuneShortsError(f"LLM 응답에서 JSON을 찾지 못했습니다: {text[:200]!r}")
 
-    def _entries_from_response(self, raw_text: str, target: date, g: DayGanji) -> list[dict[str, Any]]:
+    def _entries_from_response(self, raw_text: str, target: date, g: DayGanji) -> tuple[list[dict[str, Any]], str, str]:
         payload = self._extract_json(raw_text)
         items = payload.get("fortunes") if isinstance(payload, dict) else payload
         if not isinstance(items, list):
             raise FortuneShortsError("LLM 응답에 fortunes 목록이 없습니다.")
+        llm_tip = ""
+        llm_script = ""
+        if isinstance(payload, dict):
+            llm_tip = " ".join(str(payload.get("daily_tip") or payload.get("dailyTip") or "").replace('"', '').split())
+            llm_script = " ".join(str(payload.get("narration_script") or payload.get("narrationScript") or "").replace('"', '').split())
         texts: dict[str, str] = {}
         for item in items:
             if not isinstance(item, dict):
@@ -449,7 +472,7 @@ class LLMFortuneSource(FortuneSource):
                 }
             )
         self.logger.info("LLM 문구 사용: %d/12 (나머지는 내장 문구로 보완)", llm_used)
-        return entries
+        return entries, llm_tip, llm_script
 
     # ---- 공개 API --------------------------------------------------------- #
     def get_day(self, target: date) -> FortuneDay:
@@ -486,10 +509,31 @@ class LLMFortuneSource(FortuneSource):
                     time.sleep(wait)
             if not raw:
                 raise FortuneShortsError(f"{self.provider} API가 빈 응답을 반환했습니다.")
-            entries = self._entries_from_response(raw, target, g)
+            entries, llm_tip, llm_script = self._entries_from_response(raw, target, g)
+            rels = all_relations(g)
+            daily_tip = llm_tip if is_usable_daily_tip(llm_tip) else build_daily_tip(target, g)
+            if not is_usable_daily_tip(llm_tip):
+                self.logger.info("LLM daily_tip 미사용/보완 → 규칙 기반 팁 사용")
+            composed = build_narration_script(target, g, daily_tip)
+            # 낭독 대본은 8~20초 분량으로 짧게 유지한다(너무 길면 영상 초반이 늘어진다).
+            if (
+                is_usable_narration_script(llm_script)
+                and g.name in llm_script
+                and 30 <= len(llm_script) <= 130
+            ):
+                narration_script = llm_script
+                if "복 받아" not in narration_script and "두 번" not in narration_script:
+                    narration_script = f"{narration_script} {NARRATION_CTA}"
+            else:
+                if llm_script:
+                    self.logger.info(
+                        "LLM 나레이션 대본(%d자)은 길이/형식 기준을 벗어나 규칙 기반 대본으로 정리했습니다.", len(llm_script)
+                    )
+                narration_script = composed
             day = validate_fortunes(
                 entries, target, f"{self.provider} LLM 생성 ({target.isoformat()})",
                 day_ganji=g.full_label, day_ganji_name=g.day_label, day_ganji_hanja=g.hanja, day_ganji_index=g.index,
+                daily_tip=daily_tip, narration_script=narration_script,
             )
             self.last_provider_used = self.provider
             self.logger.info("LLM(%s/%s)으로 %s 운세를 생성했습니다.", self.provider, self.model, target.isoformat())
@@ -512,6 +556,8 @@ def day_to_payload(day: FortuneDay) -> dict[str, Any]:
         "date_label": day.date_label,
         "source": day.source,
         "day_ganji": g.to_dict(),
+        "daily_tip": day.daily_tip or build_daily_tip(day.date, g),
+        "narration_script": day.narration_script or build_narration_script(day.date, g, day.daily_tip),
         "fortunes": [
             {
                 "zodiac": f.name,

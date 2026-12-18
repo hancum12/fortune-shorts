@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-19",
+  "date_label": "12월 19일 토요일",
+  "day_ganji": "정묘(丁卯)일 · 토끼의 날",
+  "ganji_name": "정묘일",
+  "ganji_hanja": "丁卯",
+  "element": "fire",
+  "element_ko": "화",
+  "element_hanja": "火",
+  "element_label": "화(火)",
+  "daily_tip": "정묘일인 오늘은 모닥불처럼 마음이 따뜻해지는 날이에요. 즐거운 약속을 하나 잡아 기분을 올려 보세요.",
+  "narration_script": "12월 19일 토요일, 오늘은 정묘일이에요. 따뜻한 불기운이 도는 토끼의 날이라 토끼띠와 양띠, 개띠, 돼지띠가 특히 좋습니다. 즐거운 약속을 하나 잡아 기분을 올려 보시고, 내 띠를 찾으셨다면 화면을 두 번 눌러 복 받아 가세요!",
+  "audio": "./assets/daily/2026-12-19.mp3",
+  "voice": "ko-KR-SunHiNeural",
+  "provider": "edge",
+  "duration_sec": 17.112,
+  "generated_at": "2026-12-19T08:53:09"
+}

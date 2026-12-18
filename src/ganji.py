@@ -22,6 +22,22 @@ BRANCHES = ["자", "축", "인", "묘", "진", "사", "오", "미", "신", "유"
 BRANCHES_HANJA = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"]
 BRANCH_ANIMALS = ["쥐", "소", "호랑이", "토끼", "용", "뱀", "말", "양", "원숭이", "닭", "개", "돼지"]
 
+# 천간 오행: 갑·을=목(wood), 병·정=화(fire), 무·기=토(earth), 경·신=금(metal), 임·계=수(water)
+STEM_ELEMENTS = ["wood", "wood", "fire", "fire", "earth", "earth", "metal", "metal", "water", "water"]
+ELEMENTS: dict[str, dict[str, str]] = {
+    "wood": {"key": "wood", "ko": "목", "hanja": "木", "name": "나무", "theme": "청록·비취"},
+    "fire": {"key": "fire", "ko": "화", "hanja": "火", "name": "불", "theme": "단청 홍색"},
+    "earth": {"key": "earth", "ko": "토", "hanja": "土", "name": "흙", "theme": "황금·황토"},
+    "metal": {"key": "metal", "ko": "금", "hanja": "金", "name": "쇠", "theme": "먹색·은빛"},
+    "water": {"key": "water", "ko": "수", "hanja": "水", "name": "물", "theme": "깊은 남색·청자"},
+}
+ELEMENT_KEYS: tuple[str, ...] = ("wood", "fire", "earth", "metal", "water")
+
+
+def stem_element(stem_idx: int) -> str:
+    """천간 index(0=갑 … 9=계) → 오행 키(wood|fire|earth|metal|water)."""
+    return STEM_ELEMENTS[int(stem_idx) % 10]
+
 # 지지 관계 (지지 index 0=자(쥐) ... 11=해(돼지) — ZODIAC_INFOS 순서와 동일)
 _YUKHAP = {(0, 1), (2, 11), (3, 10), (4, 9), (5, 8), (6, 7)}
 _SAMHAP_GROUPS = [(8, 0, 4), (11, 3, 7), (2, 6, 10), (5, 9, 1)]  # 신자진, 해묘미, 인오술, 사유축
@@ -63,6 +79,30 @@ class DayGanji:
         return BRANCH_ANIMALS[self.branch_idx]
 
     @property
+    def element(self) -> str:
+        """천간 오행 키: wood | fire | earth | metal | water."""
+        return STEM_ELEMENTS[self.stem_idx]
+
+    @property
+    def element_ko(self) -> str:
+        """'목' | '화' | '토' | '금' | '수'."""
+        return ELEMENTS[self.element]["ko"]
+
+    @property
+    def element_hanja(self) -> str:
+        return ELEMENTS[self.element]["hanja"]
+
+    @property
+    def element_label(self) -> str:
+        """'목(木)'."""
+        return f"{self.element_ko}({self.element_hanja})"
+
+    @property
+    def element_name(self) -> str:
+        """'나무' | '불' | '흙' | '쇠' | '물'."""
+        return ELEMENTS[self.element]["name"]
+
+    @property
     def name(self) -> str:
         """'갑인'"""
         return f"{self.stem}{self.branch}"
@@ -96,6 +136,10 @@ class DayGanji:
             "animal": self.animal,
             "animal_label": self.animal_label,
             "full_label": self.full_label,
+            "element": self.element,
+            "element_ko": self.element_ko,
+            "element_hanja": self.element_hanja,
+            "element_label": self.element_label,
         }
 
 

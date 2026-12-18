@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .models import FortuneDay
 from .theme import Theme
+from .fortune_generator import build_daily_tip, build_narration_script
 
 YOUTUBE_TITLE_MAX = 100
 YOUTUBE_DESC_MAX = 5000
@@ -30,6 +31,7 @@ class VideoMetadata:
     hashtags: list[str] = field(default_factory=list)
     tags: list[str] = field(default_factory=list)
     pinned_comment: str = ""
+    narration_script: str = ""
 
     def to_text(self) -> str:
         lines = [
@@ -39,6 +41,14 @@ class VideoMetadata:
             "[설명]",
             self.description,
             "",
+        ]
+        if self.narration_script:
+            lines += [
+                "[오늘의 나레이션 대본]",
+                self.narration_script,
+                "",
+            ]
+        lines += [
             "[고정 댓글]",
             self.pinned_comment,
             "",
@@ -99,6 +109,9 @@ def build_metadata(day: FortuneDay, theme: Theme | None = None) -> VideoMetadata
     title = build_title(day)
     description = build_description(day, hashtags)
     pinned_comment = build_pinned_comment()
+    script = day.narration_script or build_narration_script(
+        day.date, daily_tip=day.daily_tip or build_daily_tip(day.date)
+    )
 
     tags: list[str] = []
     for t in [h.lstrip("#") for h in hashtags] + [
@@ -122,6 +135,7 @@ def build_metadata(day: FortuneDay, theme: Theme | None = None) -> VideoMetadata
         hashtags=hashtags,
         tags=trimmed,
         pinned_comment=pinned_comment,
+        narration_script=script,
     )
 
 

@@ -124,6 +124,8 @@ def validate_fortunes(
     day_ganji_name: str = "",
     day_ganji_hanja: str = "",
     day_ganji_index: int = -1,
+    daily_tip: str = "",
+    narration_script: str = "",
 ) -> FortuneDay:
     """정규화된 띠별 항목들을 검증해 FortuneDay를 만든다."""
     issues: list[str] = []
@@ -195,6 +197,22 @@ def validate_fortunes(
         raise FortuneValidationError(source_label, issues)
 
     ordered = tuple(sorted(parsed.values(), key=lambda f: zodiac_order_index(f.zodiac)))
+    tip = " ".join(str(daily_tip or "").split())
+    script = " ".join(str(narration_script or "").split())
+    if not tip or not script:
+        # 데이터 파일에 팁·대본이 없으면(예: 예전 JSON·CSV) 일진·상성으로 규칙 기반 생성해 붙인다.
+        from .fortune_generator import build_daily_tip, build_narration_script
+        from .ganji import DayGanji, day_ganji as _day_ganji
+
+        if day_ganji_index >= 0:
+            idx = day_ganji_index % 60
+            g = DayGanji(date=target, index=idx, stem_idx=idx % 10, branch_idx=idx % 12)
+        else:
+            g = _day_ganji(target)
+        if not tip:
+            tip = build_daily_tip(target, g)
+        if not script:
+            script = build_narration_script(target, g, tip)
     return FortuneDay(
         date=target,
         fortunes=ordered,
@@ -203,6 +221,8 @@ def validate_fortunes(
         day_ganji_name=day_ganji_name,
         day_ganji_hanja=day_ganji_hanja,
         day_ganji_index=day_ganji_index,
+        daily_tip=tip,
+        narration_script=script,
     )
 
 
@@ -214,6 +234,8 @@ class _RawDay:
     date: date
     entries: list[dict[str, Any]]
     ganji: dict[str, Any] = field(default_factory=dict)
+    daily_tip: str = ""
+    narration_script: str = ""
 
 
 def _parse_ganji_meta(item: dict[str, Any]) -> dict[str, Any]:
@@ -302,7 +324,12 @@ def _parse_json_days(payload: Any, path: Path) -> list[_RawDay]:
                     "basis_summary": _pick_key(f, ("basis_summary", "summary", "해설")),
                 }
             )
-        days.append(_RawDay(date=day_date, entries=entries, ganji=_parse_ganji_meta(item)))
+        raw_tip = _pick_key(item, ("daily_tip", "dailytip", "오늘의팁", "한줄팁", "팁"))
+        raw_script = _pick_key(item, ("narration_script", "narrationscript", "나레이션대본", "대본"))
+        days.append(_RawDay(
+            date=day_date, entries=entries, ganji=_parse_ganji_meta(item),
+            daily_tip=str(raw_tip or "").strip(), narration_script=str(raw_script or "").strip(),
+        ))
     return days
 
 
@@ -442,7 +469,10 @@ class LocalFileFortuneSource(FortuneSource):
             days = self._read(path)
             for raw in days:
                 if raw.date == target:
-                    day = validate_fortunes(raw.entries, target, f"{path.name} ({target.isoformat()})", **raw.ganji)
+                    day = validate_fortunes(
+                        raw.entries, target, f"{path.name} ({target.isoformat()})", **raw.ganji,
+                        daily_tip=raw.daily_tip, narration_script=raw.narration_script,
+                    )
                     return _with_ganji(day)
             dates = ", ".join(sorted(d.date.isoformat() for d in days))
             raise FortuneDataError(
@@ -458,7 +488,10 @@ class LocalFileFortuneSource(FortuneSource):
                 days = self._read(path)
                 for raw in days:
                     if raw.date == target:
-                        day = validate_fortunes(raw.entries, target, f"{path.name} ({target.isoformat()})", **raw.ganji)
+                        day = validate_fortunes(
+                            raw.entries, target, f"{path.name} ({target.isoformat()})", **raw.ganji,
+                            daily_tip=raw.daily_tip, narration_script=raw.narration_script,
+                        )
                         return _with_ganji(day)
                 raise FortuneDataError(
                     f"'{path.name}' 파일은 존재하지만 안에 적힌 날짜가 요청한 {target.isoformat()}와 다릅니다. "
