@@ -1395,10 +1395,23 @@ function buildSceneCanvas(drawFn){
   drawFn(c);
   return cv;
 }
+function sceneCanvasIsBlank(cv){
+  if (!cv) return true;
+  try { return cv.getContext('2d').getImageData(0, 0, 1, 1).data[3] === 0; }
+  catch(e){ return false; }
+}
 function getSceneCanvas(which){
   if (sceneCache.version !== stateVersion){
     sceneCache.version = stateVersion;
     sceneCache.intro = null; sceneCache.board = null; sceneCache.outro = null;
+  }
+  // Chrome은 메모리 압박·장시간 유휴 시 캔버스 백킹 저장소를 회수해 캔버스를 투명하게 만들 수 있다.
+  // 특히 고속 MP4처럼 오래 걸리는 인코딩 중 배경 장면 캔버스가 비면 프레임에서 배경이 사라지므로,
+  // 캐시를 돌려주기 전에 1×1 픽셀 알파(약 0.08ms)로 빈 캔버스를 감지해 다시 그린다.
+  if (sceneCache[which] && sceneCanvasIsBlank(sceneCache[which])){
+    console.warn(`[영상] 장면 캔버스(${which})가 비어 있어 다시 그립니다`);
+    sceneCache[which] = null;
+    _cloudCache.clear();   // 구름 스프라이트 캔버스도 함께 되살린다
   }
   if (!sceneCache[which]){
     if (which === 'intro'){
@@ -2365,7 +2378,13 @@ async function startFastMp4Encoding(videoPick, audioPick){
     if (hasAudio){
       setStatus(`🎧 오디오 인코딩 중… (${audioLabel} 48kHz 스테레오)`);
       audioEncoder = new AudioEncoder({
-        output: (chunk, meta) => { try { muxerRef.addAudioChunk(chunk, meta); } catch(e){ noteMuxErr(e); } },
+        output: (chunk, meta) => {
+          try {
+            // 55초를 넘는 마지막 패딩 프레임(타임스탬프 ≥ 55.0s)은 버려 영상·컨테이너 길이를 55.00초로 맞춘다
+            if (chunk.timestamp >= totalSec * 1_000_000) return;
+            muxerRef.addAudioChunk(chunk, meta);
+          } catch(e){ noteMuxErr(e); }
+        },
         error: e => { videoState.lastError = 'AudioEncoder: ' + (e && (e.message || e.name || e)); console.warn('AudioEncoder 오류:', e); },
       });
       videoState.audioEncoder = audioEncoder;
@@ -2477,6 +2496,8 @@ async function startFastMp4Encoding(videoPick, audioPick){
     stopVideoResources();
     const filename = `fortune_shorts_${state.date}.mp4`;
     const mb = deliverVideoBlob(blob, filename);
+    // 인코딩 중 캔버스 리소스 회수로 미리보기 캔버스가 비었을 수 있으니 다시 그려 준다
+    try { renderPreview(); } catch(e){}
     document.getElementById('videoProgress').style.width = '100%';
     document.getElementById('videoRemain').textContent = '완료';
     document.getElementById('videoStatus').textContent = `✓ 완료 — ${filename} (${mb}MB · 고속 MP4 · H.264/${audioLabel} · 1080×1920 · ${VIDEO_FPS}fps ${totalFrames}프레임)를 저장했어요. 유튜브에 바로 올리거나 📤 파일 공유로 넘겨 보세요!`;
