@@ -69,7 +69,7 @@ def _read_metadata_from_txt(path: Path) -> VideoMetadata:
     current = None
     buf: list[str] = []
     for line in text.splitlines():
-        if line in ("[제목]", "[설명]", "[해시태그]", "[태그]"):
+        if line in ("[제목]", "[설명]", "[고정 댓글]", "[해시태그]", "[태그]"):
             if current:
                 sections[current] = "\n".join(buf).strip()
             current = line
@@ -85,6 +85,7 @@ def _read_metadata_from_txt(path: Path) -> VideoMetadata:
         description=sections.get("[설명]", ""),
         hashtags=hashtags,
         tags=tags,
+        pinned_comment=sections.get("[고정 댓글]", ""),
     )
 
 

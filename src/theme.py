@@ -52,7 +52,7 @@ DEFAULT_THEME: dict[str, Any] = {
     "show_status_icon": True,
     "show_ganji_in_canvas": True,
     "background_image": "",
-    "hashtags": ["#오늘의운세", "#띠별운세", "#운세", "#쇼츠", "#shorts"],
+    "hashtags": ["#오늘의운세", "#띠별운세", "#운세복주머니", "#쇼츠", "#매일운세"],
     "audio": {
         "bgm": "assets/bgm_calm.mp3",
         "bgm_volume": 0.14,

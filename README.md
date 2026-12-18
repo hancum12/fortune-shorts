@@ -22,7 +22,7 @@
 | 유튜브 쇼츠 안전 영역 | **기본값 OFF — 9:16 전체 화면(1080×1920)에 꽉 차게** 렌더링. `theme.json`의 `safe_area.enabled`를 `true`로 켜면 우측 18%(x≥885) · 하단 28%(y≥1382)를 비우고 비율도 조절 가능 |
 | 자동 재생 | `--play` — Windows `os.startfile` / macOS `open` / Linux `xdg-open` 또는 `--player-cmd` / `FORTUNE_PLAYER_CMD` |
 | 유튜브 업로드 | YouTube Data API v3 (`--upload` 시에만 동작), OAuth 파일 경로 분리(`--client-secrets`, `--token`, `YOUTUBE_CLIENT_SECRETS`, `YOUTUBE_TOKEN_PATH`) |
-| 웹 스튜디오 | 실시간 9:16 Canvas 미리보기(꽉 찬 화면 기본), 12띠 편집, 상성 근거 뱃지 + 쉬운 설명, 하이라이트 55초 미리 재생, 자동 채우기(로컬/AI), **🎬 55초 영상 바로 만들기(모바일 안정 WebM / MP4 시도 선택, 장면 캔버스 캐싱, 조기 종료 감지·자동 전환, 📤 파일 공유, BGM+나레이션 2회 믹싱)**, 📋 유튜브 제목·설명 복사, PNG·JSON·theme.json 내보내기, 모바일(390px)~PC 반응형 |
+| 웹 스튜디오 | 실시간 9:16 Canvas 미리보기(꽉 찬 화면 기본), 12띠 편집, 상성 근거 뱃지 + 쉬운 설명, 하이라이트 55초 미리 재생, 자동 채우기(로컬/AI), **🎬 55초 영상 바로 만들기(모바일 안정 WebM / MP4 시도 선택, 장면 캔버스 캐싱, 조기 종료 감지·자동 전환, 📤 파일 공유, BGM+나레이션 2회 믹싱)**, 📌 제목 / 📝 설명·해시태그 / 💬 고정 댓글 3단 복붙 버튼(각각 클립보드 복사 + 날짜 연동 실시간 미리보기), PNG·JSON·theme.json 내보내기, 모바일(390px)~PC 반응형 |
 
 ---
 
@@ -57,7 +57,7 @@ fortune-shorts/
 │   ├── theme.py               # theme.json 로드/기본값 병합
 │   ├── icons.py               # 12띠 동물 얼굴 아이콘 (Pillow 도형)
 │   ├── renderer.py            # 배경·장식·카드·인트로/아웃트로·프레임 시퀀스
-│   ├── metadata.py            # 제목/설명/해시태그 생성 → metadata.txt
+│   ├── metadata.py            # ‘운세복주머니’ 3단 양식(제목/설명/고정 댓글/해시태그) 생성 → metadata.txt
 │   ├── video_builder.py       # ffmpeg 호출, 오디오 필터(BGM/SFX/무음), ffprobe 검증
 │   ├── player.py              # OS 기본 플레이어 / --player-cmd 자동 재생
 │   ├── uploader.py            # YouTube Data API v3 업로드
@@ -231,7 +231,7 @@ class APIFortuneSource(FortuneSource):
 | `content.date_badge_format` / `date_badge_format_plain` | 배지 문구 형식. 기본 `• {date_label} · {ganji_label} •` / `• {date_label} •` (`ganji_label` 예: `병인일(호랑이 날)`) |
 | `colors.hl_*` | (예전 하이라이트 상성 배너용 색상 키 — 지금은 하단 배너를 고정하므로 사용하지 않음) |
 | `background_image` | 배경 템플릿 이미지 경로 (`--template-image` 우선). **글자·카드가 없는 빈 배경**을 권장 — 9:16에 꽉 차게 잘라 배경으로만 쓰고 그 위에 날짜 배지·제목·카드·하단 배너를 다시 그립니다. 글자가 들어 있는 완성 레퍼런스 이미지를 넣으면 내용이 겹쳐 보입니다. |
-| `hashtags` | 메타데이터 해시태그 (`#12월18일운세`는 날짜로 자동 추가) |
+| `hashtags` | 테마 정보용 해시태그 (YouTube 메타데이터는 ‘운세복주머니’ 고정 3단 양식을 사용) |
 | `audio` | `bgm` 기본 `assets/bgm_calm.mp3`, `bgm_volume` 0.14, `bgm_fade_in_sec` 0.4, `bgm_fade_out_sec` 1.2, `sfx`, `sfx_volume` 0.55, `narration_path` 기본 `assets/narration_cta.mp3`, `narration_volume` 1.0, `narration_delay_sec` `0.3`(1회차 시작 초, `"auto"`면 영상 끝 `narration_end_margin_sec` 0.5초 전에 끝나게 뒤쪽 배치), `narration_repeat_outro` true(1회차 뒤 아웃트로 구간에 2회차 나레이션 추가), `narration_delays`(숫자/`"auto"` 배열로 시각 직접 지정, 예: `[0.3, 50.95]`), `narration_end_margin_sec` 0.5 |
 
 ### 오디오 믹싱
@@ -280,7 +280,11 @@ python3 main.py generate --date 2026-12-18 --no-bgm --no-narration   # 무음
   - **조기 종료 감지·자동 전환** — 안드로이드 Chrome의 MP4 `MediaRecorder`처럼 55초 전에 스스로 `stop`되면 `recorder.onstop`에서 실제 경과 시간을 확인해 `브라우저 인코더가 X초에서 중간 중단되었습니다`라고 경고합니다. MP4 시도 중이었다면 MP4 MIME을 건너뛰고 형식을 **WebM으로 자동 전환해 처음부터 다시 녹화**하며, WebM에서도 조기 종료되면 명확한 경고와 재시도 안내를 보여 줍니다. 런타임 인코더 오류(`EncodingError` 등)도 다음 코덱으로 자동 재시도합니다.
   - **호환 렌더 폴백** — Chrome 158에서 MP4 `MediaRecorder`가 `EncodingError`를 낸 뒤에는 **같은 페이지의 `canvas.captureStream` 녹화에서 장면 캐시 `drawImage` 결과가 통째로 누락되고 벡터 드로잉만 캡처되는 현상**이 확인되었습니다. 그래서 MP4 오류/조기 종료를 감지하면 `videoDirectRender=true`로 전환해, 재시도 녹화(및 이후 이 페이지에서의 녹화)는 캐시 `drawImage` 없이 매 프레임 직접 그리기(호환 렌더)로 렌더링하며 상태 문구에 `호환 렌더`를 표시합니다. 모바일 UA는 기본부터 WebM 안정 코덱만 사용하므로 이 경로를 탑니다.
   - 녹화 중에는 **⏹️ 녹화 취소** 버튼·진행률·남은 초·`화면이 꺼지지 않게 55초만 유지해 주세요` 안내를 표시하며 가능한 기기에서는 `navigator.wakeLock.request('screen')`으로 화면 꺼짐을 막습니다. 완료 후 자동 저장 + `⬇ 다시 저장` 링크 + **`📤 파일 공유 (YouTube 등)`** 버튼(`navigator.canShare({files})` 지원 시 공유 시트로 안드로이드 YouTube 앱에 바로 전달, 미지원 시 안내 토스트)·토스트를 보여 줍니다.
-- **📋 유튜브 제목·설명 복사** — Python `src/metadata.py`의 `metadata.txt`와 같은 포맷(제목·설명·타임스탬프별 12띠·일진·해시태그·태그)을 클립보드에 복사해 유튜브에 바로 붙여넣을 수 있습니다.
+- **🧧 유튜브 3단 복붙 양식** — ‘운세복주머니’ 채널 고정 양식. 날짜(`{M}월 {D}일 {요일}`)에 맞춰 자동 생성하며, 버튼 하나로 해당 항목만 복사됩니다(날짜를 바꾸면 아래 미리보기와 복사 내용이 바로 갱신).
+  - **📌 제목 복사** — `{M}월 {D}일 {요일} 오늘의 띠별 운세 | 쥐띠~돼지띠 #오늘의운세 #띠별운세` (예: `12월 19일 토요일 오늘의 띠별 운세 | 쥐띠~돼지띠 #오늘의운세 #띠별운세`)
+  - **📝 설명·해시태그 복사** — 3줄 블록: `{M}월 {D}일 {요일}, 운세복주머니에서 오늘의 띠별 운세를 전해 드립니다.` / `출생연도는 입춘 이후 기준이며, 기분 좋은 하루를 위한 가벼운 참고로 봐 주세요.` / `#오늘의운세 #띠별운세 #{M}월운세 #운세복주머니 #쇼츠 #매일운세`
+  - **💬 고정 댓글 복사** — `오늘 내 띠 운세는 어떠셨나요? 댓글에 띠와 함께 "복 받아 갑니다!" 남겨주시면 기분 좋은 하루가 찾아올 거예요 🧧`
+  - `buildMetadataText()`는 같은 내용을 Python `metadata.txt`와 같은 포맷(`[제목]` `[설명]` `[고정 댓글]` `[해시태그]` `[태그]`)으로 만듭니다.
 - **안전 영역** — **기본값 꺼짐(9:16 전체 화면에 꽉 차게)**. 체크박스를 켜면 유튜브 쇼츠 UI에 가리지 않도록 우측/하단 비율을 비우고, 미리보기에 가림 영역 점선 가이드를 표시합니다(내보내기 PNG·영상에는 미포함).
 - **테마 색상 · 배경 템플릿** — 주요 색상 컬러피커, 배경 이미지 업로드(브라우저 밖으로 나가지 않음).
 - **AI 키 저장 안내** — API 키는 브라우저 `localStorage`에만 저장되며 별도 서버로 보내지 않습니다. 자동 채우기 시 입력한 공급자 API로만 직접 요청합니다.
