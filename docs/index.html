@@ -3251,7 +3251,7 @@ async function autoFill(){
 /* =========================================================================
    8-B. 오늘의 한 줄 팁 · 나레이션 대본 · 나레이션 모드
    ========================================================================= */
-const SCRIPT_READ_CPS = 5.6;   // 한국어 낭독 대략 초당 글자 수(안내용 추정)
+const SCRIPT_READ_CPS = 7.8;   // 한국어 낭독 대략 초당 글자 수(edge-tts 실측 16~18초/130자)
 function scriptReadSeconds(text){
   const n = String(text || '').replace(/\s+/g, ' ').trim().length;
   return n ? n / SCRIPT_READ_CPS : 0;
@@ -3265,6 +3265,7 @@ function refreshDailyTexts(){
   const scriptEl = document.getElementById('scriptInput');
   if (scriptEl && document.activeElement !== scriptEl) scriptEl.value = state.narrationScript;
   refreshScriptMeta();
+  refreshMetadataPreview();
 }
 function refreshScriptMeta(){
   const meta = document.getElementById('scriptMeta');
@@ -3745,6 +3746,7 @@ function bindEvents(){
     state.narrationScript = e.target.value;
     state.scriptEdited = true;
     refreshScriptMeta();
+    refreshMetadataPreview();
   });
   document.getElementById('btnScriptCopy').addEventListener('click', () => {
     copyTextToClipboard(state.narrationScript, '🎙️ 나레이션 대본을 복사했어요');
