@@ -55,11 +55,15 @@ DEFAULT_THEME: dict[str, Any] = {
     "hashtags": ["#오늘의운세", "#띠별운세", "#운세", "#쇼츠", "#shorts"],
     "audio": {
         "bgm": "assets/bgm_calm.mp3",
-        "bgm_volume": 0.18,
+        "bgm_volume": 0.14,
         "bgm_fade_in_sec": 0.4,
         "bgm_fade_out_sec": 1.2,
         "sfx": "",
         "sfx_volume": 0.55,
+        "narration_path": "assets/narration_cta.mp3",
+        "narration_volume": 1.0,
+        "narration_delay_sec": "auto",
+        "narration_end_margin_sec": 0.5,
     },
 }
 

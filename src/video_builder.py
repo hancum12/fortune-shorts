@@ -96,24 +96,47 @@ def _ffmpeg_escape(path: str) -> str:
     return path
 
 
+def probe_audio_duration(path: str | Path, ffprobe: str | None = None) -> float:
+    """ffprobe로 오디오 파일의 길이(초)를 읽는다."""
+    ffprobe = ffprobe or shutil.which("ffprobe")
+    if not ffprobe:
+        raise FFmpegNotFoundError("ffprobe를 찾을 수 없습니다.")
+    cmd = [ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", str(path)]
+    res = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+    if res.returncode != 0:
+        raise VideoBuildError(f"오디오 파일 길이를 읽지 못했습니다 ({path}): {res.stderr.strip()[:300]}")
+    try:
+        return float(res.stdout.strip().splitlines()[0])
+    except (ValueError, IndexError) as exc:
+        raise VideoBuildError(f"오디오 파일 길이 값이 올바르지 않습니다 ({path}): {res.stdout!r}") from exc
+
+
 def build_audio_filter(
     duration: float,
     bgm_index: int | None,
     sfx_index: int | None,
     sfx_times: list[float],
-    bgm_volume: float = 0.18,
+    bgm_volume: float = 0.14,
     sfx_volume: float = 0.55,
     bgm_fade_in: float = 0.4,
     bgm_fade_out: float = 1.2,
+    narration_index: int | None = None,
+    narration_volume: float = 1.0,
+    narration_delay_sec: float = 0.0,
 ) -> tuple[str | None, str]:
-    """(filter_complex 문자열, 오디오 맵 라벨) 반환. 오디오가 없으면 (None, '1:a:0')."""
+    """(filter_complex 문자열, 오디오 맵 라벨) 반환. 오디오가 없으면 (None, '1:a:0').
+
+    - BGM은 낮은 볼륨 + 페이드 인/아웃, 나레이션은 원음에 가깝게(volume=1.0) + 지연 배치.
+    - amix normalize=0 이라 나레이션이 BGM·효과음에 묻히지 않는다.
+    - 페이드아웃은 BGM에만 적용해 나레이션 끝말이 잘리지 않게 한다.
+    """
     dur = f"{duration:.3f}"
     fade_out = min(bgm_fade_out, max(0.1, duration / 3))
-    if bgm_index is None and sfx_index is None:
+    if bgm_index is None and sfx_index is None and narration_index is None:
         return None, "1:a:0"
 
     chains: list[str] = []
-    labels: list[str] = []
+    mix: list[str] = []
 
     if bgm_index is not None:
         fade_in = min(bgm_fade_in, duration / 4)
@@ -124,7 +147,16 @@ def build_audio_filter(
             f"afade=t=out:st={max(0.0, duration - fade_out):.3f}:d={fade_out:.3f},"
             f"apad=whole_dur={dur},atrim=0:{dur}[bgmmix]"
         )
-        labels.append("[bgmmix]")
+        mix.append("[bgmmix]")
+
+    if narration_index is not None:
+        ms = max(0, int(round(narration_delay_sec * 1000)))
+        chains.append(
+            f"[{narration_index}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,"
+            f"volume={narration_volume:.3f},adelay=delays={ms}:all=1,"
+            f"apad=whole_dur={dur},atrim=0:{dur}[narmix]"
+        )
+        mix.append("[narmix]")
 
     if sfx_index is not None and sfx_times:
         n = len(sfx_times)
@@ -139,30 +171,19 @@ def build_audio_filter(
             delay_chains.append(f"[s{i}]adelay=delays={ms}:all=1[a{i}]")
         chains.append(";".join(delay_chains))
         sfx_mix_inputs = "".join(f"[a{i}]" for i in range(n))
-        if labels:  # BGM과 합치기
-            chains.append(
-                f"{sfx_mix_inputs}amix=inputs={n}:duration=longest:normalize=0,"
-                f"apad=whole_dur={dur},atrim=0:{dur}[sfxmix]"
-            )
-            chains.append(
-                f"[bgmmix][sfxmix]amix=inputs=2:duration=longest:normalize=0,atrim=0:{dur},"
-                f"afade=t=out:st={max(0.0, duration - fade_out):.3f}:d={fade_out:.3f}[aout]"
-            )
-        else:
-            chains.append(
-                f"{sfx_mix_inputs}amix=inputs={n}:duration=longest:normalize=0,"
-                f"apad=whole_dur={dur},atrim=0:{dur},"
-                f"afade=t=out:st={max(0.0, duration - fade_out):.3f}:d={fade_out:.3f}[aout]"
-            )
-        return ";".join(chains), "[aout]"
+        chains.append(
+            f"{sfx_mix_inputs}amix=inputs={n}:duration=longest:normalize=0,"
+            f"apad=whole_dur={dur},atrim=0:{dur}[sfxmix]"
+        )
+        mix.append("[sfxmix]")
 
-    # BGM만 있는 경우
-    if labels == ["[bgmmix]"]:
-        chains[-1] = chains[-1].replace("[bgmmix]", "[aout]")
-        return ";".join(chains), "[aout]"
-
-    # SFX가 없고 BGM도 없는 경우 (이미 위에서 처리)
-    return None, "1:a:0"
+    if len(mix) == 1:
+        chains.append(f"{mix[0]}anull[aout]")
+    else:
+        chains.append(
+            f"{''.join(mix)}amix=inputs={len(mix)}:duration=longest:normalize=0,atrim=0:{dur}[aout]"
+        )
+    return ";".join(chains), "[aout]"
 
 
 def build_ffmpeg_command(
@@ -175,17 +196,20 @@ def build_ffmpeg_command(
     bgm: Path | None = None,
     sfx: Path | None = None,
     sfx_times: list[float] | None = None,
-    bgm_volume: float = 0.18,
+    bgm_volume: float = 0.14,
     sfx_volume: float = 0.55,
     bgm_fade_in: float = 0.4,
     bgm_fade_out: float = 1.2,
+    narration: Path | None = None,
+    narration_volume: float = 1.0,
+    narration_delay_sec: float = 0.0,
 ) -> list[str]:
     cmd: list[str] = [
         ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-nostats",
         "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height}", "-r", str(fps), "-i", "-",
     ]
     next_index = 1
-    bgm_index = sfx_index = None
+    bgm_index = sfx_index = narration_index = None
     if bgm is not None:
         cmd += ["-stream_loop", "-1", "-i", str(bgm)]
         bgm_index = next_index
@@ -195,7 +219,11 @@ def build_ffmpeg_command(
         cmd += ["-i", str(sfx)]
         sfx_index = next_index
         next_index += 1
-    if bgm_index is None and sfx_index is None:
+    if narration is not None:
+        cmd += ["-i", str(narration)]
+        narration_index = next_index
+        next_index += 1
+    if bgm_index is None and sfx_index is None and narration_index is None:
         cmd += ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"]
 
     filter_complex, audio_map = build_audio_filter(
@@ -207,6 +235,9 @@ def build_ffmpeg_command(
         sfx_volume=sfx_volume,
         bgm_fade_in=bgm_fade_in,
         bgm_fade_out=bgm_fade_out,
+        narration_index=narration_index,
+        narration_volume=narration_volume,
+        narration_delay_sec=narration_delay_sec,
     )
     if filter_complex:
         cmd += ["-filter_complex", filter_complex]
@@ -249,6 +280,8 @@ def build_video(
     cli_font_bold: str | None = None,
     template_image: str | Path | None = None,
     show_status_icon: bool | None = None,
+    narration: str | Path | None | bool = None,
+    narration_delay: float | str | None = None,
     logger_: logging.Logger | None = None,
 ) -> BuildResult:
     log = logger_ or logger
@@ -277,14 +310,40 @@ def build_video(
     else:
         bgm_path = theme.resolve_path(str(audio_cfg.get("bgm", "") or "") if audio_cfg.get("bgm") else None)
     sfx_path: Path | None = Path(sfx) if sfx else theme.resolve_path(str(audio_cfg.get("sfx", "") or "") if audio_cfg.get("sfx") else None)
+    narr_cfg = audio_cfg.get("narration_path", audio_cfg.get("narration", ""))
+    if narration is False:
+        narration_path: Path | None = None
+    elif narration:
+        narration_path = Path(narration)
+    else:
+        narration_path = theme.resolve_path(str(narr_cfg).strip() if narr_cfg else None)
     if bgm_path is not None and not bgm_path.exists():
         raise VideoBuildError(f"BGM 파일을 찾을 수 없습니다: {bgm_path}")
     if sfx_path is not None and not sfx_path.exists():
         raise VideoBuildError(f"효과음(SFX) 파일을 찾을 수 없습니다: {sfx_path}")
+    if narration_path is not None and not narration_path.exists():
+        raise VideoBuildError(f"나레이션 파일을 찾을 수 없습니다: {narration_path}")
+
+    # 나레이션 배치: 'auto' 면 영상 끝 0.5초 전에 말이 끝나도록 뒤쪽(하이라이트 끝~아웃트로)에 놓는다.
+    narration_volume = float(audio_cfg.get("narration_volume", 1.0))
+    narration_dur = 0.0
+    narration_delay_sec = 0.0
+    if narration_path is not None:
+        narration_dur = probe_audio_duration(narration_path, ff.ffprobe)
+        delay_cfg = narration_delay if narration_delay is not None else audio_cfg.get("narration_delay_sec", "auto")
+        end_margin = float(audio_cfg.get("narration_end_margin_sec", 0.5))
+        if isinstance(delay_cfg, str) and delay_cfg.strip().lower() in ("", "auto", "auto_outro"):
+            narration_delay_sec = max(0.0, renderer.total_duration - narration_dur - end_margin)
+        else:
+            narration_delay_sec = max(0.0, float(delay_cfg))
+        # 어떤 경우에도 나레이션이 영상 끝에서 잘리지 않게 안전 클램프
+        narration_delay_sec = max(0.0, min(narration_delay_sec, renderer.total_duration - narration_dur - 0.1))
 
     modes = []
     if bgm_path:
         modes.append("bgm")
+    if narration_path:
+        modes.append("narration")
     if sfx_path:
         modes.append("sfx")
     audio_mode = "+".join(modes) if modes else "silent"
@@ -303,17 +362,25 @@ def build_video(
         bgm=bgm_path,
         sfx=sfx_path,
         sfx_times=renderer.sfx_times,
-        bgm_volume=float(audio_cfg.get("bgm_volume", 0.18)),
+        bgm_volume=float(audio_cfg.get("bgm_volume", 0.14)),
         sfx_volume=float(audio_cfg.get("sfx_volume", 0.55)),
         bgm_fade_in=float(audio_cfg.get("bgm_fade_in_sec", 0.4)),
         bgm_fade_out=float(audio_cfg.get("bgm_fade_out_sec", 1.2)),
+        narration=narration_path,
+        narration_volume=narration_volume,
+        narration_delay_sec=narration_delay_sec,
     )
     log.info(
         "영상 합성 시작: %dx%d @%dfps, %.1f초, %d프레임, 오디오=%s",
         renderer.width, renderer.height, renderer.fps, renderer.total_duration, renderer.total_frames, audio_mode,
     )
     if bgm_path:
-        log.info("  BGM: %s (volume=%.2f)", bgm_path, float(audio_cfg.get("bgm_volume", 0.18)))
+        log.info("  BGM: %s (volume=%.2f)", bgm_path, float(audio_cfg.get("bgm_volume", 0.14)))
+    if narration_path:
+        log.info(
+            "  나레이션: %s (%.2f초, volume=%.2f, %.2f초에 시작 → %.2f초에 끝)",
+            narration_path, narration_dur, narration_volume, narration_delay_sec, narration_delay_sec + narration_dur,
+        )
     if sfx_path:
         log.info("  SFX: %s (×%d회, volume=%.2f)", sfx_path, len(renderer.sfx_times), float(audio_cfg.get("sfx_volume", 0.55)))
 

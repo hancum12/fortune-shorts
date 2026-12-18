@@ -17,7 +17,7 @@
 | 12띠 전통 상성 | 일진의 지지 × 띠 지지로 **본명일·육합·삼합·상충·형·해·파·평** 판정 → 등급 `○`(길) / `△`(보통) / `!`(주의) + 근거 라벨 + 쉬운 한 줄 설명 |
 | 운세 자동 생성 | API 키 없이 동작하는 **일진·상성 기반 내장 생성기**, 키가 있으면 **Gemini / OpenAI**가 일진·상성을 근거로 문구 작성 |
 | 영상 렌더링 | 1080×1920, 30fps, **22초**(인트로 1.4초 + 12띠 × 1.6초 하이라이트 + 아웃트로 1.4초), H.264(`libx264`, `yuv420p`) + AAC MP4 |
-| 오디오 | 기본 잔잔한 인스트루멘탈 BGM `assets/bgm_calm.mp3`(가야금·피아노·어쿠스틱, 보컬 없음, 30초) 자동 믹싱(`volume=0.18`, 페이드 인/아웃) — `--no-bgm`으로 끄기, `--bgm`으로 다른 곡 지정, 띠 전환 SFX 믹싱, 없으면 무음 AAC 트랙 자동 생성 |
+| 오디오 | 기본 잔잔한 인스트루멘탈 BGM `assets/bgm_calm.mp3`(가야금·피아노·어쿠스틱, 보컬 없음, 30초, `volume=0.14` + 페이드 인/아웃) + 한국어 나레이션 `assets/narration_cta.mp3`("내 띠를 찾으면, 화면을 두 번 눌러서 복을 받아 가세요.", `volume=1.0`, 영상 끝 0.5초 전에 끝나도록 자동 배치 — 22초 영상 기준 17.95초 시작) 자동 믹싱. `--no-bgm` / `--no-narration` / `--bgm` / `--narration` / `--narration-delay`로 제어, 띠 전환 SFX 믹싱, 모두 없으면 무음 AAC 트랙 자동 생성 |
 | 일진·상성 화면 표시 | 상단 날짜 배지에 오늘의 일진(`• 12월 18일 금요일 · 병인일(호랑이 날) •`) 표시 + 하이라이트 중 하단 배너가 해당 띠의 **상성 근거 + 쉬운 한 줄 설명**(`[원숭이띠 · 인신 상충(!)] 정반대 기운이 부딪히는 날…`)으로 바뀜(길○ 초록 / 보통△ 주황 / 주의! 빨강). `show_ganji_in_canvas`로 켜고 끄기 |
 | 유튜브 쇼츠 안전 영역 | 우측 18%(x≥885) · 하단 28%(y≥1382) 비워 두기 — `theme.json`의 `safe_area`로 끄기/비율 조절 가능 |
 | 자동 재생 | `--play` — Windows `os.startfile` / macOS `open` / Linux `xdg-open` 또는 `--player-cmd` / `FORTUNE_PLAYER_CMD` |
@@ -41,7 +41,8 @@ fortune-shorts/
 ├── docs/
 │   └── index.html             # 웹 스튜디오 (GitHub Pages /docs)
 ├── assets/
-│   └── bgm_calm.mp3           # 기본 잔잔한 배경음악 (30초, 96kbps MP3, 약 360KB)
+│   ├── bgm_calm.mp3           # 기본 잔잔한 배경음악 (30초, 96kbps MP3, 약 360KB)
+│   └── narration_cta.mp3      # 기본 나레이션 ("내 띠를 찾으면, 화면을 두 번 눌러서 복을 받아 가세요.", 3.55초)
 ├── outputs/
 │   ├── 2026-12-18/{preview.png, shorts.mp4, metadata.txt}   # 실제 실행 산출물 (mp4는 .gitignore)
 │   └── 2026-12-19/...
@@ -89,9 +90,11 @@ python3 main.py preview  --date 2026-12-18
 # 기본으로 assets/bgm_calm.mp3 잔잔한 BGM이 낮은 볼륨(0.18)으로 깔립니다
 python3 main.py generate --date 2026-12-18
 
-# 기본 BGM 끄기(무음) / 다른 BGM·효과음 지정
+# 기본 BGM·나레이션 끄기 / 다른 BGM·나레이션·효과음 지정
 python3 main.py generate --date 2026-12-18 --no-bgm
-python3 main.py generate --date 2026-12-18 --bgm assets/my_bgm.mp3 --sfx assets/pop.wav
+python3 main.py generate --date 2026-12-18 --no-narration
+python3 main.py generate --date 2026-12-18 --bgm assets/my_bgm.mp3 --narration assets/my_voice.mp3 --sfx assets/pop.wav
+python3 main.py generate --date 2026-12-18 --narration-delay 0.5     # 나레이션을 앞쪽에 배치
 
 # 데이터가 없어도 오늘 일진·상성으로 자동 생성 → 렌더링 → MP4 한 번에
 python3 main.py generate --date 2026-12-19 --auto
@@ -224,17 +227,21 @@ class APIFortuneSource(FortuneSource):
 | `colors.hl_*` | 하이라이트 상성 배너 색 (`hl_good_*` 초록, `hl_neutral_*` 주황, `hl_caution_*` 빨강, `hl_text`) |
 | `background_image` | 배경 템플릿 이미지 경로 (`--template-image` 우선). **글자·카드가 없는 빈 배경**을 권장 — 9:16에 꽉 차게 잘라 배경으로만 쓰고 그 위에 날짜 배지·제목·카드·하단 배너를 다시 그립니다. 글자가 들어 있는 완성 레퍼런스 이미지를 넣으면 내용이 겹쳐 보입니다. |
 | `hashtags` | 메타데이터 해시태그 (`#12월18일운세`는 날짜로 자동 추가) |
-| `audio` | `bgm` 기본 `assets/bgm_calm.mp3`, `bgm_volume` 0.18, `bgm_fade_in_sec` 0.4, `bgm_fade_out_sec` 1.2, `sfx`, `sfx_volume` 0.55 |
+| `audio` | `bgm` 기본 `assets/bgm_calm.mp3`, `bgm_volume` 0.14, `bgm_fade_in_sec` 0.4, `bgm_fade_out_sec` 1.2, `sfx`, `sfx_volume` 0.55, `narration_path` 기본 `assets/narration_cta.mp3`, `narration_volume` 1.0, `narration_delay_sec` `"auto"`(영상 끝 `narration_end_margin_sec` 0.5초 전에 끝나게 배치; 숫자를 넣으면 고정 시작 초), `narration_end_margin_sec` 0.5 |
 
 ### 오디오 믹싱
 
 ```bash
-python3 main.py generate --date 2026-12-18 --bgm assets/bgm.mp3 --sfx assets/pop.wav
+python3 main.py generate --date 2026-12-18                      # 기본: 잔잔한 BGM + 나레이션
+python3 main.py generate --date 2026-12-18 --no-bgm             # BGM 끄기
+python3 main.py generate --date 2026-12-18 --no-narration       # 나레이션 끄기
+python3 main.py generate --date 2026-12-18 --no-bgm --no-narration   # 무음
 ```
 
-- BGM: 영상 길이에 맞게 무한 루프(`-stream_loop -1`) → `volume=0.18` → 페이드인 0.4초 / 페이드아웃 1.2초 → `atrim`
+- BGM: 영상 길이에 맞게 무한 루프(`-stream_loop -1`) → `volume=0.14` → 페이드인 0.4초 / 페이드아웃 1.2초 → `atrim`
+- 나레이션: `ffprobe`로 실제 길이를 읽어 `delay = max(0, total_duration - narration_duration - 0.5)`(22초 영상·3.55초 멘트 → 17.95초 시작, 21.50초 종료)로 뒤쪽 하이라이트 끝~아웃트로에 배치. `volume=1.0` + `adelay` → `amix normalize=0`이라 BGM(약 -35dB)에 묻히지 않고(약 -22dB) 또렷하게 들리며, 페이드아웃은 BGM에만 적용해 나레이션 끝말이 잘리지 않음
 - SFX: 각 띠 하이라이트 시작 시점(1.4s, 3.0s, … 19.0s)에 `adelay` + `amix`
-- 둘 다 없으면 `anullsrc` 무음 AAC 트랙을 넣어 유튜브 쇼츠 호환성 유지 (`-c:a aac -b:a 128k`)
+- 모두 없으면 `anullsrc` 무음 AAC 트랙을 넣어 유튜브 쇼츠 호환성 유지 (`-c:a aac -b:a 128k`)
 
 ---
 
