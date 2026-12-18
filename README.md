@@ -1,0 +1,316 @@
+# 🎬 띠별 운세 쇼츠 스튜디오 (`fortune-shorts`)
+
+매일 **오늘의 띠별 운세 유튜브 쇼츠(9:16, 1080×1920 MP4)** 를 자동 생성·재생·업로드하는 Python 프로그램과, 브라우저에서 바로 편집·미리보기·내보내기 하는 **웹 스튜디오**입니다.
+
+- 🌐 **웹 스튜디오 (GitHub Pages)**: <https://hancum12.github.io/fortune-shorts/>
+- 💻 **저장소**: <https://github.com/hancum12/fortune-shorts>
+
+전통 붉은빛 그라데이션 배경 + 금색 격자 테두리 + 매듭/술·구름·반짝임 장식 + 크림색 12띠 카드 + 복주머니 배너 디자인을 **외부 이미지 없이 Pillow(그리고 웹은 Canvas)만으로** 그립니다. 배경 템플릿 이미지를 직접 넣을 수도 있습니다.
+
+---
+
+## ✨ 주요 기능
+
+| 구분 | 내용 |
+|---|---|
+| 60갑자 일진 엔진 | 양력 날짜 → **오늘의 60갑자 일진** 계산 (`2000-01-01 = 무오(戊午, index 54)` 기준) |
+| 12띠 전통 상성 | 일진의 지지 × 띠 지지로 **본명일·육합·삼합·상충·형·해·파·평** 판정 → 등급 `○`(길) / `△`(보통) / `!`(주의) + 근거 라벨 + 쉬운 한 줄 설명 |
+| 운세 자동 생성 | API 키 없이 동작하는 **일진·상성 기반 내장 생성기**, 키가 있으면 **Gemini / OpenAI**가 일진·상성을 근거로 문구 작성 |
+| 영상 렌더링 | 1080×1920, 30fps, **22초**(인트로 1.4초 + 12띠 × 1.6초 하이라이트 + 아웃트로 1.4초), H.264(`libx264`, `yuv420p`) + AAC MP4 |
+| 오디오 | BGM(루프 + 페이드아웃, 기본 `volume=0.18`) / 띠 전환 SFX 믹싱, 없으면 무음 AAC 트랙 자동 생성 |
+| 유튜브 쇼츠 안전 영역 | 우측 18%(x≥885) · 하단 28%(y≥1382) 비워 두기 — `theme.json`의 `safe_area`로 끄기/비율 조절 가능 |
+| 자동 재생 | `--play` — Windows `os.startfile` / macOS `open` / Linux `xdg-open` 또는 `--player-cmd` / `FORTUNE_PLAYER_CMD` |
+| 유튜브 업로드 | YouTube Data API v3 (`--upload` 시에만 동작), OAuth 파일 경로 분리(`--client-secrets`, `--token`, `YOUTUBE_CLIENT_SECRETS`, `YOUTUBE_TOKEN_PATH`) |
+| 웹 스튜디오 | 실시간 9:16 Canvas 미리보기, 12띠 편집, 상성 근거 뱃지 + 쉬운 설명, 하이라이트 22초 미리 재생, 자동 채우기(로컬/AI), PNG·JSON·theme.json 내보내기, 모바일(390px)~PC 반응형 |
+
+---
+
+## 📁 폴더 구조
+
+```
+fortune-shorts/
+├── main.py                    # CLI 진입점 (preview / generate / play / upload / verify)
+├── requirements.txt
+├── config/
+│   └── theme.json             # 색상·타이밍·안전 영역·폰트·문구·오디오 설정
+├── data/
+│   ├── fortunes_2026-12-18.json   # 레퍼런스 이미지 그대로의 샘플 (금요일)
+│   ├── fortunes_sample.csv        # 같은 내용의 CSV 샘플 (로더 검증용)
+│   └── fortunes_2026-12-19.json   # --auto 로 생성된 예시 (정묘일 · 토끼의 날)
+├── docs/
+│   └── index.html             # 웹 스튜디오 (GitHub Pages /docs)
+├── outputs/
+│   ├── 2026-12-18/{preview.png, shorts.mp4, metadata.txt}   # 실제 실행 산출물 (mp4는 .gitignore)
+│   └── 2026-12-19/...
+├── src/
+│   ├── ganji.py               # 60갑자 일진 + 12띠 전통 상성 판정 + 쉬운 설명
+│   ├── models.py              # 데이터 모델, 날짜 파싱(‘12월 18일 금요일’ 등)
+│   ├── loader.py              # JSON/CSV 로드·스키마 검증, FortuneSource 추상화
+│   ├── generator.py           # TemplateFortuneSource(오프라인) · LLMFortuneSource(Gemini/OpenAI)
+│   ├── theme.py               # theme.json 로드/기본값 병합
+│   ├── icons.py               # 12띠 동물 얼굴 아이콘 (Pillow 도형)
+│   ├── renderer.py            # 배경·장식·카드·인트로/아웃트로·프레임 시퀀스
+│   ├── metadata.py            # 제목/설명/해시태그 생성 → metadata.txt
+│   ├── video_builder.py       # ffmpeg 호출, 오디오 필터(BGM/SFX/무음), ffprobe 검증
+│   ├── player.py              # OS 기본 플레이어 / --player-cmd 자동 재생
+│   ├── uploader.py            # YouTube Data API v3 업로드
+│   └── errors.py              # 명확한 오류 메시지용 예외들
+└── outputs/_debug/            # (개발용, .gitignore)
+```
+
+---
+
+## 🚀 빠른 시작 (Python CLI)
+
+### 1) 요구 사항 설치
+
+```bash
+# Python 3.10+ , FFmpeg(libx264 + aac 포함), 한글 폰트 필요
+pip install -r requirements.txt
+# FFmpeg: Windows `winget install Gyan.FFmpeg` / macOS `brew install ffmpeg` / Linux `sudo apt-get install ffmpeg`
+# 한글 폰트(Linux): sudo apt-get install fonts-noto-cjk
+ffmpeg -version   # 설치 확인 (ffprobe 포함)
+```
+
+한글 폰트 경로는 자동 탐색합니다(Windows 맑은 고딕, macOS Apple SD Gothic Neo, Linux Noto Sans CJK KR 등).
+직접 지정하려면 `config/theme.json`의 `fonts.regular`/`fonts.bold`, 환경변수 `FORTUNE_FONT_PATH`/`FORTUNE_FONT_BOLD_PATH`, 또는 `--font`/`--font-bold` 옵션을 사용하세요.
+폰트를 못 찾으면 확인한 경로 목록과 해결 방법을 담은 `FontNotFoundError`가 출력됩니다.
+
+### 2) 명령어
+
+```bash
+# 정지 표 미리보기 1장 (outputs/2026-12-18/preview.png)
+python3 main.py preview  --date 2026-12-18
+
+# 영상 + 메타데이터 생성 (outputs/2026-12-18/{preview.png, shorts.mp4, metadata.txt})
+python3 main.py generate --date 2026-12-18
+
+# 데이터가 없어도 오늘 일진·상성으로 자동 생성 → 렌더링 → MP4 한 번에
+python3 main.py generate --date 2026-12-19 --auto
+
+# 생성 직후 자동 재생 / 플레이어 지정
+python3 main.py generate --date 2026-12-18 --play --player-cmd "mpv --fs {file}"
+
+# 기존 영상 재생 / ffprobe 검증
+python3 main.py play   --date 2026-12-18
+python3 main.py verify --date 2026-12-18
+
+# YouTube 업로드 (기본 비활성, --upload/flags 필요)
+python3 main.py upload --date 2026-12-18 --privacy unlisted \
+  --client-secrets config/client_secrets.json --token config/token.json
+```
+
+`--date`는 `2026-12-18`, `2026년 12월 18일`, `12월 18일 금요일`(연도 생략 시 올해) 형식을 지원하고, 생략하면 오늘 날짜입니다.
+
+### 3) 자동 생성 (`--auto` / `--provider`)
+
+```bash
+python3 main.py generate --date 2026-12-19 --auto                # 키 있으면 LLM, 없으면 내장 생성기
+python3 main.py generate --date 2026-12-19 --auto --provider local
+GEMINI_API_KEY=... python3 main.py generate --date 2026-12-19 --auto --provider gemini
+OPENAI_API_KEY=... python3 main.py generate --date 2026-12-19 --auto --provider openai --model gpt-4o-mini
+```
+
+- 생성 결과는 `data/fortunes_YYYY-MM-DD.json`에 저장되며(`--no-save`로 끄기), `day_ganji`와 각 띠의 `basis`·`relation`·`basis_summary`가 기록됩니다.
+- LLM은 프롬프트에 **오늘의 일진 + 12띠별 상성 판정·쉬운 설명**을 함께 받아 문구만 작성하고, 등급(`icon`)·근거(`basis`)·출생연도는 전통 상성 엔진 결과로 확정합니다. API 호출 실패 시 내장 생성기로 자동 폴백합니다.
+- 추가 패키지 없이 `urllib.request`만으로 Gemini/OpenAI REST API를 호출합니다.
+
+---
+
+## ☯ 60갑자 일진 & 12띠 전통 상성 (근거 엔진)
+
+`src/ganji.py`(Python) 와 `docs/index.html`(JS) 에 동일 로직이 들어 있습니다.
+
+### 일진 계산
+
+```
+기준일: 2000-01-01 = 무오(戊午) = index 54 (0 = 갑자)
+delta_days = (target_date - 2000-01-01).days
+idx = (54 + delta_days) % 60
+천간 = [갑 을 병 정 무 기 경 신 임 계][idx % 10]
+지지 = [자 축 인 묘 진 사 오 미 신 유 술 해][idx % 12]
+```
+
+예) **2026-12-18 → index 2 = 병인(丙寅)일 · 호랑이의 날**, **2026-12-19 → index 3 = 정묘(丁卯)일 · 토끼의 날**
+
+### 상성 판정 (우선순위: 본명일 > 육합 > 삼합 > 상충 > 형 > 해 > 파 > 평)
+
+| 관계 | 지지 조합 | 등급 | 쉬운 설명 |
+|---|---|---|---|
+| 본명일 (내 띠 날) | 오늘 지지 == 내 띠 지지 | ○ 길 | 오늘의 일진이 내 띠와 같아 기운과 존재감이 살아나는 날 |
+| 육합 | 자축·인해·묘술·진유·사신·오미 | ○ 길 | 오늘의 기운과 단짝처럼 잘 맞아 귀인·협력이 따르는 날 |
+| 삼합 | 신자진·해묘미·인오술·사유축 | ○ 길 | 세 기운이 한 방향으로 모여 추진력과 성취가 잘 붙는 날 |
+| 상충 | 자오·축미·인신·묘유·진술·사해 | ! 주의 | 정반대 기운이 부딪히는 날이라 말실수·이동·성급한 결정을 피할 날 |
+| 형(刑) | 자묘, 인사·인신·사신(삼형), 축술·축미·술미(삼형) | ! 주의 | 기운이 다소 엇갈려 사소한 오해나 컨디션·약속을 한 번 더 살필 날 |
+| 해(害) | 자미·축오·인사·묘진·신해·유술 | ! 주의 | 위와 같은 쉬운 설명 |
+| 파(破) | 자유·축진·인해·묘오·사술·미신 | △ 보통 | 기운이 살짝 어긋나 일정·지출을 여유 있게 조정하면 좋은 날 |
+| 평(平) | 그 외 | △ 보통 | 크게 부딪히지 않아 하던 일을 차분히 정리하기 좋은 무난한 날 |
+
+> 참고: 레퍼런스 이미지의 **2026-12-18 샘플 문구는 이미지 그대로 유지**합니다. (그날 일진이 병인일=호랑이의 날이라 참고 이미지의 "호랑이띠: 내 띠 날, 힘이 나요"와도 맞아떨어집니다.) `--auto` 와 웹의 ‘🎲 오늘 운세 자동 채우기’만 일진·상성 계산 결과로 생성합니다.
+
+---
+
+## 📄 데이터 형식
+
+### JSON (`data/fortunes_YYYY-MM-DD.json`)
+
+```json
+{
+  "date": "2026-12-18",
+  "date_label": "12월 18일 금요일",
+  "day_ganji": { "index": 2, "name": "병인", "hanja": "丙寅", "day_label": "병인(丙寅)일",
+                 "animal": "호랑이", "animal_label": "호랑이의 날",
+                 "full_label": "병인(丙寅)일 · 호랑이의 날" },
+  "fortunes": [
+    { "zodiac": "쥐띠", "years": [1948, 1960, 1972, 1984, 1996],
+      "text": "한 주 마무리가 편해요\n밀린 연락 해 봐요", "icon": "○",
+      "basis": "인자 평", "relation": "평" }
+  ]
+}
+```
+
+- `zodiac`: 쥐띠·소띠·호랑이띠·토끼띠·용띠·뱀띠·말띠·양띠·원숭이띠·닭띠·개띠·돼지띠 (정확히 12개, 중복/누락 불가)
+- `years`: 출생연도 목록. `출생연도 % 12` 가 해당 띠와 맞는지도 검증합니다 (입춘 이후 출생 기준).
+- `text`: 1~2줄. 줄 구분은 `\n`, ` / `, `|` 모두 허용. 한 줄 24자 이하.
+- `icon`: `○`(길) / `△`(보통) / `!`(주의) 만 허용.
+- `basis`, `relation`, `basis_summary`, `day_ganji`는 선택 메타(없으면 날짜로 일진만 자동 계산).
+
+### CSV (`data/fortunes_sample.csv`)
+
+```csv
+date,zodiac,years,text,icon
+2026-12-18,쥐띠,1948|1960|1972|1984|1996,한 주 마무리가 편해요 / 밀린 연락 해 봐요,○
+2026-12-18,호랑이띠,1950|1962|1974|1986|1998,"내 띠 날, 힘이 나요 / 하고 싶던 일 해 봐요",○
+```
+
+- 헤더 별칭 허용: `date/날짜`, `zodiac/띠`, `years/출생연도`, `text/운세`, `icon/아이콘`
+- `years` 구분자 `|`, `;`, `,`, 공백. 2자리(`48`)는 1900년대로 해석.
+- 문구에 쉼표가 있으면 큰따옴표로 감싸세요. 한 CSV에 여러 날짜를 넣고 `--data`로 지정하면 `--date`에 맞는 날짜만 사용합니다.
+
+### 새 데이터 원천 추가 (`FortuneSource`)
+
+```python
+from src.loader import FortuneSource
+from src.models import FortuneDay
+
+class APIFortuneSource(FortuneSource):
+    def get_day(self, target: date) -> FortuneDay: ...
+    def describe(self) -> str: ...
+```
+
+---
+
+## ⚙️ 테마 (`config/theme.json`) 주요 설정
+
+| 키 | 설명 |
+|---|---|
+| `resolution`, `fps` | `1080×1920`, `30` |
+| `timing` | `intro_sec` 1.4 / `row_sec` 1.6 / `outro_sec` 1.4 / `highlight_up_sec` 0.22 / `highlight_down_sec` 0.28 / `crossfade_sec` 0.30 → 총 **22.0초** |
+| `safe_area` | `enabled`(기본 true), `right_pct`: 18, `bottom_pct`: 28 — 끄면 카드·글자가 전체 화면에 맞게 커짐 |
+| `fonts` | `regular`, `bold`, `synthetic_bold`, `candidates_regular`, `candidates_bold` |
+| `colors` | 배경 그라데이션 `bg_stops`, 금색, 제목 남색/금테, 배지, 카드, 배너, 아이콘 색 등 |
+| `content` | 제목, 배지 형식, `years_format`(short=`48·60…`/full), 참여 유도 문구·강조 부분, 안내 문구, 인트로/아웃트로 문구 |
+| `show_status_icon` | 카드 오른쪽 `○/△/!` 표시 여부 (기본 true, `--no-status-icon` 또는 웹 토글) |
+| `background_image` | 배경 템플릿 이미지 경로 (`--template-image` 우선). 9:16에 꽉 차게 잘라 배경으로만 사용 |
+| `hashtags` | 메타데이터 해시태그 (`#12월18일운세`는 날짜로 자동 추가) |
+| `audio` | `bgm`, `bgm_volume` 0.18, `bgm_fade_in_sec` 0.4, `bgm_fade_out_sec` 1.2, `sfx`, `sfx_volume` 0.55 |
+
+### 오디오 믹싱
+
+```bash
+python3 main.py generate --date 2026-12-18 --bgm assets/bgm.mp3 --sfx assets/pop.wav
+```
+
+- BGM: 영상 길이에 맞게 무한 루프(`-stream_loop -1`) → `volume=0.18` → 페이드인 0.4초 / 페이드아웃 1.2초 → `atrim`
+- SFX: 각 띠 하이라이트 시작 시점(1.4s, 3.0s, … 19.0s)에 `adelay` + `amix`
+- 둘 다 없으면 `anullsrc` 무음 AAC 트랙을 넣어 유튜브 쇼츠 호환성 유지 (`-c:a aac -b:a 128k`)
+
+---
+
+## 📤 YouTube 업로드 준비
+
+1. [Google Cloud Console](https://console.cloud.google.com) → 새 프로젝트 → **YouTube Data API v3** 사용 설정
+2. **OAuth 동의 화면**: 외부(External) + 테스트 사용자에 업로드할 채널의 Gmail 등록
+3. **사용자 인증 정보 → OAuth 클라이언트 ID 만들기 → 데스크톱 앱** → JSON 다운로드 → `config/client_secrets.json` (또는 `--client-secrets` / `YOUTUBE_CLIENT_SECRETS`)
+4. 첫 업로드 시 브라우저 로그인 → `config/token.json` 자동 저장 (`--token` / `YOUTUBE_TOKEN_PATH`)
+5. `google-api-python-client`·`google-auth-oauthlib` 미설치이거나 인증 파일이 없으면 설치/준비 방법을 담은 `UploadError`가 출력됩니다.
+6. 기본 공개 범위는 `unlisted`이며 `--privacy public|unlisted|private`로 바꿀 수 있습니다. 업로드 할당량은 하루 약 6회입니다.
+
+> `config/client_secrets.json`, `config/token.json` 은 `.gitignore`에 포함되어 있습니다. 절대 커밋/공유하지 마세요.
+
+---
+
+## 🌐 웹 스튜디오 (`docs/index.html`)
+
+<https://hancum12.github.io/fortune-shorts/>
+
+- **실시간 9:16 Canvas 미리보기** — Python과 같은 좌표·색·글꼴로 그립니다(1080×1920 내부 해상도, 화면 크기에 맞춰 반응형).
+- **상단 오늘의 일진 배지** — 예: `오늘의 일진: 병인(丙寅)일 · 호랑이의 날`. 접이식 **상성 기준 안내**에 8가지 상성의 쉬운 설명이 있습니다.
+- **12띠 에디터** — 띠 이름 옆에 상성 뱃지(`삼합 · ○ 길`), 근거 라벨(`근거: 인오술 삼합`), 그리고 **쉬운 한 줄 설명**(`💡 세 기운이 한 방향으로 모여 추진력과 성취가 잘 붙는 날`)이 표시됩니다. 출생연도·두 줄 문구·아이콘(`○/△/!`)을 바꾸면 즉시 미리보기에 반영됩니다.
+- **🎲 오늘 운세 자동 채우기** — 선택한 날짜의 일진·상성을 계산해 등급·근거·두 줄 문구·출생연도를 새로 채웁니다. (기본은 내장 문구 뱅크, 아래 AI 설정에 Gemini/OpenAI 키를 넣으면 AI가 일진·상성을 근거로 문구를 작성하고 실패 시 내장 생성기로 폴백합니다.)
+- **▶ 하이라이트 미리 재생 (22초)** — 인트로 → 12띠 1.6초씩 하이라이트 → 아웃트로를 실제 영상과 같은 타임라인으로 시뮬레이션(일시정지/정지/진행 바, 현재 띠·상성 표시).
+- **내보내기** — `preview_YYYY-MM-DD.png`(1080×1920, 안내 오버레이 제외), `fortunes_YYYY-MM-DD.json`(Python 스키마와 동일, `day_ganji`·`basis`·`basis_summary` 포함), `theme.json`.
+- **안전 영역** — 체크박스로 켜고 끄기, 우측/하단 비율 조절, 미리보기에 가림 영역 점선 가이드 표시(내보내기 PNG에는 미포함).
+- **테마 색상 · 배경 템플릿** — 주요 색상 컬러피커, 배경 이미지 업로드(브라우저 밖으로 나가지 않음).
+- **AI 키 저장 안내** — API 키는 브라우저 `localStorage`에만 저장되며 별도 서버로 보내지 않습니다. 자동 채우기 시 입력한 공급자 API로만 직접 요청합니다.
+- 모바일 390px 폭부터 PC(2단 레이아웃, 미리보기 고정)까지 반응형입니다.
+
+### GitHub Pages 배포
+
+GitHub 저장소 `main` 브랜치의 `/docs` 폴더를 그대로 서빙합니다. 별도 빌드 과정이 없습니다.
+
+```bash
+gh api -X POST repos/hancum12/fortune-shorts/pages \
+  -f build_type=legacy -F "source[branch]=main" -F "source[path]=/docs"
+```
+
+---
+
+## 🧪 실제 테스트 결과 (이 저장소에서 실행 검증)
+
+```
+$ python3 main.py preview --date 2026-12-18
+미리보기 저장: /workspace/fortune-shorts/outputs/2026-12-18/preview.png
+날짜: 12월 18일 금요일 (2026-12-18) / 데이터: fortunes_2026-12-18.json (2026-12-18)
+
+$ python3 main.py generate --date 2026-12-18
+영상 완성: outputs/2026-12-18/shorts.mp4 (22.00초, 1080x1920, h264/aac, yuv420p, 3.0MB)
+=== 생성 완료 ===
+날짜 : 12월 18일 금요일 (2026-12-18) / 일진 : 병인(丙寅)일 · 호랑이의 날
+
+$ python3 main.py verify --date 2026-12-18
+해상도 : 1080x1920
+비디오 : h264 (yuv420p)
+오디오 : aac (44100Hz)
+길이   : 22.00초
+판정   : PASS (1080x1920, h264/aac, 18~25초)
+
+$ python3 main.py generate --date 2026-12-19 --auto     # 일진·상성 기반 자동 생성
+오늘의 일진: 정묘(丁卯)일 · 토끼의 날 | 쥐띠=!(형:자묘 형), 토끼띠=○(본명일), 양띠=○(삼합:해묘미 삼합), 닭띠=!(상충:묘유 상충), 개띠=○(육합:묘술 육합) …
+영상 완성: outputs/2026-12-19/shorts.mp4 (22.00초, 1080x1920, h264/aac)
+```
+
+- 한글 폰트: `/usr/share/fonts/pickle-hwp/NotoSansCJKkr-Regular.ttf` (굵은 폰트가 없어 합성 볼드 사용 — Windows/macOS는 기본 굵은 폰트 자동 사용)
+- `preview.png` 육안 확인: 한글 깨짐 없음, 우측 18% / 하단 28% 안전 영역 비어 있음, 텍스트 겹침·잘림 없음
+- BGM+SFX 믹싱 테스트(임시 톤 파일): `오디오=bgm+sfx`, 22.00초 정상 인코딩
+- CSV 로드(`--data data/fortunes_sample.csv`)·‘12월 18일 금요일’ 날짜 파싱·검증 오류 메시지(중복/누락/아이콘/줄 수) 확인
+- `--provider gemini` 키 없음 → 안내 오류, 가짜 키 → API 실패 후 내장 생성기 자동 폴백 확인
+- `--upload` 미설치 패키지/인증 파일 없음 → 설치·준비 안내 `UploadError` 확인
+
+---
+
+## 🛠 트러블슈팅
+
+| 증상 | 해결 |
+|---|---|
+| `FontNotFoundError` | 확인된 경로 목록이 함께 출력됩니다. `config/theme.json`의 `fonts.regular` 또는 `FORTUNE_FONT_PATH`, `--font`로 한글 폰트를 지정하세요. |
+| `FFmpegNotFoundError` | FFmpeg(libx264+aac) 설치 후 `ffmpeg -version` / `ffprobe -version` 확인 |
+| `--auto`에서 데이터를 못 찾음 | `data/fortunes_YYYY-MM-DD.json`(또는 `.csv`)을 만들거나 `--auto`를 붙이세요 |
+| 헤드리스에서 `--play` 경고 | 정상 동작입니다(영상은 저장됨). `--player-cmd "mpv --fs {file}"` 또는 `FORTUNE_PLAYER_CMD` 지정 |
+| 업로드 인증 실패 | 브라우저가 있는 데스크톱에서 한 번 인증해 `token.json` 생성 후 `--token`/`YOUTUBE_TOKEN_PATH`로 전달 |
+
+---
+
+## ⚖️ 안내
+
+운세 등급과 문구는 60갑자 일진과 12띠 전통 상성 계산을 바탕으로 한 **재미·참고용 콘텐츠**입니다. 불안을 부추기는 단정적 예언(질병·사고·죽음 등)은 생성하지 않도록 프롬프트와 문구 뱅크에서 제한하고 있습니다.

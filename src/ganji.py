@@ -1,0 +1,230 @@
+"""전통 명리 기반 60갑자 일진 계산 + 12띠 전통 상성(합·충·형·파·해) 판정.
+
+- 기준일: 2000-01-01 = 무오(戊午, index 54, 0=갑자)
+  idx = (54 + (target_date - 2000-01-01).days) % 60
+- 천간 10개(갑을병정무기경신임계) × 지지 12개(자축인묘진사오미신유술해)
+
+상성 우선순위: 본명일 > 육합 > 삼합 > 상충 > 형 > 해 > 파 > 평
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+
+from .models import ZODIAC_INFOS, ZodiacInfo
+
+REFERENCE_DATE = date(2000, 1, 1)
+REFERENCE_INDEX = 54  # 무오(戊午)
+
+STEMS = ["갑", "을", "병", "정", "무", "기", "경", "신", "임", "계"]
+STEMS_HANJA = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"]
+BRANCHES = ["자", "축", "인", "묘", "진", "사", "오", "미", "신", "유", "술", "해"]
+BRANCHES_HANJA = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"]
+BRANCH_ANIMALS = ["쥐", "소", "호랑이", "토끼", "용", "뱀", "말", "양", "원숭이", "닭", "개", "돼지"]
+
+# 지지 관계 (지지 index 0=자(쥐) ... 11=해(돼지) — ZODIAC_INFOS 순서와 동일)
+_YUKHAP = {(0, 1), (2, 11), (3, 10), (4, 9), (5, 8), (6, 7)}
+_SAMHAP_GROUPS = [(8, 0, 4), (11, 3, 7), (2, 6, 10), (5, 9, 1)]  # 신자진, 해묘미, 인오술, 사유축
+_CHUNG = {(0, 6), (1, 7), (2, 8), (3, 9), (4, 10), (5, 11)}
+# 형(刑): 자묘형, 인사신 삼형, 축술미 삼형, 진·오·유·해 자형
+_HYEONG_PAIRS = {(0, 3), (3, 0), (2, 5), (5, 8), (8, 2), (1, 10), (10, 7), (7, 1)}
+_HYEONG_SELF = {4, 6, 9, 11}  # 진진·오오·유유·해해 자형
+# 해(害): 자미, 축오, 인사, 묘진, 신해, 유술
+_HAE = {(0, 7), (1, 6), (2, 5), (3, 4), (8, 11), (9, 10)}
+# 파(破): 자유, 축진, 인해, 묘오, 사술, 미신
+_PA = {(0, 9), (1, 4), (2, 11), (3, 6), (5, 10), (7, 8)}
+
+
+@dataclass(frozen=True)
+class DayGanji:
+    date: date
+    index: int  # 0..59 (0=갑자)
+    stem_idx: int
+    branch_idx: int
+
+    @property
+    def stem(self) -> str:
+        return STEMS[self.stem_idx]
+
+    @property
+    def stem_hanja(self) -> str:
+        return STEMS_HANJA[self.stem_idx]
+
+    @property
+    def branch(self) -> str:
+        return BRANCHES[self.branch_idx]
+
+    @property
+    def branch_hanja(self) -> str:
+        return BRANCHES_HANJA[self.branch_idx]
+
+    @property
+    def animal(self) -> str:
+        return BRANCH_ANIMALS[self.branch_idx]
+
+    @property
+    def name(self) -> str:
+        """'갑인'"""
+        return f"{self.stem}{self.branch}"
+
+    @property
+    def hanja(self) -> str:
+        """'甲寅'"""
+        return f"{self.stem_hanja}{self.branch_hanja}"
+
+    @property
+    def day_label(self) -> str:
+        """'갑인(甲寅)일'"""
+        return f"{self.name}({self.hanja})일"
+
+    @property
+    def animal_label(self) -> str:
+        """'호랑이의 날'"""
+        return f"{self.animal}의 날"
+
+    @property
+    def full_label(self) -> str:
+        """'갑인(甲寅)일 · 호랑이의 날'"""
+        return f"{self.day_label} · {self.animal_label}"
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "index": self.index,
+            "name": self.name,
+            "hanja": self.hanja,
+            "day_label": self.day_label,
+            "animal": self.animal,
+            "animal_label": self.animal_label,
+            "full_label": self.full_label,
+        }
+
+
+def day_ganji(target: date) -> DayGanji:
+    """양력 날짜 → 그날의 60갑자 일진."""
+    delta = (target - REFERENCE_DATE).days
+    idx = (REFERENCE_INDEX + delta) % 60
+    return DayGanji(date=target, index=idx, stem_idx=idx % 10, branch_idx=idx % 12)
+
+
+# --------------------------------------------------------------------------- #
+# 12띠 전통 상성
+# --------------------------------------------------------------------------- #
+@dataclass(frozen=True)
+class ZodiacRelation:
+    zodiac: ZodiacInfo
+    relation: str      # 본명일 | 육합 | 삼합 | 상충 | 형 | 해 | 파 | 평
+    category: str      # same | yukhap | samhap | chung | hyeong | hae | pa | pyeong
+    grade: str         # ○ | △ | !
+    label: str         # 예: '인신 상충', '인해 육합', '인오술 삼합', '내 띠 날(인일)', '자묘 형'
+    summary: str       # 한 줄 해설
+
+    @property
+    def grade_label(self) -> str:
+        from .models import ICON_LABELS
+        return ICON_LABELS.get(self.grade, "")
+
+    def to_dict(self) -> dict[str, str]:
+        return {
+            "zodiac": self.zodiac.name,
+            "relation": self.relation,
+            "category": self.category,
+            "grade": self.grade,
+            "grade_label": self.grade_label,
+            "label": self.label,
+            "summary": self.summary,
+        }
+
+
+_SUMMARIES: dict[str, str] = {
+    "same": "오늘의 일진이 내 띠와 같아 기운과 존재감이 살아나는 날",
+    "yukhap": "오늘의 기운과 단짝처럼 잘 맞아 귀인·협력이 따르는 날",
+    "samhap": "세 기운이 한 방향으로 모여 추진력과 성취가 잘 붙는 날",
+    "chung": "정반대 기운이 부딪히는 날이라 말실수·이동·성급한 결정을 피할 날",
+    "hyeong": "기운이 다소 엇갈려 사소한 오해나 컨디션·약속을 한 번 더 살필 날",
+    "hae": "기운이 다소 엇갈려 사소한 오해나 컨디션·약속을 한 번 더 살필 날",
+    "pa": "기운이 살짝 어긋나 일정·지출을 여유 있게 조정하면 좋은 날",
+    "pyeong": "크게 부딪히지 않아 하던 일을 차분히 정리하기 좋은 무난한 날",
+}
+
+# 초보자용 상성 관계 이름 풀이 (웹/로그 안내용)
+RELATION_HELP: dict[str, str] = {
+    "본명일": "내 띠 날(본명일) — 오늘의 일진 지지가 내 띠와 같은 날",
+    "육합": "육합 — 오늘 기운과 단짝처럼 잘 맞는 관계",
+    "삼합": "삼합 — 세 기운이 한 방향으로 모이는 관계",
+    "상충": "상충 — 정반대 기운이 부딪히는 관계",
+    "형": "형(刑) — 기운이 서로 얽히며 예민해지기 쉬운 관계",
+    "해": "해(害) — 기운이 엇갈려 오해가 생기기 쉬운 관계",
+    "파": "파(破) — 기운이 살짝 어긋나는 관계",
+    "평": "평(平) — 크게 부딪히지 않는 무난한 관계",
+}
+
+
+def _pair_lookup(pairs: set[tuple[int, int]], a: int, b: int) -> bool:
+    return (a, b) in pairs or (b, a) in pairs
+
+
+# 전통 표기 순서의 쌍 라벨 (예: '자오 상충', '인해 육합')
+_YUKHAP_LABELS = {frozenset((a, b)): f"{BRANCHES[a]}{BRANCHES[b]} 육합" for a, b in ((0, 1), (2, 11), (3, 10), (4, 9), (5, 8), (6, 7))}
+_CHUNG_LABELS = {frozenset((a, b)): f"{BRANCHES[a]}{BRANCHES[b]} 상충" for a, b in ((0, 6), (1, 7), (2, 8), (3, 9), (4, 10), (5, 11))}
+_HYEONG_LABELS = {
+    frozenset({0, 3}): "자묘 형", frozenset({2, 5}): "인사 형", frozenset({5, 8}): "사신 형",
+    frozenset({2, 8}): "인신 형", frozenset({1, 10}): "축술 형", frozenset({7, 10}): "술미 형",
+    frozenset({1, 7}): "축미 형",
+}
+_HAE_LABELS = {frozenset((a, b)): f"{BRANCHES[a]}{BRANCHES[b]} 해" for a, b in ((0, 7), (1, 6), (2, 5), (3, 4), (8, 11), (9, 10))}
+_PA_LABELS = {frozenset((a, b)): f"{BRANCHES[a]}{BRANCHES[b]} 파" for a, b in ((0, 9), (1, 4), (2, 11), (3, 6), (5, 10), (7, 8))}
+
+
+def zodiac_relation(ganji: DayGanji, zodiac: ZodiacInfo) -> ZodiacRelation:
+    """오늘 일진(지지)과 특정 띠(지지)의 전통 상성을 판정한다."""
+    d = ganji.branch_idx
+    z = ZODIAC_INFOS.index(zodiac)  # 0=자(쥐) ... 11=해(돼지)
+    pair = frozenset((d, z))
+
+    if d == z:
+        return ZodiacRelation(
+            zodiac, "본명일", "same", "○",
+            f"내 띠 날({ganji.branch}일)",
+            _SUMMARIES["same"],
+        )
+    if pair in _YUKHAP_LABELS:
+        return ZodiacRelation(zodiac, "육합", "yukhap", "○", _YUKHAP_LABELS[pair], _SUMMARIES["yukhap"])
+    for group in _SAMHAP_GROUPS:
+        if d in group and z in group:
+            group_str = "".join(BRANCHES[i] for i in group)
+            return ZodiacRelation(zodiac, "삼합", "samhap", "○", f"{group_str} 삼합", _SUMMARIES["samhap"])
+    if pair in _CHUNG_LABELS:
+        return ZodiacRelation(zodiac, "상충", "chung", "!", _CHUNG_LABELS[pair], _SUMMARIES["chung"])
+    if pair in _HYEONG_LABELS:
+        return ZodiacRelation(zodiac, "형", "hyeong", "!", _HYEONG_LABELS[pair], _SUMMARIES["hyeong"])
+    if d == z and d in _HYEONG_SELF:
+        return ZodiacRelation(zodiac, "형", "hyeong", "!", f"{BRANCHES[d]}{BRANCHES[d]} 자형", _SUMMARIES["hyeong"])
+    if pair in _HAE_LABELS:
+        return ZodiacRelation(zodiac, "해", "hae", "!", _HAE_LABELS[pair], _SUMMARIES["hae"])
+    if pair in _PA_LABELS:
+        return ZodiacRelation(zodiac, "파", "pa", "△", _PA_LABELS[pair], _SUMMARIES["pa"])
+    a, b = sorted((d, z))
+    return ZodiacRelation(zodiac, "평", "pyeong", "△", f"{BRANCHES[a]}{BRANCHES[b]} 평", _SUMMARIES["pyeong"])
+
+
+def all_relations(ganji: DayGanji) -> list[ZodiacRelation]:
+    return [zodiac_relation(ganji, info) for info in ZODIAC_INFOS]
+
+
+def relations_by_name(ganji: DayGanji) -> dict[str, ZodiacRelation]:
+    return {r.zodiac.name: r for r in all_relations(ganji)}
+
+
+def describe_day(ganji: DayGanji) -> str:
+    """CLI 로그용 요약 문자열."""
+    rels = all_relations(ganji)
+    parts = [f"{r.zodiac.name}={r.grade}({r.relation}:{r.label})" for r in rels]
+    return f"오늘의 일진: {ganji.full_label} | " + ", ".join(parts)
+
+
+if __name__ == "__main__":  # 간단 자가 점검
+    for ds in ("2000-01-01", "2026-12-18", "2026-12-19"):
+        y, m, dd = map(int, ds.split("-"))
+        g = day_ganji(date(y, m, dd))
+        print(ds, g.index, g.full_label)
+        print("  ", describe_day(g))

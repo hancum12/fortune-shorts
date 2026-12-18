@@ -1,0 +1,1752 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>띠별 운세 쇼츠 스튜디오 · 오늘의 띠별 운세</title>
+<meta name="description" content="60갑자 일진과 12띠 전통 상성으로 오늘의 띠별 운세 쇼츠(1080x1920)를 실시간 편집·미리보기·내보내기 하는 무료 웹 도구">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#161019; --panel:#211a26; --panel2:#2b2231; --line:#3d3145; --text:#f5eee6; --muted:#b9aab8;
+    --gold:#f4c869; --gold2:#ffe9b4; --red:#c8431f; --red2:#e67547; --green:#39b97a; --amber:#f0a93b; --danger:#ef5350;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg); color:var(--text); font-family:"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif; font-size:15px; line-height:1.5;}
+  button{font-family:inherit; cursor:pointer}
+  input,select,textarea{font-family:inherit}
+  .topbar{position:sticky; top:0; z-index:30; background:rgba(22,16,25,.94); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); padding:10px 14px;}
+  .topbar-inner{max-width:1280px; margin:0 auto; display:flex; flex-wrap:wrap; align-items:center; gap:8px;}
+  .brand{display:flex; align-items:center; gap:8px; font-weight:900; font-size:17px; margin-right:auto;}
+  .brand .logo{width:30px; height:30px; border-radius:9px; background:linear-gradient(145deg,#e67547,#c8431f); display:grid; place-items:center; color:#ffe9b4; font-size:17px; border:2px solid var(--gold);}
+  .btn{border:1px solid var(--line); background:var(--panel2); color:var(--text); padding:8px 12px; border-radius:10px; font-size:14px; font-weight:700; white-space:nowrap; transition:.15s;}
+  .btn:hover{border-color:var(--gold); color:var(--gold2);}
+  .btn.primary{background:linear-gradient(135deg,#e67547,#c8431f); border-color:var(--gold); color:#fff;}
+  .btn.primary:hover{filter:brightness(1.1); color:#fff;}
+  .btn.small{padding:5px 9px; font-size:13px; border-radius:8px;}
+  .btn:disabled{opacity:.5; cursor:wait}
+  .layout{max-width:1280px; margin:0 auto; padding:14px; display:grid; grid-template-columns:1fr; gap:16px;}
+  @media(min-width:1000px){
+    .layout{grid-template-columns:minmax(340px, 44%) 1fr; align-items:start;}
+    .preview-col{position:sticky; top:64px;}
+  }
+  .preview-col{display:flex; flex-direction:column; gap:10px;}
+  .canvas-card{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:10px; display:flex; flex-direction:column; align-items:center; gap:10px;}
+  .canvas-wrap{position:relative; width:100%; max-width:400px; margin:0 auto;}
+  #previewCanvas{width:100%; height:auto; display:block; border-radius:10px; box-shadow:0 12px 34px rgba(0,0,0,.45); background:#000;}
+  @media(min-width:1000px){ .canvas-wrap{max-width:440px;} }
+  .playbar{width:100%; max-width:440px; display:flex; flex-direction:column; gap:6px;}
+  .playrow{display:flex; gap:8px; align-items:center;}
+  .progress{flex:1; height:10px; background:var(--panel2); border-radius:99px; overflow:hidden; border:1px solid var(--line);}
+  .progress > i{display:block; height:100%; width:0%; background:linear-gradient(90deg,#e67547,var(--gold));}
+  .playinfo{font-size:12.5px; color:var(--muted); min-height:18px;}
+  .editor-col{display:flex; flex-direction:column; gap:12px; min-width:0;}
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:12px 14px;}
+  .panel h2{font-size:15px; margin:0 0 8px; color:var(--gold2);}
+  .ganji-panel{background:linear-gradient(160deg,#3a2130,#261a2c); border-color:#6b4a3a;}
+  .ganji-badge{display:inline-flex; align-items:center; gap:8px; font-size:17px; font-weight:900; color:#ffe9b4; background:rgba(0,0,0,.25); padding:8px 12px; border-radius:12px; border:1px solid rgba(244,200,105,.45); flex-wrap:wrap;}
+  .ganji-badge .tag{font-size:12px; background:var(--gold); color:#3a1508; padding:2px 8px; border-radius:99px; font-weight:900;}
+  .ganji-sub{margin-top:8px; font-size:12.5px; color:var(--muted);}
+  .rel-help{margin-top:8px;}
+  .rel-help summary{cursor:pointer; font-size:13px; color:var(--gold2); font-weight:700;}
+  .rel-list{margin:8px 0 0; padding:0; list-style:none; display:grid; gap:6px;}
+  .rel-list li{display:grid; grid-template-columns:76px 1fr; gap:8px; font-size:12.5px; align-items:start; background:rgba(255,255,255,.04); padding:6px 8px; border-radius:8px;}
+  .rel-list b{color:var(--gold);}
+  .controls-row{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px;}
+  .date-input{background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:10px; padding:8px 10px; font-size:14px;}
+  .date-label{font-weight:900; color:var(--gold2); font-size:15px;}
+  .zrow{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:10px 12px; display:flex; gap:10px; align-items:flex-start;}
+  .zrow .zicon{flex:0 0 52px; width:52px; height:52px; border-radius:50%; background:#fff6e4; border:2px solid #ead2a2; display:grid; place-items:center; margin-top:2px;}
+  .zrow .zicon canvas{width:44px; height:44px;}
+  .zrow .zmain{flex:1; min-width:0;}
+  .zhead{display:flex; flex-wrap:wrap; align-items:center; gap:6px;}
+  .zname{font-weight:900; font-size:15px;}
+  .badge{font-size:12px; font-weight:900; padding:2px 8px; border-radius:99px; white-space:nowrap;}
+  .badge.good{background:rgba(57,185,122,.18); color:#7ee2ae; border:1px solid rgba(57,185,122,.55);}
+  .badge.neutral{background:rgba(240,169,59,.16); color:#ffd28a; border:1px solid rgba(240,169,59,.5);}
+  .badge.caution{background:rgba(239,83,80,.16); color:#ff9c99; border:1px solid rgba(239,83,80,.5);}
+  .zbasis{font-size:12px; color:var(--muted);}
+  .zsum{font-size:12.5px; color:#d9c8b6; margin-top:3px;}
+  .zfields{display:flex; flex-wrap:wrap; gap:6px 10px; margin-top:8px; align-items:center;}
+  .zfields label{font-size:12px; color:var(--muted); display:flex; align-items:center; gap:5px;}
+  .zfields input{width:150px; background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:5px 8px; font-size:13px;}
+  .iconbtns{display:flex; gap:4px;}
+  .iconbtns button{border:1px solid var(--line); background:var(--panel2); color:var(--muted); border-radius:8px; padding:4px 8px; font-size:12.5px; font-weight:900;}
+  .iconbtns button.on[data-icon="○"]{border-color:var(--green); color:#7ee2ae; background:rgba(57,185,122,.18);}
+  .iconbtns button.on[data-icon="△"]{border-color:var(--amber); color:#ffd28a; background:rgba(240,169,59,.16);}
+  .iconbtns button.on[data-icon="!"]{border-color:var(--danger); color:#ff9c99; background:rgba(239,83,80,.16);}
+  .zlines{display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:7px;}
+  .zlines input{width:100%; background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:7px 9px; font-size:13.5px;}
+  .zlines input:focus, .zfields input:focus, .grid input:focus, select:focus{outline:2px solid rgba(244,200,105,.55); outline-offset:1px;}
+  .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:8px 10px;}
+  .grid label{display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted);}
+  .grid input[type=text], .grid input[type=number], .grid select, .grid input[type=password]{background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:9px; padding:7px 9px; font-size:13.5px; width:100%;}
+  .grid input[type=color]{width:100%; height:34px; border:1px solid var(--line); border-radius:9px; background:var(--panel2); padding:2px;}
+  details.panel > summary{cursor:pointer; font-weight:900; color:var(--gold2); font-size:15px; list-style:none; display:flex; align-items:center; gap:6px;}
+  details.panel > summary::before{content:"▸"; transition:.15s; color:var(--gold);}
+  details.panel[open] > summary::before{transform:rotate(90deg);}
+  details.panel[open] > summary{margin-bottom:10px;}
+  .hint{font-size:12px; color:var(--muted); margin:6px 0;}
+  .toast{position:fixed; left:50%; bottom:22px; transform:translateX(-50%) translateY(20px); background:#3a2a16; color:#ffe9b4; border:1px solid var(--gold); padding:10px 16px; border-radius:12px; font-size:13.5px; font-weight:700; opacity:0; pointer-events:none; transition:.25s; z-index:99; max-width:92vw; text-align:center; box-shadow:0 8px 24px rgba(0,0,0,.5);}
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+  .footer{max-width:1280px; margin:0 auto; padding:6px 16px 30px; color:var(--muted); font-size:12px;}
+  .footer a{color:var(--gold);}
+  .pill-row{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;}
+  .checkline{display:flex; align-items:center; gap:6px; font-size:13px; color:var(--text);}
+  .export-bar{display:flex; flex-wrap:wrap; gap:8px; position:sticky; bottom:0; background:linear-gradient(0deg,var(--bg) 70%,transparent); padding:10px 0; z-index:20;}
+  .modal-back{display:none;}
+  .ai-status{font-size:12.5px; margin-top:6px;}
+  .ai-status.ok{color:#7ee2ae}.ai-status.err{color:#ff9c99}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand"><span class="logo">福</span><span>띠별 운세 쇼츠 스튜디오</span></div>
+    <button class="btn primary" id="btnAutoTop" title="선택한 날짜의 60갑자 일진·상성에 맞춰 12띠 운세를 자동으로 채웁니다">🎲 오늘 운세 자동 채우기</button>
+    <button class="btn" id="btnPlayTop">▶ 미리 재생</button>
+    <button class="btn" id="btnPngTop">⬇ PNG 저장</button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="preview-col">
+    <div class="canvas-card">
+      <div class="canvas-wrap">
+        <canvas id="previewCanvas" width="1080" height="1920" aria-label="9:16 쇼츠 미리보기"></canvas>
+      </div>
+      <div class="playbar">
+        <div class="playrow">
+          <button class="btn primary" id="btnPlay">▶ 하이라이트 미리 재생 (22초)</button>
+          <button class="btn" id="btnStop" title="정지">■</button>
+        </div>
+        <div class="playrow">
+          <div class="progress"><i id="progressBar"></i></div>
+          <span class="playinfo" id="playTime" style="min-width:78px;text-align:right">0.0 / 22.0초</span>
+        </div>
+        <div class="playinfo" id="playInfo">정지 표 미리보기 — 띠별 순서대로 1.6초씩 하이라이트가 넘어갑니다.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="editor-col">
+    <div class="panel ganji-panel">
+      <div class="ganji-badge" id="ganjiBadge">오늘의 일진: <span id="ganjiText">계산 중…</span></div>
+      <div class="ganji-sub">2000-01-01 무오(戊午) 기준 60갑자 일진 계산 × 12띠 전통 상성(본명일·육합·삼합·상충·형·해·파·평)으로 등급(○ 길 / △ 보통 / ! 주의)을 정합니다.</div>
+      <details class="rel-help">
+        <summary>상성 기준 안내 — 초보자용 쉬운 설명 보기</summary>
+        <ul class="rel-list" id="relHelpList"></ul>
+      </details>
+    </div>
+
+    <div class="panel">
+      <div class="controls-row" style="margin-top:0">
+        <span class="date-label">📅 날짜</span>
+        <input type="date" id="dateInput" class="date-input">
+        <span class="date-label" id="dateLabelText">12월 18일 금요일</span>
+      </div>
+      <div class="controls-row">
+        <button class="btn primary" id="btnAuto">🎲 오늘 운세 자동 채우기</button>
+        <button class="btn" id="btnReloadSample">📄 12월 18일 샘플 불러오기</button>
+        <span class="hint" style="margin:0">자동 채우기는 지금 선택한 날짜의 일진·상성에 맞춰 12띠 문구·등급·출생연도를 새로 채웁니다.</span>
+      </div>
+      <details class="rel-help" id="aiPanel">
+        <summary>🤖 AI로 생성하기 (선택 · Gemini / OpenAI API 키)</summary>
+        <div class="grid" style="margin-top:8px">
+          <label>공급자
+            <select id="aiProvider">
+              <option value="local">사용 안 함 (내장 일진·상성 생성기)</option>
+              <option value="gemini">Google Gemini</option>
+              <option value="openai">OpenAI</option>
+            </select>
+          </label>
+          <label>모델 (비우면 기본값)
+            <input type="text" id="aiModel" placeholder="gemini-2.0-flash / gpt-4o-mini">
+          </label>
+          <label>API 키 (이 브라우저에만 저장)
+            <input type="password" id="aiKey" placeholder="AIza… / sk-…" autocomplete="off">
+          </label>
+        </div>
+        <div class="controls-row">
+          <button class="btn small" id="btnSaveAi">저장</button>
+          <button class="btn small" id="btnClearAi">키 삭제</button>
+          <span class="hint" style="margin:0">키는 이 브라우저의 localStorage에만 저장되며 제가 운영하는 서버로는 전송되지 않아요. 자동 채우기 시 입력한 공급자(Gemini/OpenAI) API로만 직접 요청합니다. (등급·근거는 전통 상성 계산 결과를 그대로 사용)</span>
+        </div>
+        <div class="ai-status" id="aiStatus"></div>
+      </details>
+    </div>
+
+    <div class="panel" style="padding:10px 12px">
+      <h2 style="margin:0 0 6px">12띠 운세 편집 <span class="hint" style="font-weight:400">— 입력하면 오른쪽(모바일은 위) 미리보기에 바로 반영됩니다</span></h2>
+      <div id="rows" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+
+    <details class="panel">
+      <summary>📝 제목 · 하단 문구 설정</summary>
+      <div class="grid">
+        <label>제목<input type="text" id="inTitle"></label>
+        <label>참여 유도 배너 문구<input type="text" id="inCta"></label>
+        <label>강조(금색) 부분<input type="text" id="inCtaEmph"></label>
+        <label>하단 안내 문구<input type="text" id="inNotice"></label>
+      </div>
+    </details>
+
+    <details class="panel">
+      <summary>🛡️ 유튜브 쇼츠 안전 영역 · 테마 색상 · 배경 템플릿</summary>
+      <div class="controls-row">
+        <label class="checkline"><input type="checkbox" id="safeEnabled"> 쇼츠 안전 영역 사용</label>
+        <label class="checkline">우측 여백 <input type="number" id="safeRight" min="0" max="35" step="1" style="width:64px" class="date-input"> %</label>
+        <label class="checkline">하단 여백 <input type="number" id="safeBottom" min="0" max="45" step="1" style="width:64px" class="date-input"> %</label>
+        <label class="checkline"><input type="checkbox" id="showGuide"> 미리보기에 가림 영역 표시</label>
+        <label class="checkline"><input type="checkbox" id="showStatus"> 카드에 ○/△/! 아이콘 표시</label>
+      </div>
+      <div class="hint">유튜브 쇼츠 UI(우측 좋아요·댓글 버튼, 하단 설명)에 가리지 않도록 우측 18%·하단 28%를 비워 두는 것이 기본값입니다. 끄거나 비율을 바꾸면 카드가 자동으로 커집니다.</div>
+      <h2 style="margin-top:10px">테마 색상</h2>
+      <div class="grid" id="colorGrid"></div>
+      <div class="controls-row">
+        <button class="btn small" id="btnResetColors">기본 색상으로 되돌리기</button>
+      </div>
+      <h2 style="margin-top:10px">배경 템플릿 이미지 (선택)</h2>
+      <div class="controls-row">
+        <input type="file" id="templateFile" accept="image/*">
+        <button class="btn small" id="btnClearTemplate">기본 배경으로 되돌리기</button>
+      </div>
+      <div class="hint">레퍼런스 이미지처럼 완성된 배경을 그대로 쓰고 싶을 때 업로드하세요. 업로드한 이미지는 9:16에 꽉 차게 잘라 배경으로만 쓰이고, 날짜 배지·제목·카드·하단 배너는 그 위에 그려집니다. (파일은 브라우저 밖으로 나가지 않아요)</div>
+    </details>
+
+    <div class="export-bar">
+      <button class="btn primary" id="btnPng">⬇ preview.png (1080×1920)</button>
+      <button class="btn" id="btnJson">⬇ fortunes_YYYY-MM-DD.json</button>
+      <button class="btn" id="btnTheme">⬇ theme.json</button>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <p>🐍 Python CLI로 같은 디자인을 1080×1920 MP4(22초, H.264/AAC)로 만들 수 있어요 — <a href="https://github.com/hancum12/fortune-shorts" target="_blank" rel="noopener">github.com/hancum12/fortune-shorts</a> · <code>python3 main.py generate --date YYYY-MM-DD --auto</code></p>
+  <p>운세 등급·근거는 60갑자 일진과 12띠 전통 상성(본명일·육합·삼합·상충·형·해·파·평) 계산 결과이며, 재미와 참고용 콘텐츠입니다.</p>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* =========================================================================
+   0. 기본 상수
+   ========================================================================= */
+const W = 1080, H = 1920;
+const TIMING = { intro: 1.4, row: 1.6, outro: 1.4, up: 0.22, down: 0.28, xf: 0.30, fadeIn: 0.30 };
+const FONT_STACK = '"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo","NanumGothic",sans-serif';
+
+const ZODIAC = [
+  { key:'rat', name:'쥐띠' }, { key:'ox', name:'소띠' }, { key:'tiger', name:'호랑이띠' },
+  { key:'rabbit', name:'토끼띠' }, { key:'dragon', name:'용띠' }, { key:'snake', name:'뱀띠' },
+  { key:'horse', name:'말띠' }, { key:'goat', name:'양띠' }, { key:'monkey', name:'원숭이띠' },
+  { key:'rooster', name:'닭띠' }, { key:'dog', name:'개띠' }, { key:'pig', name:'돼지띠' },
+];
+const ICON_LABEL = { '○':'길', '△':'보통', '!':'주의' };
+const ICONS = ['○','△','!'];
+
+const STEMS = ['갑','을','병','정','무','기','경','신','임','계'];
+const STEMS_HANJA = ['甲','乙','丙','丁','戊','己','庚','辛','壬','癸'];
+const BRANCHES = ['자','축','인','묘','진','사','오','미','신','유','술','해'];
+const BRANCHES_HANJA = ['子','丑','寅','卯','辰','巳','午','未','申','酉','戌','亥'];
+const BRANCH_ANIMALS = ['쥐','소','호랑이','토끼','용','뱀','말','양','원숭이','닭','개','돼지'];
+const WEEKDAYS = ['일','월','화','수','목','금','토'];
+
+/* 전통 상성: 쉬운 설명 포함 */
+const REL_INFO = {
+  same:   { relation:'본명일', grade:'○', labelName:'내 띠 날', summary:'오늘의 일진이 내 띠와 같아 기운과 존재감이 살아나는 날', help:'오늘의 일진 지지가 내 띠와 같은 날 (본명일)' },
+  yukhap: { relation:'육합',   grade:'○', labelName:'육합', summary:'오늘의 기운과 단짝처럼 잘 맞아 귀인·협력이 따르는 날', help:'오늘 기운과 단짝처럼 잘 맞는 관계 (자축·인해·묘술·진유·사신·오미)' },
+  samhap: { relation:'삼합',   grade:'○', labelName:'삼합', summary:'세 기운이 한 방향으로 모여 추진력과 성취가 잘 붙는 날', help:'세 기운이 한 방향으로 모이는 관계 (신자진·해묘미·인오술·사유축)' },
+  chung:  { relation:'상충',   grade:'!', labelName:'상충', summary:'정반대 기운이 부딪히는 날이라 말실수·이동·성급한 결정을 피할 날', help:'정반대 기운이 부딪히는 관계 (자오·축미·인신·묘유·진술·사해)' },
+  hyeong: { relation:'형',     grade:'!', labelName:'형',   summary:'기운이 다소 엇갈려 사소한 오해나 컨디션·약속을 한 번 더 살필 날', help:'기운이 서로 얽히며 예민해지기 쉬운 관계 (자묘·인사신·축술미 등)' },
+  hae:    { relation:'해',     grade:'!', labelName:'해',   summary:'기운이 다소 엇갈려 사소한 오해나 컨디션·약속을 한 번 더 살필 날', help:'기운이 엇갈려 오해가 생기기 쉬운 관계 (자미·축오·인사·묘진·신해·유술)' },
+  pa:     { relation:'파',     grade:'△', labelName:'파',   summary:'기운이 살짝 어긋나 일정·지출을 여유 있게 조정하면 좋은 날', help:'기운이 살짝 어긋나는 관계 (자유·축진·인해·묘오·사술·미신)' },
+  pyeong: { relation:'평',     grade:'△', labelName:'평',   summary:'크게 부딪히지 않아 하던 일을 차분히 정리하기 좋은 무난한 날', help:'크게 부딪히지 않는 무난한 관계' },
+};
+const REL_ORDER = ['same','yukhap','samhap','chung','hyeong','hae','pa','pyeong'];
+
+/* 상성 계산용 쌍 (지지 index: 0=자(쥐) … 11=해(돼지)) */
+const YUKHAP_PAIRS = [[0,1],[2,11],[3,10],[4,9],[5,8],[6,7]];
+const SAMHAP_GROUPS = [[8,0,4],[11,3,7],[2,6,10],[5,9,1]];
+const CHUNG_PAIRS = [[0,6],[1,7],[2,8],[3,9],[4,10],[5,11]];
+const HYEONG_PAIRS = [[0,3,'자묘'],[2,5,'인사'],[5,8,'사신'],[2,8,'인신'],[1,10,'축술'],[7,10,'술미'],[1,7,'축미']];
+const HAE_PAIRS = [[0,7],[1,6],[2,5],[3,4],[8,11],[9,10]];
+const PA_PAIRS = [[0,9],[1,4],[2,11],[3,6],[5,10],[7,8]];
+const pairKey = (a,b) => (a<b ? a+'-'+b : b+'-'+a);
+const YUKHAP_MAP = {}; YUKHAP_PAIRS.forEach(([a,b]) => { YUKHAP_MAP[pairKey(a,b)] = `${BRANCHES[a]}${BRANCHES[b]} 육합`; });
+const CHUNG_MAP = {}; CHUNG_PAIRS.forEach(([a,b]) => { CHUNG_MAP[pairKey(a,b)] = `${BRANCHES[a]}${BRANCHES[b]} 상충`; });
+const HYEONG_MAP = {}; HYEONG_PAIRS.forEach(([a,b,l]) => { HYEONG_MAP[pairKey(a,b)] = `${l} 형`; });
+const HAE_MAP = {}; HAE_PAIRS.forEach(([a,b]) => { HAE_MAP[pairKey(a,b)] = `${BRANCHES[a]}${BRANCHES[b]} 해`; });
+const PA_MAP = {}; PA_PAIRS.forEach(([a,b]) => { PA_MAP[pairKey(a,b)] = `${BRANCHES[a]}${BRANCHES[b]} 파`; });
+function samhapGroupOf(b){ for(let i=0;i<SAMHAP_GROUPS.length;i++){ if(SAMHAP_GROUPS[i].includes(b)) return i; } return -1; }
+
+/* =========================================================================
+   1. 60갑자 일진 & 상성 계산 (Python src/ganji.py 와 동일 로직)
+   ========================================================================= */
+function dayGanji(dateStr){
+  const parts = String(dateStr).split('-').map(Number);
+  const y = parts[0], m = parts[1], d = parts[2];
+  const delta = Math.round((Date.UTC(y, m-1, d) - Date.UTC(2000, 0, 1)) / 86400000);
+  const idx = ((54 + delta) % 60 + 60) % 60;
+  const stemIdx = idx % 10, branchIdx = idx % 12;
+  const stem = STEMS[stemIdx], branch = BRANCHES[branchIdx];
+  const hanja = STEMS_HANJA[stemIdx] + BRANCHES_HANJA[branchIdx];
+  const animal = BRANCH_ANIMALS[branchIdx];
+  return {
+    dateStr, idx, stemIdx, branchIdx, stem, branch, hanja, animal,
+    name: stem + branch,
+    dayLabel: `${stem}${branch}(${hanja})일`,
+    animalLabel: `${animal}의 날`,
+    fullLabel: `${stem}${branch}(${hanja})일 · ${animal}의 날`,
+  };
+}
+function dateLabelOf(dateStr){
+  const [y,m,d] = String(dateStr).split('-').map(Number);
+  const wd = new Date(Date.UTC(y, m-1, d)).getUTCDay();
+  return `${m}월 ${d}일 ${WEEKDAYS[wd]}요일`;
+}
+function zodiacRelation(g, zi){
+  const d = g.branchIdx, z = zi, k = pairKey(d, z);
+  let cat, label;
+  if (d === z) { cat = 'same'; label = `내 띠 날(${BRANCHES[d]}일)`; }
+  else if (YUKHAP_MAP[k]) { cat = 'yukhap'; label = YUKHAP_MAP[k]; }
+  else if (samhapGroupOf(d) === samhapGroupOf(z)) {
+    cat = 'samhap';
+    label = `${SAMHAP_GROUPS[samhapGroupOf(d)].map(i => BRANCHES[i]).join('')} 삼합`;
+  }
+  else if (CHUNG_MAP[k]) { cat = 'chung'; label = CHUNG_MAP[k]; }
+  else if (HYEONG_MAP[k]) { cat = 'hyeong'; label = HYEONG_MAP[k]; }
+  else if (HAE_MAP[k]) { cat = 'hae'; label = HAE_MAP[k]; }
+  else if (PA_MAP[k]) { cat = 'pa'; label = PA_MAP[k]; }
+  else { cat = 'pyeong'; label = `${BRANCHES[Math.min(d,z)]}${BRANCHES[Math.max(d,z)]} 평`; }
+  const info = REL_INFO[cat];
+  return { category: cat, relation: info.relation, grade: info.grade, label, summary: info.summary, help: info.help };
+}
+function allRelations(dateStr){
+  const g = dayGanji(dateStr);
+  return ZODIAC.map((z, i) => ({ zodiacIndex: i, ...zodiacRelation(g, i) }));
+}
+function computeBirthYears(zi, targetYear){
+  const mod = (zi + 4) % 12;
+  let latest = targetYear - 27;
+  while (((latest % 12) + 12) % 12 !== mod) latest--;
+  const count = latest >= 1996 ? 5 : 4;
+  const years = [];
+  for (let i = count - 1; i >= 0; i--) years.push(latest - 12 * i);
+  return years;
+}
+function shortYears(years){ return years.map(y => String(y % 100).padStart(2, '0')).join('·'); }
+function parseYearsText(text){
+  const tokens = String(text || '').split(/[^0-9]+/).filter(Boolean);
+  const out = [];
+  for (const tk of tokens) {
+    let y = parseInt(tk, 10);
+    if (tk.length <= 2) y = (y >= 30 ? 1900 : 2000) + y;
+    if (!isNaN(y) && y >= 1900 && y <= 2100 && !out.includes(y)) out.push(y);
+  }
+  return out;
+}
+
+/* =========================================================================
+   2. 내장 문구 뱅크 (상성별 두 줄 운세 — Python RELATION_BANK 와 동일)
+   ========================================================================= */
+const RELATION_BANK = {
+  same: [
+    ['내 띠 날, 기운이 활짝 열려요','하고 싶던 일 자신 있게 해 봐요'],
+    ['내 띠 날, 힘과 자신감이 넘쳐요','평소 망설인 일 도전해 봐요'],
+    ['오늘은 내 띠의 날이에요','기분 좋은 일이 먼저 찾아와요'],
+    ['기운이 세게 솟는 날이에요','중요한 일은 과감하게 밀고 가요'],
+    ['내 띠가 힘을 실어 주는 날','나를 위해 쓰는 돈은 아끼지 마요'],
+    ['의욕이 넘쳐 앞만 보게 돼요','속도를 조금만 조절하면 완벽해요'],
+    ['자신감이 차오르는 하루예요','첫걸음 내딛기에 딱 좋은 날이에요'],
+    ['내 기운이 가장 밝게 빛나요','좋아하는 사람에게 마음 표현해요'],
+    ['운이 내 편으로 기우는 날','잡히는 기회 놓치지 마세요'],
+    ['기분이 좋아 웃음이 번져요','주변에도 좋은 기운 나눠 줘요'],
+    ['결정이 빠르고 시원시원한 날','오래 고민한 일은 오늘 정해요'],
+    ['몸이 가볍고 마음도 맑아요','바깥 활동을 즐겨 보세요'],
+  ],
+  yukhap: [
+    ['귀인이 도와주는 날이에요','먼저 손 내밀면 더 좋아요'],
+    ['사람과 사람이 잘 이어져요','오래된 인연에 연락해 봐요'],
+    ['도움 주고받기 좋은 날이에요','부탁할 일은 솔직하게 말해요'],
+    ['반가운 소식이 귀를 두드려요','메시지 한 번 더 확인해 보세요'],
+    ['화합이 잘 이루어지는 날','웃으며 맞장구쳐 주세요'],
+    ['누군가의 한마디가 힘이 돼요','고마운 마음 표현해 봐요'],
+    ['팀으로 움직이면 시너지가 나요','내 역할에 집중해 보세요'],
+    ['좋은 인연이 새로 맺어져요','모임에 나가면 반가운 일 있어요'],
+    ['윗사람의 배려가 따뜻해요','겸손하게 감사 인사해요'],
+    ['가족과의 대화가 순조로워요','저녁에 한 끼 같이 나눠요'],
+    ['거래나 계약이 잘 풀리는 날','조건을 꼼꼼히 확인해 보세요'],
+    ['누군가에게 힘을 주는 날이에요','칭찬 한마디 건네 봐요'],
+  ],
+  samhap: [
+    ['일이 술술 풀려 나가는 날이에요','밀려 있던 일 순서대로 해요'],
+    ['협력운이 좋아 함께하면 커요','동료에게 먼저 의논해 봐요'],
+    ['추진력이 좋아 결실이 보여요','중요한 일은 오전에 밀고 가요'],
+    ['기회가 여러 길로 열려요','망설인 제안 받아들여 봐요'],
+    ['재물운이 함께 따라오는 날','계획한 지출을 점검해 봐요'],
+    ['사람을 통해 길이 트여요','모임이나 약속에 나가 보세요'],
+    ['집중력이 좋아 성과가 나요','방해 요소는 잠시 멀리해요'],
+    ['꾸준한 노력이 빛을 봐요','마무리 작업을 끝내면 좋아요'],
+    ['문제 해결에 지혜가 생겨요','하나씩 풀어 가면 돼요'],
+    ['앞으로 나아가기 좋은 날','작은 목표부터 이뤄 나가요'],
+    ['좋은 소문이 퍼져 나가요','자신의 성과를 자랑해도 돼요'],
+    ['팀워크가 빛을 발하는 날','서로의 강점을 살려 봐요'],
+    ['협상이나 발표가 잘 돼요','준비한 자료를 믿고 가요'],
+  ],
+  chung: [
+    ['변동이 생기기 쉬운 날이에요','일정은 여유 있게 잡아 두세요'],
+    ['말 한마디에 오해가 생겨요','답장은 한 박자 늦게 보내요'],
+    ['길에서 서두르기 쉬워요','건널목에선 꼭 멈춰요'],
+    ['일정이 바뀌거나 어긋날 수 있어요','확인 문자 한 번 더 보내요'],
+    ['감정이 앞서기 쉬운 날이에요','한숨 쉬고 대답해요'],
+    ['이동이나 운전 중 조심하세요','서두르지 말고 한 번 더 살펴요'],
+    ['부딪힘이 있더라도 참아 보세요','오늘은 한 템포 쉬어가요'],
+    ['계획이 틀어질 수 있는 날','대안을 하나쯤 준비해 둬요'],
+    ['약속 시간이 엇갈릴 수 있어요','조금 일찍 나서면 여유로워요'],
+    ['전화나 메시지를 놓치기 쉬워요','알림을 한 번 더 확인해요'],
+    ['물건을 두고 가기 쉬운 날','나가기 전 주머니 한 번 챙겨요'],
+    ['기분 기복이 크면 일이 꼬여요','중요한 결정은 내일로 미뤄요'],
+  ],
+  hyeong: [
+    ['감정이 날카로워지기 쉬워요','말끝에 웃음을 붙여 보세요'],
+    ['작은 일에 예민해질 수 있어요','한숨 쉬고 대답해요'],
+    ['약속이나 규칙을 꼭 확인하세요','서류와 계약은 꼼꼼히 봐요'],
+    ['오해가 쌓이지 않게 조심해요','오늘은 참고 내일 얘기해요'],
+    ['사소한 말다툼이 생길 수 있어요','한 박자 쉬고 말해요'],
+    ['몸의 피로가 감정으로 올라와요','푹 쉬고 천천히 움직여요'],
+    ['윗사람과 의견이 부딪힐 수 있어요','겸손하게 듣고 맞춰 가요'],
+    ['실수가 생기지 않게 한 번 더 확인','서두르지 않는 게 약이에요'],
+    ['기분이 가라앉기 쉬운 날이에요','좋아하는 노래 들으며 기분 전환해요'],
+    ['시비가 붙어도 웃어 넘겨요','말다툼은 피하는 게 이득이에요'],
+    ['예민해진 마음을 다스려요','잠깐 산책하고 오면 괜찮아요'],
+    ['규칙을 어기면 일이 꼬여요','원칙대로만 처리해요'],
+  ],
+  hae: [
+    ['배신감을 느낄 수 있는 날이에요','비밀은 가슴에 묻어 두세요'],
+    ['뒤에서 말이 오갈 수 있어요','구설에는 대꾸하지 않아요'],
+    ['믿었던 사람에게 서운할 수 있어요','좋은 쪽으로 들어 보세요'],
+    ['귀가 얇아지기 쉬워요','남의 말에 휘둘리지 마요'],
+    ['음식이나 약을 챙겨 먹어요','자극적인 건 잠깐 참아요'],
+    ['신뢰 문제가 생기지 않게 조심','확인과 소통을 꼼꼼히 해요'],
+    ['피싱이나 사기에 조심해요','돈 얘기는 한 번 더 의심해요'],
+    ['서운한 일이 있어도 티 내지 마요','한숨 쉬고 넘기면 괜찮아요'],
+    ['약속이 어긋날 수 있어요','확인 문자 한 번 더 보내요'],
+    ['오해받기 쉬운 날이에요','표현을 조금 더 친절하게 해요'],
+    ['소문에 휘둘리지 않으려 노력해요','사실만 확인하고 판단해요'],
+    ['혼자보다 함께일 때 실수를 줄여요','동료와 서로 확인해요'],
+  ],
+  pa: [
+    ['작은 일이 살짝 어긋날 수 있어요','순서를 바꾸면 오히려 수월해요'],
+    ['계획이 조금 틀어져도 전진하세요','여유를 두고 다시 맞춰요'],
+    ['컨디션이 들쑥날쑥한 날이에요','무리하지 말고 페이스 조절해요'],
+    ['일이 중간에 끊길 수 있어요','하던 것부터 마무리해요'],
+    ['지출이 살짝 새어 나갈 수 있어요','필요한 것만 골라서 써요'],
+    ['집중이 잘 안 되는 시간 있어요','짧게 쉬고 다시 시작해요'],
+    ['주변이 어수선해 정신이 없어요','하나씩만 처리해요'],
+    ['기대만큼은 아닐 수 있어요','작은 것에도 만족해 보세요'],
+    ['약속이 미뤄질 수 있어요','다른 일을 먼저 해 두면 좋아요'],
+    ['생각이 많아지는 하루예요','머릿속을 종이에 적어 내려요'],
+    ['오후로 갈수록 기운이 빠져요','물 한 잔 마시고 스트레칭해요'],
+    ['컨디션 챙기며 오늘을 버텨내요','일찍 자고 푹 쉬는 게 최고예요'],
+  ],
+  pyeong: [
+    ['무난하게 흘러가는 하루예요','서두르지 않고 순서대로 해요'],
+    ['몸이 조금 무거운 날이에요','따뜻하게 입고 천천히 걸어요'],
+    ['익숙한 길이 편하게 느껴져요','새 일은 다음 주로 미뤄도 돼요'],
+    ['평소처럼만 하면 괜찮아요','루틴을 지키면 마음이 편해요'],
+    ['해야 할 일을 쌓아 두는 날','중요한 것부터 하나만 잡아요'],
+    ['감정 기복이 살짝 있는 날','결정은 저녁 이후로 미뤄요'],
+    ['주변이 분주해 정신이 없어요','잠깐 숨 고르고 내 속도로 가요'],
+    ['작은 실수로 마음이 쓰여요','누구나 있는 일, 툭툭 털어요'],
+    ['생각이 많아지는 하루예요','머릿속을 종이에 적어 내려요'],
+    ['무난하지만 조용한 하루예요','차 한 잔의 여유를 즐겨요'],
+    ['일이 제 속도로 안 풀려요','재촉하지 말고 기다려 봐요'],
+    ['주변과 비교하기 쉬운 날이에요','내 걸음이면 충분해요'],
+    ['평범한 하루라 심심해도 괜찮아요','좋아하는 노래 한 곡 들어요'],
+  ],
+};
+
+/* =========================================================================
+   3. 초기 데이터 & 상태
+   ========================================================================= */
+const DEFAULT_COLORS = {
+  bgTop:'#C8431F', bgMid:'#E67547', bgBottom:'#F8C7A5',
+  gold:'#F4C869', goldLight:'#FFE9B4', goldDark:'#A56E26', frame:'#F2C369',
+  titleFill:'#1E2C60', titleOutline:'#FFD98F', titleOutlineEdge:'#B9782A', titleShadow:'#4A1D0E',
+  badgeFill:'#6B2440', badgeFillDark:'#43142A', badgeBorder:'#F4C869', badgeText:'#FFE7AB',
+  cardFill:'#FFF6E4', cardFillHighlight:'#FFFEF7', cardBorder:'#EAD2A2', cardBorderHighlight:'#F2B24A',
+  cardShadow:'#5A1A0A', divider:'#E3C48E',
+  textName:'#1D2B5C', textYears:'#4A2C22', textFortune:'#1D2B5C', textNotice:'#5A2414', subtitleText:'#FFF3DC',
+  ctaFillLeft:'#C4241B', ctaFillRight:'#E43B2B', ctaBorder:'#FFD98F', ctaText:'#FFFFFF', ctaTextEmphasis:'#FFE08A',
+  iconGood:'#2E8B57', iconNeutral:'#D98A00', iconCaution:'#C62828',
+  sparkle:'#FFE6A8', cloudFill:'#FFE9CC', cloudOutline:'#F4C869', pouchFill:'#D8352A', pouchDark:'#9E1F18',
+};
+const COLOR_FIELDS = [
+  ['bgTop','배경 위'], ['bgMid','배경 중간'], ['bgBottom','배경 아래'], ['gold','금색'],
+  ['titleFill','제목 남색'], ['badgeFill','날짜 배지'], ['cardFill','카드 크림'],
+  ['textName','띠 이름 글자'], ['textFortune','운세 글자'], ['ctaFillLeft','배너 빨강'], ['ctaFillRight','배너 주황'],
+];
+
+const SAMPLE_2026_12_18 = [
+  ['쥐띠',   '48·60·72·84·96', '한 주 마무리가 편해요',      '밀린 연락 해 봐요',        '○'],
+  ['소띠',   '49·61·73·85·97', '몸이 좀 무거워요',          '따뜻하게 입고 나가요',      '△'],
+  ['호랑이띠','50·62·74·86·98', '내 띠 날, 힘이 나요',        '하고 싶던 일 해 봐요',      '○'],
+  ['토끼띠', '51·63·75·87·99', '큰일 없이 지나가요',        '좋아하는 간식 챙겨요',      '○'],
+  ['용띠',   '52·64·76·88',    '할 일이 몰려도 괜찮아요',    '순서만 정해 두세요',        '△'],
+  ['뱀띠',   '53·65·77·89',    '작은 일에 날이 서요',        '한숨 쉬고 대답해요',        '!'],
+  ['말띠',   '54·66·78·90',    '도움 주고받기 좋아요',      '먼저 손 내밀어 봐요',        '○'],
+  ['양띠',   '55·67·79·91',    '익숙한 길이 편해요',        '새 일은 다음 주에 해요',    '△'],
+  ['원숭이띠','56·68·80·92',    '길에서 서두르기 쉬워요',    '건널목에선 꼭 멈춰요',      '!'],
+  ['닭띠',   '57·69·81·93',    '사소한 말에 서운해요',      '좋은 쪽으로 들어요',        '!'],
+  ['개띠',   '46·58·70·82·94', '하던 일이 자리 잡아요',      '조금만 더 밀고 가요',        '○'],
+  ['돼지띠', '47·59·71·83·95', '반가운 사람과 통해요',      '만나자는 말 먼저 해요',      '○'],
+];
+
+function makeFortune(zi, yearsText, line1, line2, icon){
+  return { zodiacIndex: zi, yearsText, line1, line2, icon };
+}
+function sampleFortunes(){
+  return SAMPLE_2026_12_18.map((r, i) => makeFortune(i, r[1], r[2], r[3], r[4]));
+}
+
+const state = {
+  date: '2026-12-18',
+  title: '오늘의 띠별 운세',
+  ctaText: '내 띠 찾으면 두 번 눌러 복 받아 가세요 ♥',
+  ctaEmphasis: '두 번 눌러 복 받아 가세요',
+  noticeText: '오늘과 내 띠의 전통 풀이 · 출생년도는 입춘 이후 기준',
+  introTitle: '오늘의\n띠별 운세',
+  introSubtitle: '12띠의 오늘 운세를 하나씩 짚어드립니다',
+  introHint: '좋아요·구독하고 내일 운세도 받아보세요',
+  outroLine1: '오늘의 운세는 어땠어요?',
+  outroLine2: '내일도 좋은 기운 가득하세요!',
+  outroCta: '좋아요 · 구독 · 알림 설정',
+  outroFooter: '내일 다시 만나요!',
+  showStatusIcon: true,
+  showSafeGuide: true,
+  safeArea: { enabled: true, rightPct: 18, bottomPct: 28 },
+  colors: Object.assign({}, DEFAULT_COLORS),
+  templateImage: null,
+  fortunes: sampleFortunes(),
+};
+
+/* =========================================================================
+   4. 캔버스 그리기 유틸
+   ========================================================================= */
+const canvas = document.getElementById('previewCanvas');
+const ctx = canvas.getContext('2d');
+const F = (size, weight=700) => `${weight} ${size}px ${FONT_STACK}`;
+function rgba(hex, a){ const [r,g,b] = hexToRgb(hex); return `rgba(${r},${g},${b},${a})`; }
+function hexToRgb(hex){
+  let s = String(hex||'#000').replace('#','').trim();
+  if (s.length === 3) s = s.split('').map(c=>c+c).join('');
+  const n = parseInt(s, 16);
+  return [(n>>16)&255, (n>>8)&255, n&255];
+}
+function lighten(hex, amount){
+  const [r,g,b] = hexToRgb(hex);
+  return `rgb(${Math.round(r+(255-r)*amount)},${Math.round(g+(255-g)*amount)},${Math.round(b+(255-b)*amount)})`;
+}
+function rrPath(c, x, y, w, h, r){
+  r = Math.min(r, w/2, h/2);
+  c.beginPath();
+  c.moveTo(x+r, y);
+  c.arcTo(x+w, y, x+w, y+h, r);
+  c.arcTo(x+w, y+h, x, y+h, r);
+  c.arcTo(x, y+h, x, y, r);
+  c.arcTo(x, y, x+w, y, r);
+  c.closePath();
+}
+function fillRR(c, x, y, w, h, r, fill, stroke, lw=1){
+  rrPath(c, x, y, w, h, r);
+  if (fill){ c.fillStyle = fill; c.fill(); }
+  if (stroke){ c.strokeStyle = stroke; c.lineWidth = lw; c.stroke(); }
+}
+function smoothstep(x){ x = Math.max(0, Math.min(1, x)); return x*x*(3-2*x); }
+
+/* ---------- 12띠 동물 아이콘 (Pillow 버전과 동일한 좌표계 100x100) ---------- */
+function drawZodiacIcon(c, kind, cx, cy, size){
+  c.save();
+  c.translate(cx - size/2, cy - size/2);
+  c.scale(size/100, size/100);
+  const OUT = '#3A2820', EYEC = '#221816', WHT = '#FFFFFF';
+  const E = (ex, ey, rx, ry, fill, outline=OUT, lw=2.2) => {
+    c.beginPath(); c.ellipse(ex, ey, rx, ry === undefined ? rx : ry, 0, 0, Math.PI*2);
+    if (fill){ c.fillStyle = fill; c.fill(); }
+    if (outline){ c.strokeStyle = outline; c.lineWidth = lw; c.lineJoin = 'round'; c.stroke(); }
+  };
+  const P = (pts, fill, outline=OUT, lw=2.2) => {
+    c.beginPath(); pts.forEach((p,i) => i ? c.lineTo(p[0],p[1]) : c.moveTo(p[0],p[1])); c.closePath();
+    if (fill){ c.fillStyle = fill; c.fill(); }
+    if (outline){ c.strokeStyle = outline; c.lineWidth = lw; c.lineJoin = 'round'; c.stroke(); }
+  };
+  const L = (pts, color=OUT, lw=2.2) => {
+    c.beginPath(); pts.forEach((p,i) => i ? c.lineTo(p[0],p[1]) : c.moveTo(p[0],p[1]));
+    c.strokeStyle = color; c.lineWidth = lw; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke();
+  };
+  const A = (ax, ay, rx, ry, s, e, color=OUT, lw=2.0) => {
+    c.beginPath(); c.ellipse(ax, ay, rx, ry, 0, s*Math.PI/180, e*Math.PI/180);
+    c.strokeStyle = color; c.lineWidth = lw; c.lineCap = 'round'; c.stroke();
+  };
+  const eyes = (pts=[[37,51],[63,51]], r=4.6) => { for (const [x,y] of pts){ E(x,y,r,r,EYEC,null); E(x-r*0.32, y-r*0.35, r*0.32, r*0.32, WHT, null); } };
+  const blush = (pts=[[27,63],[73,63]], rx=6.5, ry=3.6) => {
+    c.save(); c.globalAlpha *= 0.6;
+    for (const [x,y] of pts) E(x,y,rx,ry,'#F796A5',null);
+    c.restore();
+  };
+  switch(kind){
+    case 'rat':
+      for (const sx of [27,73]){ E(sx,31,17,17,'#C4C9D4'); E(sx,32,9.5,9.5,'#F5AABA',null); }
+      E(50,55,30,28,'#BEC3CF'); blush(); eyes();
+      E(50,64,4.8,3.8,'#F08CA0',OUT,1.3);
+      L([[50,68],[50,72]]);
+      A(45.5,72,4.5,3.5,10,170,OUT,1.6); A(54.5,72,4.5,3.5,10,170,OUT,1.6);
+      for (const sy of [60,68]){ L([[31,sy+2],[14,sy-2]],OUT,1.3); L([[69,sy+2],[86,sy-2]],OUT,1.3); }
+      break;
+    case 'ox':
+      P([[30,36],[22,22],[12,14],[13,24],[24,40]], '#F4E4C4');
+      P([[70,36],[78,22],[88,14],[87,24],[76,40]], '#F4E4C4');
+      E(17,46,10,6.5,'#CD965F'); E(83,46,10,6.5,'#CD965F');
+      E(50,56,30,29,'#DEA56C'); E(50,30,10,6,'#80522E',null); E(50,69,19,12.5,'#FAEAD6');
+      E(43,69,2.4,3.0,'#7A4A2C',null); E(57,69,2.4,3.0,'#7A4A2C',null);
+      A(50,75,6,3.5,20,160,OUT,1.6);
+      blush([[24,64],[76,64]],5.5,3.2); eyes([[37,52],[63,52]]);
+      break;
+    case 'tiger':
+      for (const sx of [25,75]){ E(sx,25,13,13,'#F49C42'); E(sx,25,6.5,6.5,'#FAD0A4',null); }
+      E(50,56,31,29,'#F6A648');
+      L([[43,29],[46,40]],OUT,3.4); L([[50,27],[50,40]],OUT,3.4); L([[57,29],[54,40]],OUT,3.4);
+      L([[19,52],[31,54]],OUT,3.2); L([[20,61],[32,60]],OUT,3.2);
+      L([[81,52],[69,54]],OUT,3.2); L([[80,61],[68,60]],OUT,3.2);
+      E(50,69,17,11.5,'#FFF3E0',null);
+      P([[45,62],[55,62],[50,68]],'#7E3C2E',OUT,1.4);
+      L([[50,68],[50,72]],OUT,1.8);
+      A(45.5,72,4.5,3.5,10,170,OUT,1.6); A(54.5,72,4.5,3.5,10,170,OUT,1.6);
+      blush([[27,64],[73,64]],5.5,3.2); eyes([[37,52],[63,52]]);
+      break;
+    case 'rabbit':
+      for (const ex of [39,61]){ E(ex,24,8,21,'#FDFCFA'); E(ex,25,4.2,15,'#F8BCCA',null); }
+      E(50,61,29,26,'#FDFCFA'); blush([[29,66],[71,66]],5.5,3.2); eyes([[38,58],[62,58]]);
+      E(50,67,3.8,2.8,'#F08CA0',OUT,1.3); L([[50,70],[50,73]],OUT,1.6);
+      A(45.5,73,4.5,3.2,10,170,OUT,1.5); A(54.5,73,4.5,3.2,10,170,OUT,1.5);
+      break;
+    case 'dragon':
+      for (const g of [[24,34,8.5],[76,34,8.5],[18,54,8],[82,54,8],[25,73,7.5],[75,73,7.5]]) E(g[0],g[1],g[2],g[2],'#ECC874');
+      P([[35,30],[32,8],[46,25]],'#E2B460'); P([[65,30],[68,8],[54,25]],'#E2B460');
+      E(50,56,30,28,'#7EC67C');
+      A(50,32,9,6,200,340,'#4C8C4E',1.8); A(50,40,12,7,200,340,'#4C8C4E',1.8);
+      E(50,69,16,11,'#B8E6AA'); E(44,68,2.2,2.6,'#3C6E3E',null); E(56,68,2.2,2.6,'#3C6E3E',null);
+      A(50,75,6,3.2,20,160,OUT,1.6);
+      L([[35,68],[16,62]],'#E2B460',2.0); L([[35,74],[16,78]],'#E2B460',2.0);
+      L([[65,68],[84,62]],'#E2B460',2.0); L([[65,74],[84,78]],'#E2B460',2.0);
+      blush([[28,60],[72,60]],5,3); eyes([[37,51],[63,51]]);
+      break;
+    case 'snake':
+      E(50,84,27,10,'#92C662'); E(50,50,29,25,'#A8D676');
+      E(40,32,3.2,2.4,'#C8E89E',null); E(50,28,3.6,2.6,'#C8E89E',null); E(60,32,3.2,2.4,'#C8E89E',null);
+      blush([[29,59],[71,59]],5,3); eyes([[37,49],[63,49]]);
+      E(43,59,1.8,2.2,'#3A6434',null); E(57,59,1.8,2.2,'#3A6434',null);
+      L([[50,65],[50,76]],'#E0524E',2.4); L([[50,76],[45,83]],'#E0524E',2.0); L([[50,76],[55,83]],'#E0524E',2.0);
+      break;
+    case 'horse':
+      P([[29,24],[31,6],[43,20]],'#B47E56'); P([[71,24],[69,6],[57,20]],'#B47E56');
+      E(50,20,19,12,'#5E3C26'); E(50,56,28,30,'#BA845C'); E(50,31,11,7,'#5E3C26',null);
+      E(50,75,16,12,'#E8C4A4'); E(45,75,2.2,2.8,'#64422A',null); E(55,75,2.2,2.8,'#64422A',null);
+      A(50,81,6,3.2,20,160,OUT,1.6);
+      blush([[27,64],[73,64]],5.5,3.2); eyes([[37,51],[63,51]]);
+      break;
+    case 'goat': {
+      for (let i=0;i<12;i++){ const a=i*Math.PI/6; E(50+27*Math.cos(a), 48+24*Math.sin(a), 11.5, 11.5, '#FFFFFF'); }
+      for (let i=0;i<12;i++){ const a=i*Math.PI/6; E(50+27*Math.cos(a), 48+24*Math.sin(a), 9.6, 9.6, '#FFFFFF', null); }
+      E(50,48,26,24,'#FFFFFF',null);
+      E(25,57,7,4.5,'#F8DACC'); E(75,57,7,4.5,'#F8DACC');
+      E(50,62,19,17,'#F8DACC'); E(50,70,9,6,'#FFECE2',null);
+      blush([[37,67],[63,67]],4.2,2.6); eyes([[41,59],[59,59]],4.0);
+      A(50,74,5,3,20,160,OUT,1.6);
+      break; }
+    case 'monkey':
+      for (const sx of [17,83]){ E(sx,53,11.5,11.5,'#AA724C'); E(sx,53,6.2,6.2,'#ECC4A2',null); }
+      E(50,53,28,28,'#AA724C'); E(50,47,20,15,'#F2D0AE',null); E(50,64,17,15,'#F2D0AE',null);
+      E(48,32,4,3,'#8C5A38',null); E(54,30,3,2.5,'#8C5A38',null);
+      blush([[29,64],[71,64]],5,3); eyes([[40,52],[60,52]],4.2);
+      E(47,63,1.5,2.0,'#6E462C',null); E(53,63,1.5,2.0,'#6E462C',null);
+      A(50,69,6.5,3.8,20,160,OUT,1.7);
+      break;
+    case 'rooster':
+      E(40,24,8,8,'#E24E42'); E(50,18,9.5,9.5,'#E24E42'); E(60,24,8,8,'#E24E42'); E(50,76,5.5,7.5,'#E24E42');
+      E(50,55,26,27,'#FFFCF4'); blush([[29,62],[71,62]],5,3); eyes([[38,51],[62,51]],4.2);
+      P([[43,60],[57,60],[50,71]],'#F4AA42'); L([[43,60],[57,60]],OUT,1.8); E(50,66,4,2,'#FFECC8',null);
+      break;
+    case 'dog':
+      E(21,48,10.5,18,'#8C5C3E'); E(79,48,10.5,18,'#8C5C3E');
+      E(50,55,28,28,'#DEA874'); E(38,50,10,9,'#BE8456',null); E(50,69,16,12,'#F6E2CE');
+      E(50,64,5.2,4.2,'#3A2822',null); L([[50,68],[50,72]],OUT,1.8);
+      A(45.5,73,4.5,3.5,10,170,OUT,1.6); A(54.5,73,4.5,3.5,10,170,OUT,1.6);
+      blush([[27,63],[73,63]],5,3);
+      E(63,51,4.6,4.6,EYEC,null); E(61.5,49.4,1.5,1.5,WHT,null);
+      E(38,51,4.6,4.6,EYEC,null); E(36.5,49.4,1.5,1.5,WHT,null);
+      break;
+    case 'pig':
+      P([[22,27],[38,17],[37,40]],'#F7BAC6'); P([[78,27],[62,17],[63,40]],'#F7BAC6');
+      E(50,55,30,28,'#F8BCC8'); E(50,64,13.5,10.5,'#F396AA');
+      E(45.5,64,2.2,3.2,'#B65C74',null); E(54.5,64,2.2,3.2,'#B65C74',null);
+      blush([[26,60],[74,60]],5.5,3.4); eyes([[36,47],[64,47]],4.2);
+      break;
+  }
+  c.restore();
+}
+
+/* =========================================================================
+   5. 레이아웃 · 배경 · 장식 (Python renderer.py 와 동일한 좌표)
+   ========================================================================= */
+function computeLayout(){
+  const sa = state.safeArea;
+  let rightLimit = W, bottomLimit = H;
+  if (sa.enabled){ rightLimit = W * (1 - sa.rightPct/100); bottomLimit = H * (1 - sa.bottomPct/100); }
+  const frameLeft = 24, frameTop = 32;
+  const frameRight = Math.floor(rightLimit - 9), frameBottom = Math.floor(bottomLimit - 10);
+  const contentLeft = frameLeft + 24, contentRight = frameRight - 24;
+  const cx = (contentLeft + contentRight) / 2;
+  const badgeH = 54, badgeY = frameTop + 20;
+  const titleSize = 72, titleTop = badgeY + badgeH + 2;
+  const titleBlockH = Math.round(titleSize * 1.16) + 8;
+  const cardsTop = titleTop + titleBlockH + 14;
+  const ctaH = 62;
+  const noticeCy = frameBottom - 14 - Math.round(21 * 0.72);
+  const ctaTop = noticeCy - Math.round(21 * 0.72) - 10 - ctaH;
+  const cardsAvail = (ctaTop - 14) - cardsTop;
+  const gap = 5;
+  const cardH = Math.max(48, Math.floor((cardsAvail - gap * 11) / 12));
+  const used = cardH * 12 + gap * 11;
+  const cardsY0 = cardsTop + Math.max(0, Math.floor((cardsAvail - used) / 2));
+  const cardX = contentLeft, cardW = contentRight - contentLeft;
+  const k = Math.max(1, Math.min(1.45, cardH / 81));
+  return { rightLimit, bottomLimit, frameLeft, frameTop, frameRight, frameBottom, contentLeft, contentRight, cx,
+    badgeH, badgeY, titleSize, titleTop, cardsTop, cardsY0, cardX, cardW, cardH, cardGap: gap, cardsBottom: cardsY0 + used,
+    ctaTop, ctaH, ctaLeft: contentLeft, ctaRight: contentRight, noticeCy, k };
+}
+
+/* 구름 스프라이트 (실루엣 외곽선 = 8방향 오프셋 기법) */
+const _cloudCache = new Map();
+function getCloudSprite(w, h, fill, outline){
+  const key = [w,h,fill,outline].join('|');
+  if (_cloudCache.has(key)) return _cloudCache.get(key);
+  const pad = 8;
+  const cv = document.createElement('canvas');
+  cv.width = w + pad*2; cv.height = h + pad*2;
+  const x = cv.getContext('2d');
+  const silhouette = (inflate) => {
+    const shapes = [];
+    shapes.push(['rr', w*0.06 - inflate*0.3, h*0.52 - inflate*0.5, w*0.88 + inflate*0.6, h*0.36 + inflate, h*0.18]);
+    shapes.push(['e', w*0.29, h*0.57, w*0.19 + inflate, h*0.29 + inflate*0.75]);
+    shapes.push(['e', w*0.51, h*0.43, w*0.21 + inflate, h*0.37 + inflate*0.75]);
+    shapes.push(['e', w*0.72, h*0.55, w*0.18 + inflate, h*0.29 + inflate*0.75]);
+    for (const s of shapes){
+      x.beginPath();
+      if (s[0] === 'rr'){ rrPath(x, pad + s[1], pad + s[2], s[3], s[4], s[5]); }
+      else { x.ellipse(pad + s[1], pad + s[2], s[3], s[4], 0, 0, Math.PI*2); }
+      x.fill();
+    }
+  };
+  x.fillStyle = outline; silhouette(3.2); x.fill();
+  x.fillStyle = fill; silhouette(0); x.fill();
+  // 소용돌이
+  x.strokeStyle = outline; x.lineWidth = 3; x.lineCap = 'round';
+  x.beginPath(); x.ellipse(pad + w*0.53, pad + h*0.42, w*0.17, h*0.2, 0, -0.5, 3.6); x.stroke();
+  x.lineWidth = 2;
+  x.beginPath(); x.ellipse(pad + w*0.57, pad + h*0.45, w*0.09, h*0.11, 0, 0.5, 4.4); x.stroke();
+  _cloudCache.set(key, { canvas: cv, pad });
+  return _cloudCache.get(key);
+}
+
+function drawSparkle(c, cx, cy, r, color){
+  c.beginPath();
+  for (let i=0;i<8;i++){
+    const ang = (i*45 - 90) * Math.PI/180;
+    const rad = i % 2 === 0 ? r : r * 0.26;
+    const x = cx + rad*Math.cos(ang), y = cy + rad*Math.sin(ang);
+    if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+  }
+  c.closePath(); c.fillStyle = color; c.fill();
+}
+
+function drawTassel(c, cx, topY, gold, light, dark){
+  c.save(); c.lineCap = 'round';
+  c.strokeStyle = dark; c.lineWidth = 5; c.beginPath(); c.moveTo(cx, topY); c.lineTo(cx, topY+24); c.stroke();
+  c.strokeStyle = gold; c.lineWidth = 3; c.beginPath(); c.moveTo(cx, topY); c.lineTo(cx, topY+24); c.stroke();
+  const ky = topY + 42;
+  for (const [dx,dy] of [[0,-10],[0,10],[-10,0],[10,0]]){
+    c.beginPath(); c.ellipse(cx+dx, ky+dy, 7, 7, 0, 0, Math.PI*2); c.strokeStyle = dark; c.lineWidth = 5; c.stroke();
+    c.beginPath(); c.ellipse(cx+dx, ky+dy, 7, 7, 0, 0, Math.PI*2); c.strokeStyle = gold; c.lineWidth = 3; c.stroke();
+  }
+  c.beginPath(); c.moveTo(cx, ky-8); c.lineTo(cx+8, ky); c.lineTo(cx, ky+8); c.lineTo(cx-8, ky); c.closePath();
+  c.fillStyle = gold; c.fill(); c.strokeStyle = dark; c.lineWidth = 2; c.stroke();
+  fillRR(c, cx-9, ky+20, 18, 10, 4, gold, dark, 2);
+  c.beginPath(); c.ellipse(cx, ky+33, 6, 5, 0, 0, Math.PI*2); c.fillStyle = gold; c.fill(); c.strokeStyle = dark; c.lineWidth = 2; c.stroke();
+  for (let i=-3;i<=3;i++){
+    const xt = cx + i*3.2, xb = cx + i*4.2;
+    c.beginPath(); c.moveTo(xt, ky+37); c.lineTo(xb, ky+84); c.strokeStyle = dark; c.lineWidth = 4; c.stroke();
+    c.beginPath(); c.moveTo(xt, ky+37); c.lineTo(xb, ky+84); c.strokeStyle = (i % 2 === 0) ? light : gold; c.lineWidth = 2; c.stroke();
+  }
+  drawSparkle(c, cx-24, ky-4, 5, light);
+  c.restore();
+}
+
+function drawCornerLattice(c, x, y, sx, sy, size, color, lw){
+  const X = u => x + sx*u, Y = v => y + sy*v, s = size;
+  c.save(); c.strokeStyle = color; c.lineWidth = lw; c.lineJoin = 'miter';
+  const rect = (u0,v0,u1,v1) => { c.strokeRect(Math.min(X(u0),X(u1)), Math.min(Y(v0),Y(v1)), Math.abs(u1-u0), Math.abs(v1-v0)); };
+  rect(0,0,s,s);
+  const line = (u0,v0,u1,v1) => { c.beginPath(); c.moveTo(X(u0),Y(v0)); c.lineTo(X(u1),Y(v1)); c.stroke(); };
+  line(0.36*s,0,0.36*s,s); line(0,0.36*s,s,0.36*s); line(0.68*s,0.36*s,0.68*s,s); line(0.36*s,0.68*s,s,0.68*s);
+  line(s,0.18*s,1.55*s,0.18*s); line(0.18*s,s,0.18*s,1.55*s);
+  c.restore();
+}
+
+function drawCoverImage(c, img, w, h){
+  const scale = Math.max(w / img.width, h / img.height);
+  const nw = img.width * scale, nh = img.height * scale;
+  c.drawImage(img, (w-nw)/2, (h-nh)/2, nw, nh);
+}
+
+function drawBackground(c, L){
+  const col = state.colors;
+  if (state.templateImage){ drawCoverImage(c, state.templateImage, W, H); return; }
+  const g = c.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, col.bgTop); g.addColorStop(0.55, col.bgMid); g.addColorStop(1, col.bgBottom);
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+
+  // 은은한 동심원 물결
+  c.save();
+  let i = 0;
+  for (let radius = 360; radius < 1500; radius += 78){
+    c.beginPath(); c.ellipse(L.cx, -260, radius, radius*0.75, 0, 0, Math.PI*2);
+    c.strokeStyle = `rgba(255,214,150,${i % 2 === 0 ? 0.065 : 0.04})`; c.lineWidth = 3; c.stroke(); i++;
+  }
+  c.restore();
+
+  // 금색 테두리
+  const fx0 = L.frameLeft, fy0 = L.frameTop, fx1 = L.frameRight, fy1 = L.frameBottom;
+  c.save();
+  fillRR(c, fx0+3, fy0+4, fx1-fx0, fy1-fy0, 6, null, 'rgba(90,28,12,0.43)', 6);
+  fillRR(c, fx0, fy0, fx1-fx0, fy1-fy0, 5, null, col.frame, 5);
+  fillRR(c, fx0+10, fy0+10, fx1-fx0-20, fy1-fy0-20, 4, null, 'rgba(255,226,160,0.66)', 2);
+  for (const [x, sx] of [[fx0, 1], [fx1, -1]])
+    for (const [y, sy] of [[fy0, 1], [fy1, -1]])
+      drawCornerLattice(c, x, y, sx, sy, 46, col.frame, 3);
+  c.restore();
+
+  // 매듭/술 장식
+  const span = fx1 - fx0;
+  drawTassel(c, fx0 + Math.round(span*0.072), fy0, col.gold, col.goldLight, col.goldDark);
+  drawTassel(c, fx1 - Math.round(span*0.072), fy0, col.gold, col.goldLight, col.goldDark);
+
+  // 반짝임
+  const sparkles = [[150,78,11],[238,58,7],[356,48,5],[664,62,8],[742,84,12],[112,200,8],[792,186,9],[628,44,6],[176,128,5],[728,132,5],[64,420,6],[820,380,6],[40,860,5],[838,720,5]];
+  for (const [sx, sy, sr] of sparkles){
+    if (sx > fx0+14 && sx < fx1-14 && sy > fy0+14 && sy < fy1-14) drawSparkle(c, sx, sy, sr, col.sparkle);
+  }
+
+  // 구름
+  const cloudDefs = [[Math.round(L.cx*0.25), 172, 100], [Math.round(L.cx*1.72), 222, 116], [fx0+58, 268, 78]];
+  for (const [ccx, ccy, cw] of cloudDefs){
+    const ch = Math.max(24, Math.round(cw*0.62));
+    const spr = getCloudSprite(cw, ch, rgba(col.cloudFill, 0.9), col.cloudOutline);
+    c.drawImage(spr.canvas, ccx - cw/2 - spr.pad, ccy - ch/2 - spr.pad);
+  }
+}
+
+/* ---------- 배지 · 제목 ---------- */
+function drawBadge(c, L, cy, height=54, fontSize=31){
+  const text = `• ${dateLabelOf(state.date)} •`;
+  c.save(); c.font = F(fontSize, 900);
+  const tw = c.measureText(text).width;
+  const w = Math.round(tw + 52 + fontSize*0.09*2);
+  const h = height, x0 = Math.round(L.cx - w/2), y0 = Math.round(cy - h/2);
+  // 그림자
+  c.save(); c.shadowColor = 'rgba(60,14,8,0.5)'; c.shadowBlur = 12; c.shadowOffsetY = 4;
+  fillRR(c, x0, y0, w, h, h/2, state.colors.badgeFillDark);
+  c.restore();
+  const g = c.createLinearGradient(0, y0, 0, y0+h);
+  g.addColorStop(0, state.colors.badgeFill); g.addColorStop(1, state.colors.badgeFillDark);
+  fillRR(c, x0, y0, w, h, h/2, g, state.colors.badgeBorder, 3);
+  fillRR(c, x0+5, y0+5, w-10, h-10, (h-10)/2, null, 'rgba(255,226,160,0.5)', 1);
+  for (const dx of [x0+20, x0+w-20]){
+    c.beginPath(); c.moveTo(dx, cy-6); c.lineTo(dx+5, cy); c.lineTo(dx, cy+6); c.lineTo(dx-5, cy); c.closePath();
+    c.fillStyle = state.colors.badgeBorder; c.fill();
+  }
+  c.fillStyle = state.colors.badgeText; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(text, L.cx, cy - 1);
+  c.restore();
+  return { x0, y0, w, h };
+}
+
+function drawOutlinedTitle(c, cx, topY, text, size, align='center'){
+  const col = state.colors;
+  const offOut = Math.max(8, Math.round(size*0.16));
+  const offIn = Math.max(5, Math.round(size*0.115));
+  c.save();
+  c.font = F(size, 900);
+  c.textAlign = align; c.textBaseline = 'top';
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  const dx = Math.max(3, Math.round(size/16)), dy = Math.max(4, Math.round(size/12));
+  // 1) 그림자
+  c.fillStyle = rgba(col.titleShadow, 0.62); c.strokeStyle = rgba(col.titleShadow, 0.62); c.lineWidth = offOut*2;
+  c.strokeText(text, cx+dx, topY+dy); c.fillText(text, cx+dx, topY+dy);
+  // 2) 바깥 진한 금색 테두리
+  c.fillStyle = col.titleOutlineEdge; c.strokeStyle = col.titleOutlineEdge; c.lineWidth = offOut*2;
+  c.strokeText(text, cx, topY); c.fillText(text, cx, topY);
+  // 3) 밝은 금색 테두리
+  c.fillStyle = col.titleOutline; c.strokeStyle = col.titleOutline; c.lineWidth = offIn*2;
+  c.strokeText(text, cx, topY); c.fillText(text, cx, topY);
+  // 4) 남색 본문
+  c.fillStyle = col.titleFill; c.fillText(text, cx, topY);
+  c.restore();
+}
+
+function drawText(c, text, x, y, { size=24, weight=700, color='#000', align='left', baseline='middle', stroke=0, strokeColor=null, shadow=null }={}){
+  c.save();
+  c.font = F(size, weight); c.textAlign = align; c.textBaseline = baseline;
+  if (shadow){ c.fillStyle = shadow.color; c.fillText(text, x+shadow.dx, y+shadow.dy); }
+  if (stroke > 0){ c.strokeStyle = strokeColor || color; c.lineWidth = stroke*2; c.lineJoin = 'round'; c.strokeText(text, x, y); }
+  c.fillStyle = color; c.fillText(text, x, y);
+  c.restore();
+}
+
+/* ---------- 카드 ---------- */
+function drawStatusIcon(c, icon, cx, cy, r){
+  const col = state.colors;
+  const hex = icon === '○' ? col.iconGood : (icon === '!' ? col.iconCaution : col.iconNeutral);
+  c.save();
+  c.beginPath(); c.ellipse(cx, cy, r, r, 0, 0, Math.PI*2);
+  c.fillStyle = lighten(hex, 0.86); c.fill();
+  c.strokeStyle = hex; c.lineWidth = 3; c.stroke();
+  drawText(c, icon, cx, cy - 1, { size: Math.round(r*1.18), weight: 900, color: hex, align: 'center', baseline: 'middle' });
+  c.restore();
+}
+
+function drawCardContent(c, f, x0, y0, w, h, k){
+  const col = state.colors;
+  const cy = y0 + h/2;
+  const zi = f.zodiacIndex;
+  const iconSize = Math.round(62*k);
+  drawZodiacIcon(c, ZODIAC[zi].key, x0 + 40*k, cy, iconSize);
+  drawText(c, ZODIAC[zi].name, x0 + 80*k, y0 + h*0.335, { size: Math.round(27*k), weight: 900, color: col.textName });
+  drawText(c, `${f.yearsText}년생`, x0 + 80*k, y0 + h*0.71, { size: Math.round(15*k), weight: 700, color: col.textYears });
+  c.save();
+  c.strokeStyle = col.divider; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(x0 + 262*k, y0 + h*0.17); c.lineTo(x0 + 262*k, y0 + h*0.83); c.stroke();
+  // 운세 두 줄
+  const textX = x0 + 280*k;
+  const statusW = state.showStatusIcon ? 62*k : 18*k;
+  const maxW = (x0 + w - statusW) - textX;
+  const lines = [f.line1, f.line2].map(s => (s||'').trim()).filter(Boolean).slice(0, 2);
+  let size = Math.round(24*k);
+  const widthOf = (sz) => { c.font = F(sz, 800); return Math.max(0, ...lines.map(l => c.measureText(l).width)); };
+  while (size > 13 && widthOf(size) > maxW) size--;
+  if (lines.length === 1){
+    drawText(c, lines[0], textX, cy - 1, { size, weight: 800, color: col.textFortune });
+  } else if (lines.length === 2){
+    const gap = size * 1.17;
+    drawText(c, lines[0], textX, cy - gap/2 - 1, { size, weight: 800, color: col.textFortune });
+    drawText(c, lines[1], textX, cy + gap/2 - 1, { size, weight: 800, color: col.textFortune });
+  }
+  c.restore();
+  if (state.showStatusIcon) drawStatusIcon(c, f.icon, x0 + w - 40*k, cy, 21*k);
+}
+
+function drawCard(c, L, f, y0, highlight, alpha=1){
+  const col = state.colors;
+  const k = L.k, w = L.cardW, h = L.cardH, x0 = L.cardX;
+  const r = Math.round(18*k);
+  c.save();
+  c.globalAlpha = alpha;
+  if (highlight){
+    const bw = w + 10, bh = h + 8, ox = x0 - 5, oy = y0 - 4;
+    // 글로우
+    c.save();
+    c.shadowColor = col.cardBorderHighlight; c.shadowBlur = 26;
+    fillRR(c, ox-1, oy-1, bw+2, bh+2, r+4, col.cardBorderHighlight);
+    c.fill();
+    c.restore();
+    // 그림자 + 본체
+    fillRR(c, ox+2, oy+8, bw, bh, r, rgba(col.cardShadow, 0.42));
+    const g = c.createLinearGradient(0, oy, 0, oy+bh);
+    g.addColorStop(0, '#FFFFFF'); g.addColorStop(1, col.cardFillHighlight);
+    fillRR(c, ox, oy, bw, bh, r, g, col.cardBorderHighlight, 4);
+    fillRR(c, ox+7, oy+7, bw-14, bh-14, Math.max(4, r-6), null, 'rgba(255,214,130,0.5)', 1);
+    drawCardContent(c, f, ox, oy, bw, bh, k);
+  } else {
+    fillRR(c, x0+1, y0+6, w, h, r, rgba(col.cardShadow, 0.24));
+    fillRR(c, x0, y0+3, w, h, r, rgba(col.cardShadow, 0.24));
+    fillRR(c, x0, y0, w-1, h-1, r, col.cardFill, col.cardBorder, 2);
+    c.strokeStyle = 'rgba(255,255,255,0.75)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(x0+r, y0+3); c.lineTo(x0+w-r, y0+3); c.stroke();
+    drawCardContent(c, f, x0, y0, w, h, k);
+  }
+  c.restore();
+}
+
+/* ---------- 하단 배너 · 복주머니 · 안내 ---------- */
+function drawHeart(c, cx, cy, r, color){
+  c.save(); c.fillStyle = color;
+  c.beginPath(); c.ellipse(cx - r*0.5, cy - r*0.2, r*0.55, r*0.6, 0, 0, Math.PI*2); c.fill();
+  c.beginPath(); c.ellipse(cx + r*0.5, cy - r*0.2, r*0.55, r*0.6, 0, 0, Math.PI*2); c.fill();
+  c.beginPath(); c.moveTo(cx - r*0.95, cy); c.lineTo(cx + r*0.95, cy); c.lineTo(cx, cy + r*1.15); c.closePath(); c.fill();
+  c.restore();
+}
+function drawPouch(c, cx, cy){
+  const col = state.colors;
+  c.save();
+  c.beginPath(); c.ellipse(cx, cy+8, 23, 20, 0, 0, Math.PI*2); c.fillStyle = col.pouchFill; c.fill();
+  c.strokeStyle = col.pouchDark; c.lineWidth = 2; c.stroke();
+  c.beginPath(); c.ellipse(cx-6, cy+9, 8, 11, 0, 0, Math.PI*2); c.fillStyle = 'rgba(238,92,74,1)'; c.fill();
+  c.beginPath(); c.moveTo(cx-14, cy-2); c.lineTo(cx-11, cy-22); c.lineTo(cx+11, cy-22); c.lineTo(cx+14, cy-2); c.closePath();
+  c.fillStyle = col.pouchFill; c.fill(); c.strokeStyle = col.pouchDark; c.lineWidth = 2; c.stroke();
+  c.fillStyle = col.pouchDark; c.fillRect(cx-13, cy-22, 26, 7);
+  c.strokeStyle = col.gold; c.lineWidth = 4; c.beginPath(); c.moveTo(cx-15, cy-8); c.lineTo(cx+15, cy-8); c.stroke();
+  c.strokeStyle = col.goldLight; c.lineWidth = 1; c.beginPath(); c.moveTo(cx-15, cy-8); c.lineTo(cx+15, cy-8); c.stroke();
+  drawText(c, '福', cx, cy+8, { size: 22, weight: 900, color: col.goldLight, align: 'center', baseline: 'middle' });
+  drawHeart(c, cx+26, cy-20, 7, 'rgba(255,150,170,1)');
+  c.restore();
+}
+function drawCtaBanner(c, L, top, height, left, right, text, emphasis, fontSize, pouch){
+  const col = state.colors;
+  const w = right - left, u = L.cx, cy = top + height/2, radius = Math.min(16, height/2);
+  c.save();
+  c.save(); c.shadowColor = 'rgba(70,18,8,0.42)'; c.shadowBlur = 12; c.shadowOffsetY = 4;
+  fillRR(c, left, top, w, height, radius, col.ctaFillRight); c.restore();
+  const g = c.createLinearGradient(left, 0, right, 0);
+  g.addColorStop(0, col.ctaFillLeft); g.addColorStop(1, col.ctaFillRight);
+  fillRR(c, left, top, w, height, radius, g, col.ctaBorder, 3);
+  fillRR(c, left+5, top+5, w-10, height-10, Math.max(4, radius-4), null, 'rgba(255,226,160,0.43)', 1);
+  const textCx = u - (pouch ? 28 : 0);
+  const segs = [];
+  let size = fontSize;
+  const emph = (emphasis || '').trim();
+  if (emph && text.includes(emph)){
+    const idx = text.indexOf(emph);
+    const before = text.slice(0, idx), after = text.slice(idx + emph.length);
+    if (before) segs.push([before, col.ctaText]);
+    segs.push([emph, col.ctaTextEmphasis]);
+    if (after) segs.push([after, col.ctaText]);
+  } else segs.push([text, col.ctaText]);
+  const totalW = (sz) => { c.font = F(sz, 900); return segs.reduce((a, s) => a + c.measureText(s[0]).width, 0); };
+  const avail = w - (pouch ? 110 : 40);
+  while (size > 18 && totalW(size) > avail) size--;
+  c.font = F(size, 900); c.textAlign = 'left'; c.textBaseline = 'middle';
+  let x = textCx - totalW(size)/2;
+  for (const [s, color] of segs){
+    c.fillStyle = color; c.fillText(s, x, cy);
+    x += c.measureText(s).width;
+  }
+  if (pouch) drawPouch(c, right - 46, Math.round(cy));
+  c.restore();
+}
+function drawNotice(c, L, text){
+  c.save();
+  let size = 21;
+  const maxW = L.contentRight - L.contentLeft;
+  while (size > 14){ c.font = F(size, 500); if (c.measureText(text).width <= maxW) break; size--; }
+  drawText(c, text, L.cx, L.noticeCy, { size, weight: 500, color: state.colors.textNotice, align: 'center', baseline: 'middle' });
+  c.restore();
+}
+
+/* ---------- 장면 ---------- */
+function drawHeader(c, L){
+  drawBadge(c, L, L.badgeY + L.badgeH/2, L.badgeH, 31);
+  drawOutlinedTitle(c, L.cx, L.titleTop, state.title, L.titleSize, 'center');
+}
+
+function drawBoard(c, highlightIndex=null, intensity=0){
+  const L = computeLayout();
+  drawBackground(c, L);
+  drawHeader(c, L);
+  for (let i = 0; i < state.fortunes.length; i++){
+    const y0 = L.cardsY0 + i*(L.cardH + L.cardGap);
+    if (highlightIndex === i && intensity > 0.004) drawCard(c, L, state.fortunes[i], y0, false, 1);
+    else drawCard(c, L, state.fortunes[i], y0, false, 1);
+  }
+  if (highlightIndex !== null && intensity > 0.004 && highlightIndex >= 0 && highlightIndex < state.fortunes.length){
+    const y0 = L.cardsY0 + highlightIndex*(L.cardH + L.cardGap);
+    drawCard(c, L, state.fortunes[highlightIndex], y0, true, Math.min(1, intensity));
+  }
+  drawCtaBanner(c, L, L.ctaTop, L.ctaH, L.ctaLeft, L.ctaRight, state.ctaText, state.ctaEmphasis, 30, true);
+  drawNotice(c, L, state.noticeText);
+  return L;
+}
+
+function drawIntro(c){
+  const L = computeLayout();
+  const col = state.colors;
+  drawBackground(c, L);
+  drawBadge(c, L, 398, 58, 32);
+  const lines = (state.introTitle || '오늘의\n띠별 운세').split('\n').slice(0, 2);
+  const size = lines.length > 1 ? 116 : 96;
+  const lineH = Math.round(size * 1.16);
+  const top = 470;
+  lines.forEach((ln, i) => drawOutlinedTitle(c, L.cx, top + i*lineH, ln, size, 'center'));
+  const subY = top + lineH*lines.length + 66;
+  drawText(c, state.introSubtitle, L.cx + 2, subY + 3, { size: 33, weight: 900, color: 'rgba(70,22,10,0.63)', align: 'center', baseline: 'middle' });
+  drawText(c, state.introSubtitle, L.cx, subY, { size: 33, weight: 900, color: col.subtitleText, align: 'center', baseline: 'middle' });
+  const iconSize = 76, gapX = 96, baseY = subY + 92;
+  for (let r = 0; r < 2; r++){
+    for (let cc = 0; cc < 6; cc++){
+      const zi = r*6 + cc;
+      const ix = Math.round(L.cx + (cc - 2.5)*gapX - iconSize/2), iy = baseY + r*92;
+      c.save(); c.beginPath(); c.ellipse(ix + iconSize/2, iy + iconSize/2, iconSize/2 + 5, iconSize/2 + 5, 0, 0, Math.PI*2);
+      c.fillStyle = 'rgba(255,246,228,0.92)'; c.fill(); c.strokeStyle = 'rgba(244,200,105,1)'; c.lineWidth = 3; c.stroke(); c.restore();
+      drawZodiacIcon(c, ZODIAC[zi].key, ix + iconSize/2, iy + iconSize/2, iconSize);
+    }
+  }
+  // 안내 배너
+  c.save(); c.font = F(27, 900);
+  const hint = state.introHint;
+  const bw = Math.round(c.measureText(hint).width + 76), bh = 58;
+  const bx = Math.round(L.cx - bw/2), by = baseY + 2*92 + 34;
+  c.save(); c.shadowColor = 'rgba(70,20,8,0.4)'; c.shadowBlur = 12; c.shadowOffsetY = 4;
+  fillRR(c, bx, by, bw, bh, bh/2, col.cardFill); c.restore();
+  fillRR(c, bx, by, bw, bh, bh/2, col.cardFill, col.cardBorder, 2);
+  drawText(c, hint, L.cx, by + bh/2 - 1, { size: 27, weight: 900, color: col.textName, align: 'center', baseline: 'middle' });
+  c.restore();
+  drawNotice(c, L, state.noticeText);
+}
+
+function drawOutro(c){
+  const L = computeLayout();
+  const col = state.colors;
+  drawBackground(c, L);
+  let s1 = 38;
+  c.save(); c.font = F(s1, 900); while (s1 > 22 && c.measureText(state.outroLine1).width > L.contentRight - L.contentLeft) { s1--; c.font = F(s1, 900); } c.restore();
+  drawText(c, state.outroLine1, L.cx + 2, 407, { size: s1, weight: 900, color: 'rgba(70,22,10,0.6)', align: 'center', baseline: 'middle' });
+  drawText(c, state.outroLine1, L.cx, 404, { size: s1, weight: 900, color: col.subtitleText, align: 'center', baseline: 'middle' });
+  let s2 = 58;
+  c.save(); c.font = F(s2, 900); while (s2 > 28 && c.measureText(state.outroLine2).width > L.contentRight - L.contentLeft - 30) { s2--; c.font = F(s2, 900); } c.restore();
+  drawOutlinedTitle(c, L.cx, 468, state.outroLine2, s2, 'center');
+  drawCtaBanner(c, L, 640, 92, L.contentLeft + 40, L.contentRight - 40, state.outroCta, '', 46, false);
+  const iconSize = 72, gapX = 96, baseY = 830;
+  for (let r = 0; r < 2; r++){
+    for (let cc = 0; cc < 6; cc++){
+      const zi = r*6 + cc;
+      const ix = Math.round(L.cx + (cc - 2.5)*gapX - iconSize/2), iy = baseY + r*90;
+      c.save(); c.beginPath(); c.ellipse(ix + iconSize/2, iy + iconSize/2, iconSize/2 + 5, iconSize/2 + 5, 0, 0, Math.PI*2);
+      c.fillStyle = 'rgba(255,246,228,0.92)'; c.fill(); c.strokeStyle = 'rgba(244,200,105,1)'; c.lineWidth = 3; c.stroke(); c.restore();
+      drawZodiacIcon(c, ZODIAC[zi].key, ix + iconSize/2, iy + iconSize/2, iconSize);
+    }
+  }
+  drawOutlinedTitle(c, L.cx, 1112, state.outroFooter, 46, 'center');
+  drawNotice(c, L, state.noticeText);
+}
+
+/* 안전 영역 가이드 오버레이 (미리보기 전용, PNG/영상 내보내기에는 안 들어감) */
+function drawSafeAreaGuide(c, L){
+  const sa = state.safeArea;
+  if (!sa.enabled) return;
+  c.save();
+  c.fillStyle = 'rgba(20,8,4,0.34)';
+  c.fillRect(Math.ceil(L.rightLimit), 0, W - Math.ceil(L.rightLimit), H);
+  c.fillRect(0, Math.ceil(L.bottomLimit), W, H - Math.ceil(L.bottomLimit));
+  c.strokeStyle = 'rgba(255,255,255,0.7)'; c.lineWidth = 3; c.setLineDash([14, 10]);
+  c.beginPath(); c.moveTo(Math.ceil(L.rightLimit), 0); c.lineTo(Math.ceil(L.rightLimit), H); c.stroke();
+  c.beginPath(); c.moveTo(0, Math.ceil(L.bottomLimit)); c.lineTo(W, Math.ceil(L.bottomLimit)); c.stroke();
+  c.setLineDash([]);
+  c.fillStyle = 'rgba(255,255,255,0.92)';
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = F(26, 700);
+  c.save();
+  c.translate((Math.ceil(L.rightLimit) + W)/2, 560); c.rotate(Math.PI/2);
+  c.fillText(`유튜브 UI 가림 영역 · 우측 ${sa.rightPct}%`, 0, 0);
+  c.restore();
+  c.fillText(`유튜브 UI 가림 영역 · 하단 ${sa.bottomPct}%`, W/2, (Math.ceil(L.bottomLimit) + H)/2);
+  c.restore();
+}
+
+/* =========================================================================
+   6. 렌더링 (미리보기 / 재생 / 내보내기)
+   ========================================================================= */
+let _rafPending = false;
+function renderPreview(){
+  if (_rafPending) return;
+  _rafPending = true;
+  requestAnimationFrame(() => {
+    _rafPending = false;
+    if (playState.playing) return;
+    const L = drawBoard(ctx, null, 0);
+    if (state.showSafeGuide) drawSafeAreaGuide(ctx, L);
+  });
+}
+
+const playState = { playing:false, paused:false, startTs:0, offset:0, rafId:0 };
+const TOTAL_DUR = () => TIMING.intro + TIMING.row * 12 + TIMING.outro;
+
+function renderPlaybackFrame(t){
+  const intro = TIMING.intro, row = TIMING.row, outro = TIMING.outro, xf = TIMING.xf;
+  const boardDur = row * 12;
+  if (t < intro){
+    // 페이드인
+    drawIntro(ctx);
+    if (t < TIMING.fadeIn){ ctx.save(); ctx.fillStyle = `rgba(40,14,4,${(1 - t/TIMING.fadeIn)*0.65})`; ctx.fillRect(0,0,W,H); ctx.restore(); }
+    const remain = intro - t;
+    if (remain < xf){ ctx.save(); ctx.globalAlpha = smoothstep(1 - remain/xf); drawBoard(ctx, null, 0); ctx.restore(); }
+    return '인트로';
+  }
+  if (t < intro + boardDur){
+    const tb = t - intro;
+    const k = Math.min(11, Math.floor(tb / row));
+    const local = tb - k*row;
+    let inten;
+    if (local < TIMING.up) inten = smoothstep(local / TIMING.up);
+    else if (row - local < TIMING.down) inten = smoothstep((row - local) / TIMING.down);
+    else inten = 1;
+    drawBoard(ctx, k, inten);
+    const remainBoard = boardDur - tb;
+    if (remainBoard < xf){ ctx.save(); ctx.globalAlpha = smoothstep(1 - remainBoard/xf); drawOutro(ctx); ctx.restore(); }
+    const rel = allRelations(state.date)[k];
+    return `${k+1}/12 · ${ZODIAC[k].name} — ${rel.label} (${rel.grade} ${ICON_LABEL[rel.grade]})`;
+  }
+  drawOutro(ctx);
+  return '아웃트로 · 좋아요·구독 유도';
+}
+
+function tickPlayback(){
+  if (!playState.playing || playState.paused) return;
+  const now = performance.now();
+  let t = (now - playState.startTs) / 1000 + playState.offset;
+  const total = TOTAL_DUR();
+  if (t >= total){
+    t = total;
+    stopPlayback(true);
+    renderPreview();
+    document.getElementById('progressBar').style.width = '100%';
+    document.getElementById('playTime').textContent = `${total.toFixed(1)} / ${total.toFixed(1)}초`;
+    document.getElementById('playInfo').textContent = '재생 완료 — 다시 ▶ 버튼을 누르면 처음부터 재생합니다.';
+    return;
+  }
+  const label = renderPlaybackFrame(t);
+  document.getElementById('progressBar').style.width = `${(t/total*100).toFixed(1)}%`;
+  document.getElementById('playTime').textContent = `${t.toFixed(1)} / ${total.toFixed(1)}초`;
+  document.getElementById('playInfo').textContent = `▶ ${label}`;
+  playState.rafId = requestAnimationFrame(tickPlayback);
+}
+
+function startPlayback(){
+  if (playState.playing && playState.paused){
+    playState.paused = false; playState.startTs = performance.now();
+    document.getElementById('btnPlay').textContent = '⏸ 일시정지';
+    playState.rafId = requestAnimationFrame(tickPlayback);
+    return;
+  }
+  playState.playing = true; playState.paused = false; playState.offset = 0; playState.startTs = performance.now();
+  document.getElementById('btnPlay').textContent = '⏸ 일시정지';
+  playState.rafId = requestAnimationFrame(tickPlayback);
+}
+function pausePlayback(){
+  if (!playState.playing || playState.paused) return;
+  playState.paused = true; playState.offset += (performance.now() - playState.startTs)/1000;
+  cancelAnimationFrame(playState.rafId);
+  document.getElementById('btnPlay').textContent = '▶ 이어서 재생';
+}
+function stopPlayback(finished=false){
+  playState.playing = false; playState.paused = false;
+  cancelAnimationFrame(playState.rafId);
+  document.getElementById('btnPlay').textContent = '▶ 하이라이트 미리 재생 (22초)';
+  if (!finished){ document.getElementById('progressBar').style.width = '0%'; document.getElementById('playInfo').textContent = '정지 표 미리보기'; }
+}
+
+/* 내보내기용 오프스크린 렌더 (가이드 오버레이 없음) */
+function renderToOffscreen(){
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d');
+  drawBoard(c, null, 0);
+  return cv;
+}
+
+/* =========================================================================
+   7. JSON · theme.json · PNG 내보내기
+   ========================================================================= */
+function pad2(n){ return String(n).padStart(2, '0'); }
+function buildFortunesJson(){
+  const g = dayGanji(state.date);
+  const rels = allRelations(state.date);
+  return {
+    date: state.date,
+    date_label: dateLabelOf(state.date),
+    day_ganji: {
+      index: g.idx, name: g.name, hanja: g.hanja, day_label: g.dayLabel,
+      animal: g.animal, animal_label: g.animalLabel, full_label: g.fullLabel,
+    },
+    fortunes: state.fortunes.map((f, i) => {
+      const rel = rels[i];
+      return {
+        zodiac: ZODIAC[i].name,
+        years: parseYearsText(f.yearsText),
+        text: [f.line1.trim(), f.line2.trim()].filter(Boolean).join('\n'),
+        icon: f.icon,
+        basis: rel.label,
+        relation: rel.relation,
+        basis_summary: rel.summary,
+      };
+    }),
+  };
+}
+function buildThemeJson(){
+  const col = state.colors;
+  return {
+    resolution: { width: 1080, height: 1920 },
+    fps: 30,
+    timing: { intro_sec: TIMING.intro, row_sec: TIMING.row, outro_sec: TIMING.outro, highlight_up_sec: TIMING.up, highlight_down_sec: TIMING.down, crossfade_sec: TIMING.xf, intro_fade_in_sec: TIMING.fadeIn },
+    safe_area: { enabled: state.safeArea.enabled, right_pct: state.safeArea.rightPct, bottom_pct: state.safeArea.bottomPct, top_pct: 0, left_pct: 0 },
+    colors: {
+      bg_stops: [[0, col.bgTop], [0.55, col.bgMid], [1, col.bgBottom]],
+      gold: col.gold, gold_light: col.goldLight, gold_dark: col.goldDark, frame: col.frame,
+      title_fill: col.titleFill, title_outline: col.titleOutline, title_outline_edge: col.titleOutlineEdge, title_shadow: col.titleShadow,
+      badge_fill: col.badgeFill, badge_fill_dark: col.badgeFillDark, badge_border: col.badgeBorder, badge_text: col.badgeText,
+      card_fill: col.cardFill, card_fill_highlight: col.cardFillHighlight, card_border: col.cardBorder, card_border_highlight: col.cardBorderHighlight,
+      card_shadow: col.cardShadow, divider: col.divider,
+      text_name: col.textName, text_years: col.textYears, text_fortune: col.textFortune, text_notice: col.textNotice, subtitle_text: col.subtitleText,
+      cta_fill_left: col.ctaFillLeft, cta_fill_right: col.ctaFillRight, cta_border: col.ctaBorder, cta_text: col.ctaText, cta_text_emphasis: col.ctaTextEmphasis,
+      icon_good: col.iconGood, icon_neutral: col.iconNeutral, icon_caution: col.iconCaution,
+      sparkle: col.sparkle, cloud_fill: col.cloudFill, cloud_outline: col.cloudOutline, pouch_fill: col.pouchFill, pouch_dark: col.pouchDark,
+    },
+    content: {
+      title: state.title,
+      date_badge_format: '• {date_label} •',
+      years_format: 'short', year_suffix: '년생',
+      cta_text: state.ctaText, cta_emphasis: state.ctaEmphasis, notice_text: state.noticeText,
+      intro_title: state.introTitle, intro_subtitle: state.introSubtitle, intro_hint: state.introHint,
+      outro_line1: state.outroLine1, outro_line2: state.outroLine2, outro_cta: state.outroCta, outro_footer: state.outroFooter,
+    },
+    show_status_icon: state.showStatusIcon,
+    background_image: '',
+    hashtags: ['#오늘의운세', '#띠별운세', '#운세', '#쇼츠', '#shorts'],
+    audio: { bgm: '', bgm_volume: 0.18, bgm_fade_in_sec: 0.4, bgm_fade_out_sec: 1.2, sfx: '', sfx_volume: 0.55 },
+  };
+}
+function downloadBlob(blob, filename){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+function downloadJson(obj, filename, pretty=true){
+  downloadBlob(new Blob([JSON.stringify(obj, null, pretty ? 2 : 0) + '\n'], { type:'application/json;charset=utf-8' }), filename);
+}
+function downloadPng(){
+  const cv = renderToOffscreen();
+  cv.toBlob(blob => {
+    if (!blob){ toast('PNG 저장에 실패했어요'); return; }
+    downloadBlob(blob, `preview_${state.date}.png`);
+    toast(`preview_${state.date}.png (1080×1920)을 저장했어요`);
+  }, 'image/png');
+}
+
+/* =========================================================================
+   8. 자동 채우기 (일진·상성 기반 로컬 + 선택적 AI)
+   ========================================================================= */
+function localAutoFill(){
+  const [y] = state.date.split('-').map(Number);
+  const rels = allRelations(state.date);
+  const usedIdx = {};
+  rels.forEach((rel, i) => {
+    const bank = RELATION_BANK[rel.category];
+    const used = usedIdx[rel.category] || (usedIdx[rel.category] = new Set());
+    let pool = bank.map((_, idx) => idx).filter(idx => !used.has(idx));
+    if (!pool.length){ pool = bank.map((_, idx) => idx); used.clear(); }
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    used.add(pick);
+    const [l1, l2] = bank[pick];
+    const years = computeBirthYears(i, y);
+    state.fortunes[i] = makeFortune(i, shortYears(years), l1, l2, rel.grade);
+  });
+}
+
+/* --- AI 설정 (localStorage 전용) --- */
+const AI_STORE_KEY = 'fortuneShorts.ai.v1';
+function loadAiConfig(){
+  try { return JSON.parse(localStorage.getItem(AI_STORE_KEY) || '{}') || {}; } catch(e){ return {}; }
+}
+function saveAiConfig(cfg){ try { localStorage.setItem(AI_STORE_KEY, JSON.stringify(cfg)); } catch(e){} }
+function refreshAiUi(){
+  const cfg = loadAiConfig();
+  document.getElementById('aiProvider').value = cfg.provider || 'local';
+  document.getElementById('aiModel').value = cfg.model || '';
+  document.getElementById('aiKey').value = cfg.key || '';
+  const st = document.getElementById('aiStatus');
+  if (cfg.provider && cfg.provider !== 'local' && cfg.key){
+    st.className = 'ai-status ok';
+    st.textContent = `✓ ${cfg.provider === 'gemini' ? 'Gemini' : 'OpenAI'} 사용 준비됨 (키는 이 브라우저에만 저장)`;
+  } else { st.className = 'ai-status'; st.textContent = '내장 일진·상성 생성기를 사용합니다.'; }
+}
+
+function buildAiPrompt(){
+  const g = dayGanji(state.date);
+  const rels = allRelations(state.date);
+  const relLines = rels.map((r, i) => `- ${ZODIAC[i].name}: ${r.grade}(${ICON_LABEL[r.grade]}) / ${r.relation} / 근거: ${r.label} / 쉬운 설명: ${r.summary}`).join('\n');
+  return (
+`날짜: ${state.date} (${dateLabelOf(state.date)})
+오늘의 60갑자 일진: ${g.fullLabel} (일진 index ${g.idx}, 천간 ${g.stem}${STEMS_HANJA[g.stemIdx]}, 지지 ${g.branch}${BRANCHES_HANJA[g.branchIdx]})
+아래는 오늘 일진의 지지와 각 띠(지지)의 전통 상성 판정 결과입니다. 등급(○ 길 / △ 보통 / ! 주의)과 근거는 이미 확정되어 있으니, 각 띠의 두 줄 운세 문구를 이 상성 근거에 딱 맞게 써 주세요.
+${relLines}
+
+작성 규칙:
+1) 위 12띠를 빠짐없이 정확히 한 번씩 포함합니다.
+2) 각 띠의 운세는 두 줄, 한 줄에 8~16자의 한국어 구어체 문장입니다. 예: '일이 술술 풀려 나가는 날이에요' / '밀려 있던 일 순서대로 해요'. 이모지/영문/따옴표 금지.
+3) 반드시 상성 근거와 어울리게 씁니다: 본명일·육합·삼합·길(○)은 좋은 기운과 추천 행동, 상충·형·해·주의(!)는 조심할 점과 한 템포 쉬어가는 조언, 파·평·보통(△)은 무난한 흐름과 루틴·정리 조언.
+4) 특정인의 죽음·질병·사고 같은 불안한 예언이나 단정적 위험 문구는 쓰지 않습니다.
+5) 출력은 아래 JSON 스키마와 정확히 같은 JSON 객체 하나만 출력합니다. icon은 위에서 확정된 등급을 그대로 적습니다.
+{"fortunes":[{"zodiac":"쥐띠","text":"첫째 줄\\n둘째 줄","icon":"○"}, ...]}`
+  );
+}
+
+function extractJsonLoose(text){
+  let s = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/,'');
+  try { return JSON.parse(s); } catch(e){}
+  const a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a !== -1 && b > a){ try { return JSON.parse(s.slice(a, b+1)); } catch(e){} }
+  throw new Error('AI 응답에서 JSON을 찾지 못했어요');
+}
+
+async function aiGenerateTexts(cfg){
+  const prompt = buildAiPrompt();
+  const system = '당신은 한국 전통 명리(60갑자 일진과 12띠 상성)에 밝은 운세 콘텐츠 작가입니다. 따뜻하고 현실적인 구어체로 12띠 생활 운세를 씁니다. 반드시 JSON 객체만 출력하세요.';
+  let raw;
+  if (cfg.provider === 'gemini'){
+    const model = (cfg.model || '').trim() || 'gemini-2.0-flash';
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.key)}`;
+    const res = await fetch(url, {
+      method:'POST', headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({
+        system_instruction:{ parts:[{ text: system }] },
+        contents:[{ role:'user', parts:[{ text: prompt }] }],
+        generationConfig:{ temperature: 0.95, responseMimeType:'application/json' },
+      }),
+    });
+    if (!res.ok) throw new Error(`Gemini API 오류 HTTP ${res.status}: ${(await res.text()).slice(0,200)}`);
+    const data = await res.json();
+    raw = ((data.candidates?.[0]?.content?.parts) || []).map(p => p.text || '').join('');
+  } else if (cfg.provider === 'openai'){
+    const model = (cfg.model || '').trim() || 'gpt-4o-mini';
+    const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json', 'Authorization': `Bearer ${cfg.key}` },
+      body: JSON.stringify({
+        model, temperature: 0.95, response_format:{ type:'json_object' },
+        messages:[{ role:'system', content: system }, { role:'user', content: prompt }],
+      }),
+    });
+    if (!res.ok) throw new Error(`OpenAI API 오류 HTTP ${res.status}: ${(await res.text()).slice(0,200)}`);
+    const data = await res.json();
+    raw = data.choices?.[0]?.message?.content || '';
+  } else {
+    throw new Error('AI 공급자가 설정되지 않았어요');
+  }
+  const payload = extractJsonLoose(raw);
+  const items = Array.isArray(payload) ? payload : payload.fortunes;
+  if (!Array.isArray(items)) throw new Error('AI 응답에 fortunes 목록이 없어요');
+  const map = {};
+  for (const it of items){
+    if (!it || typeof it !== 'object') continue;
+    const zname = String(it.zodiac || it.name || '').trim();
+    const z = ZODIAC.find(x => x.name === zname || x.name.replace('띠','') === zname || x.name === zname + '띠');
+    if (!z) continue;
+    let text = String(it.text || '').replace(/\r/g,'').trim();
+    if (!text.includes('\n')) text = text.replace(/\s*[|/]\s*/g, '\n');
+    const lines = text.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 2);
+    if (lines.length) map[z.name] = lines;
+  }
+  return map;
+}
+
+let autoBusy = false;
+async function autoFill(){
+  if (autoBusy) return;
+  const cfg = loadAiConfig();
+  const g = dayGanji(state.date);
+  autoBusy = true;
+  const btn = document.getElementById('btnAuto');
+  const prevLabel = btn.textContent;
+  btn.disabled = true;
+  try {
+    if (cfg.provider && cfg.provider !== 'local' && cfg.key){
+      btn.textContent = '🤖 AI가 일진·상성에 맞춰 작성 중…';
+      document.getElementById('playInfo').textContent = 'AI 생성 중…';
+      try {
+        const map = await aiGenerateTexts(cfg);
+        // 로컬로 기본 뼈대(등급·연도·근거)를 채운 뒤 AI 문구로 덮어쓴다.
+        localAutoFill();
+        const rels = allRelations(state.date);
+        const [y] = state.date.split('-').map(Number);
+        let used = 0;
+        ZODIAC.forEach((z, i) => {
+          const lines = map[z.name];
+          if (lines && lines.length){
+            state.fortunes[i] = makeFortune(i, shortYears(computeBirthYears(i, y)), lines[0], lines[1] || '', rels[i].grade);
+            used++;
+          }
+        });
+        syncAllInputsFromState();
+        renderPreview(); refreshRowBadges();
+        toast(`🤖 AI(${cfg.provider === 'gemini' ? 'Gemini' : 'OpenAI'})가 ${g.dayLabel} 일진·상성에 맞춰 ${used}/12띠 문구를 채웠어요`);
+        document.getElementById('playInfo').textContent = `AI 생성 완료 (${used}/12띠)`;
+      } catch (err){
+        console.warn('AI 생성 실패 → 내장 생성기 폴백', err);
+        localAutoFill(); syncAllInputsFromState(); renderPreview(); refreshRowBadges();
+        toast(`AI 생성 실패(${String(err.message || err).slice(0,80)}) → 일진·상성 내장 생성기로 채웠어요`);
+      }
+    } else {
+      localAutoFill(); syncAllInputsFromState(); renderPreview(); refreshRowBadges();
+      toast(`🎲 ${g.dayLabel}(${g.animalLabel}) 일진·상성에 맞춰 12띠 운세를 새로 채웠어요`);
+    }
+  } finally {
+    autoBusy = false; btn.disabled = false; btn.textContent = prevLabel;
+  }
+}
+
+/* =========================================================================
+   9. 에디터 UI
+   ========================================================================= */
+const rowsEl = document.getElementById('rows');
+const rowRefs = [];
+
+function gradeClass(icon){ return icon === '○' ? 'good' : (icon === '!' ? 'caution' : 'neutral'); }
+
+function buildEditor(){
+  // 상성 기준 안내 리스트
+  const helpList = document.getElementById('relHelpList');
+  helpList.innerHTML = REL_ORDER.map(cat => {
+    const info = REL_INFO[cat];
+    return `<li><b>${info.labelName} · ${info.grade} ${ICON_LABEL[info.grade]}</b><span><span style="color:#e6d5c3">${info.help}</span><br><span style="color:#b9aab8">→ ${info.summary}</span></span></li>`;
+  }).join('');
+
+  // 색상 입력
+  const colorGrid = document.getElementById('colorGrid');
+  colorGrid.innerHTML = COLOR_FIELDS.map(([k, label]) =>
+    `<label>${label}<input type="color" data-color="${k}" value="${state.colors[k]}"></label>`
+  ).join('');
+  colorGrid.querySelectorAll('input[type=color]').forEach(inp => {
+    inp.addEventListener('input', () => {
+      state.colors[inp.dataset.color] = inp.value;
+      _cloudCache.clear();
+      renderPreview();
+    });
+  });
+
+  // 12띠 행
+  rowsEl.innerHTML = '';
+  state.fortunes.forEach((f, i) => {
+    const zname = ZODIAC[i].name;
+    const row = document.createElement('div');
+    row.className = 'zrow';
+    row.innerHTML = `
+      <div class="zicon"><canvas width="96" height="96"></canvas></div>
+      <div class="zmain">
+        <div class="zhead">
+          <span class="zname">${zname}</span>
+          <span class="badge neutral" data-role="badge">—</span>
+          <span class="zbasis" data-role="basis"></span>
+        </div>
+        <div class="zsum" data-role="summary"></div>
+        <div class="zfields">
+          <label>출생연도 <input type="text" data-role="years" maxlength="24" aria-label="${zname} 출생연도"></label>
+          <span class="iconbtns" data-role="icons">
+            ${ICONS.map(ic => `<button type="button" data-icon="${ic}" title="${ICON_LABEL[ic]}">${ic} ${ICON_LABEL[ic]}</button>`).join('')}
+          </span>
+        </div>
+        <div class="zlines">
+          <input type="text" data-role="line1" maxlength="24" placeholder="첫째 줄">
+          <input type="text" data-role="line2" maxlength="24" placeholder="둘째 줄">
+        </div>
+      </div>`;
+    rowsEl.appendChild(row);
+    // 아이콘 미리 그리기
+    const iconCv = row.querySelector('.zicon canvas');
+    drawZodiacIcon(iconCv.getContext('2d'), ZODIAC[i].key, 48, 48, 84);
+
+    const yearsInp = row.querySelector('[data-role=years]');
+    const line1Inp = row.querySelector('[data-role=line1]');
+    const line2Inp = row.querySelector('[data-role=line2]');
+    yearsInp.value = f.yearsText; line1Inp.value = f.line1; line2Inp.value = f.line2;
+    yearsInp.addEventListener('input', () => { state.fortunes[i].yearsText = yearsInp.value; renderPreview(); });
+    line1Inp.addEventListener('input', () => { state.fortunes[i].line1 = line1Inp.value; renderPreview(); });
+    line2Inp.addEventListener('input', () => { state.fortunes[i].line2 = line2Inp.value; renderPreview(); });
+    row.querySelectorAll('[data-role=icons] button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.fortunes[i].icon = btn.dataset.icon;
+        refreshRowBadge(i);
+        renderPreview();
+      });
+    });
+    rowRefs.push({ row, yearsInp, line1Inp, line2Inp, iconBtns: [...row.querySelectorAll('[data-role=icons] button')] });
+  });
+  refreshRowBadges();
+  syncTopInputs();
+}
+
+function refreshRowBadge(i){
+  const ref = rowRefs[i];
+  const rel = allRelations(state.date)[i];
+  const f = state.fortunes[i];
+  const badge = ref.row.querySelector('[data-role=badge]');
+  // 뱃지: 상성 + 아이콘 등급 (아이콘을 수동 변경하면 그 등급을 표시)
+  const gradeText = `${f.icon} ${ICON_LABEL[f.icon] || ''}`;
+  badge.textContent = `${rel.relation} · ${gradeText}`;
+  badge.className = `badge ${gradeClass(f.icon)}`;
+  badge.title = rel.help;
+  ref.row.querySelector('[data-role=basis]').textContent = `근거: ${rel.label}${f.icon !== rel.grade ? ` (전통 상성 등급: ${rel.grade} ${ICON_LABEL[rel.grade]})` : ''}`;
+  ref.row.querySelector('[data-role=summary]').textContent = `💡 ${rel.summary}`;
+  ref.iconBtns.forEach(btn => btn.classList.toggle('on', btn.dataset.icon === f.icon));
+}
+function refreshRowBadges(){
+  for (let i=0;i<ZODIAC.length;i++) refreshRowBadge(i);
+  const g = dayGanji(state.date);
+  document.getElementById('ganjiText').textContent = `${g.dayLabel} · ${g.animalLabel}`;
+  document.getElementById('dateLabelText').textContent = dateLabelOf(state.date);
+  document.getElementById('dateInput').value = state.date;
+}
+function syncRowInputs(){
+  state.fortunes.forEach((f, i) => {
+    const ref = rowRefs[i];
+    ref.yearsInp.value = f.yearsText; ref.line1Inp.value = f.line1; ref.line2Inp.value = f.line2;
+  });
+  refreshRowBadges();
+}
+function syncTopInputs(){
+  document.getElementById('inTitle').value = state.title;
+  document.getElementById('inCta').value = state.ctaText;
+  document.getElementById('inCtaEmph').value = state.ctaEmphasis;
+  document.getElementById('inNotice').value = state.noticeText;
+  document.getElementById('safeEnabled').checked = state.safeArea.enabled;
+  document.getElementById('safeRight').value = state.safeArea.rightPct;
+  document.getElementById('safeBottom').value = state.safeArea.bottomPct;
+  document.getElementById('showGuide').checked = state.showSafeGuide;
+  document.getElementById('showStatus').checked = state.showStatusIcon;
+  document.querySelectorAll('#colorGrid input[type=color]').forEach(inp => { inp.value = state.colors[inp.dataset.color]; });
+}
+function syncAllInputsFromState(){ syncRowInputs(); }
+
+function loadSample(){
+  state.date = '2026-12-18';
+  state.fortunes = sampleFortunes();
+  syncAllInputsFromState();
+  refreshRowBadges();
+  renderPreview();
+  toast('12월 18일 금요일 샘플 데이터를 불러왔어요');
+}
+
+let toastTimer = null;
+function toast(msg){
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+/* 이벤트 연결 */
+function bindEvents(){
+  document.getElementById('dateInput').addEventListener('change', e => {
+    if (!e.target.value) return;
+    state.date = e.target.value;
+    refreshRowBadges();
+    renderPreview();
+  });
+  document.getElementById('btnAuto').addEventListener('click', autoFill);
+  document.getElementById('btnAutoTop').addEventListener('click', autoFill);
+  document.getElementById('btnReloadSample').addEventListener('click', loadSample);
+
+  document.getElementById('btnPlay').addEventListener('click', () => {
+    if (playState.playing && !playState.paused) pausePlayback(); else startPlayback();
+  });
+  document.getElementById('btnPlayTop').addEventListener('click', () => {
+    startPlayback();
+    document.getElementById('previewCanvas').scrollIntoView({ behavior:'smooth', block:'center' });
+  });
+  document.getElementById('btnStop').addEventListener('click', () => { stopPlayback(false); renderPreview(); });
+
+  document.getElementById('btnPng').addEventListener('click', downloadPng);
+  document.getElementById('btnPngTop').addEventListener('click', downloadPng);
+  document.getElementById('btnJson').addEventListener('click', () => {
+    downloadJson(buildFortunesJson(), `fortunes_${state.date}.json`);
+    toast(`fortunes_${state.date}.json을 저장했어요 (data/ 폴더에 넣으면 Python CLI가 그대로 사용)`);
+  });
+  document.getElementById('btnTheme').addEventListener('click', () => {
+    downloadJson(buildThemeJson(), 'theme.json');
+    toast('theme.json을 저장했어요 (config/theme.json 으로 교체 가능)');
+  });
+
+  // 제목/문구 설정
+  const bindText = (id, key) => {
+    document.getElementById(id).addEventListener('input', e => { state[key] = e.target.value; renderPreview(); });
+  };
+  bindText('inTitle', 'title'); bindText('inCta', 'ctaText'); bindText('inCtaEmph', 'ctaEmphasis'); bindText('inNotice', 'noticeText');
+
+  // 안전 영역 · 옵션
+  document.getElementById('safeEnabled').addEventListener('change', e => { state.safeArea.enabled = e.target.checked; renderPreview(); });
+  document.getElementById('safeRight').addEventListener('input', e => { state.safeArea.rightPct = Math.max(0, Math.min(35, Number(e.target.value) || 0)); renderPreview(); });
+  document.getElementById('safeBottom').addEventListener('input', e => { state.safeArea.bottomPct = Math.max(0, Math.min(45, Number(e.target.value) || 0)); renderPreview(); });
+  document.getElementById('showGuide').addEventListener('change', e => { state.showSafeGuide = e.target.checked; renderPreview(); });
+  document.getElementById('showStatus').addEventListener('change', e => { state.showStatusIcon = e.target.checked; renderPreview(); });
+  document.getElementById('btnResetColors').addEventListener('click', () => {
+    state.colors = Object.assign({}, DEFAULT_COLORS); _cloudCache.clear(); syncTopInputs(); renderPreview(); toast('기본 색상으로 되돌렸어요');
+  });
+
+  // 배경 템플릿 이미지
+  document.getElementById('templateFile').addEventListener('change', e => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => { state.templateImage = img; renderPreview(); toast('배경 템플릿 이미지를 적용했어요 (배경으로만 사용)'); };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+  document.getElementById('btnClearTemplate').addEventListener('click', () => {
+    state.templateImage = null; document.getElementById('templateFile').value = ''; renderPreview(); toast('기본 배경으로 되돌렸어요');
+  });
+
+  // AI 설정
+  document.getElementById('btnSaveAi').addEventListener('click', () => {
+    const cfg = {
+      provider: document.getElementById('aiProvider').value,
+      model: document.getElementById('aiModel').value.trim(),
+      key: document.getElementById('aiKey').value.trim(),
+    };
+    if (cfg.provider !== 'local' && !cfg.key){ toast('API 키를 입력하세요 (키가 없으면 내장 생성기를 씁니다)'); return; }
+    saveAiConfig(cfg); refreshAiUi();
+    toast(cfg.provider === 'local' ? '내장 일진·상성 생성기를 사용합니다' : `${cfg.provider === 'gemini' ? 'Gemini' : 'OpenAI'} 설정을 저장했어요 (이 브라우저에만 저장)`);
+  });
+  document.getElementById('btnClearAi').addEventListener('click', () => {
+    localStorage.removeItem(AI_STORE_KEY);
+    document.getElementById('aiProvider').value = 'local'; document.getElementById('aiModel').value = ''; document.getElementById('aiKey').value = '';
+    refreshAiUi(); toast('저장된 AI 키를 삭제했어요');
+  });
+}
+
+/* =========================================================================
+   10. 초기화
+   ========================================================================= */
+function init(){
+  buildEditor();
+  bindEvents();
+  refreshAiUi();
+  const startRender = () => { renderPreview(); };
+  if (document.fonts && document.fonts.ready){
+    // 웹폰트(Noto Sans KR)가 준비되면 다시 그려 선명하게 표시
+    document.fonts.ready.then(startRender).catch(startRender);
+  }
+  startRender();
+  setTimeout(startRender, 600);
+}
+init();
+</script>
+</body>
+</html>

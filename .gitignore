@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# 실행 산출물 (대용량 mp4 등) — 샘플 preview.png / metadata.txt 만 저장소에 포함
+outputs/*
+!outputs/2026-12-18/
+outputs/2026-12-18/*
+!outputs/2026-12-18/preview.png
+!outputs/2026-12-18/metadata.txt
+!outputs/2026-12-19/
+outputs/2026-12-19/*
+!outputs/2026-12-19/preview.png
+!outputs/2026-12-19/metadata.txt
+
+# 비밀 정보 (절대 커밋 금지)
+config/client_secrets.json
+config/token.json
+*.secret.json
+.env

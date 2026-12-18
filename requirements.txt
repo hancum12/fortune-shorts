@@ -1,0 +1,25 @@
+# ============================================================
+# 필수 패키지 (미리보기 PNG / MP4 영상 생성에 필요)
+# ============================================================
+Pillow>=10.0.0
+numpy>=1.24.0
+
+# ============================================================
+# 선택 패키지 — YouTube 업로드(--upload / upload 명령)를 쓸 때만 필요
+#   pip install google-api-python-client google-auth-oauthlib
+# ============================================================
+google-api-python-client>=2.100.0
+google-auth-oauthlib>=1.0.0
+google-auth>=2.0.0
+
+# ============================================================
+# 시스템 의존성 (pip 아님)
+#   - FFmpeg (libx264 + aac 포함 빌드, ffprobe 동반)
+#       Windows: winget install Gyan.FFmpeg  /  choco install ffmpeg
+#       macOS  : brew install ffmpeg
+#       Linux  : sudo apt-get install ffmpeg
+#   - 한글 폰트 (예: Noto Sans CJK KR, 맑은 고딕, 애플 SD 고딕)
+#       Linux  : sudo apt-get install fonts-noto-cjk
+#       또는 theme.json fonts.regular / 환경변수 FORTUNE_FONT_PATH 로 지정
+#   - AI 자동 생성은 추가 패키지 없이 urllib.request 로 동작 (GEMINI_API_KEY 또는 OPENAI_API_KEY)
+# ============================================================

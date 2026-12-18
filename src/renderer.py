@@ -1,0 +1,966 @@
+"""띠별 운세 쇼츠 이미지 렌더러 (Pillow 전용, 외부 이미지 없이 전통 디자인을 그린다).
+
+- render_base(): 정지 표 1장 (preview.png)
+- iter_frames(): 인트로 → 12띠 하이라이트 → 아웃트로 프레임 시퀀스 (1080x1920)
+"""
+from __future__ import annotations
+
+import logging
+import math
+import os
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+from typing import Iterator
+
+import numpy as np
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
+
+from .errors import FontNotFoundError
+from .icons import zodiac_icon
+from .models import FortuneDay, ZodiacFortune
+from .theme import Theme
+
+logger = logging.getLogger(__name__)
+
+RGBA = tuple[int, int, int, int]
+
+
+# --------------------------------------------------------------------------- #
+# 색/그라데이션 유틸
+# --------------------------------------------------------------------------- #
+def hex_rgba(value: str, alpha: int = 255) -> RGBA:
+    s = str(value).strip().lstrip("#")
+    if len(s) == 3:
+        s = "".join(c * 2 for c in s)
+    if len(s) == 6:
+        r, g, b = int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16)
+        return (r, g, b, alpha)
+    if len(s) == 8:
+        return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16), int(s[6:8], 16))
+    raise ValueError(f"색상 값이 올바르지 않습니다: {value!r}")
+
+
+def lighten(color: str, amount: float = 0.85) -> RGBA:
+    r, g, b, _ = hex_rgba(color)
+    return (
+        int(r + (255 - r) * amount),
+        int(g + (255 - g) * amount),
+        int(b + (255 - b) * amount),
+        255,
+    )
+
+
+def smoothstep(x: float) -> float:
+    x = max(0.0, min(1.0, x))
+    return x * x * (3 - 2 * x)
+
+
+def _vertical_gradient(w: int, h: int, c_top: str, c_bottom: str) -> Image.Image:
+    top = np.array(hex_rgba(c_top)[:3], dtype=np.float32)
+    bot = np.array(hex_rgba(c_bottom)[:3], dtype=np.float32)
+    t = np.linspace(0.0, 1.0, h, dtype=np.float32)[:, None]
+    column = (top[None, :] * (1 - t) + bot[None, :] * t).astype(np.uint8)  # (h, 3)
+    arr = np.repeat(column[:, None, :], w, axis=1)
+    return Image.fromarray(arr, "RGB")
+
+
+def _horizontal_gradient(w: int, h: int, c_left: str, c_right: str) -> Image.Image:
+    a = np.array(hex_rgba(c_left)[:3], dtype=np.float32)
+    b = np.array(hex_rgba(c_right)[:3], dtype=np.float32)
+    t = np.linspace(0.0, 1.0, w, dtype=np.float32)[None, :, None]
+    row = (a[None, None, :] * (1 - t) + b[None, None, :] * t).astype(np.uint8)  # (1,w,3)
+    arr = np.repeat(row, h, axis=0)
+    return Image.fromarray(arr, "RGB")
+
+
+def _rounded_gradient(w: int, h: int, radius: int, c_top: str, c_bottom: str, horizontal: bool = False) -> Image.Image:
+    grad = _horizontal_gradient(w, h, c_top, c_bottom) if horizontal else _vertical_gradient(w, h, c_top, c_bottom)
+    mask = Image.new("L", (max(1, w), max(1, h)), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w - 1, h - 1), radius=radius, fill=255)
+    out = grad.convert("RGBA")
+    out.putalpha(mask)
+    return out
+
+
+def cover_resize(img: Image.Image, w: int, h: int) -> Image.Image:
+    scale = max(w / img.width, h / img.height)
+    nw, nh = max(w, int(round(img.width * scale))), max(h, int(round(img.height * scale)))
+    resized = img.resize((nw, nh), Image.LANCZOS)
+    left = (nw - w) // 2
+    top = (nh - h) // 2
+    return resized.crop((left, top, left + w, top + h))
+
+
+# --------------------------------------------------------------------------- #
+# 폰트
+# --------------------------------------------------------------------------- #
+class FontManager:
+    def __init__(self, regular_path: Path, bold_path: Path | None, synthetic_bold: bool, logger_: logging.Logger | None = None) -> None:
+        self.regular_path = regular_path
+        self.bold_path = bold_path
+        self.synthetic_bold = synthetic_bold or bold_path is None
+        self.has_real_bold = bold_path is not None
+        self._cache: dict[tuple[str, int], ImageFont.FreeTypeFont] = {}
+        self.logger = logger_ or logger
+
+    def font(self, size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
+        size = max(1, int(round(size)))
+        path = self.bold_path if (bold and self.has_real_bold and self.bold_path is not None) else self.regular_path
+        key = (str(path), size)
+        if key not in self._cache:
+            self._cache[key] = ImageFont.truetype(str(path), size)
+        return self._cache[key]
+
+    def stroke(self, size: int, bold: bool = False) -> int:
+        """합성 볼드(외곽선 덧칠) 두께. 실제 굵은 폰트가 있으면 0."""
+        if not bold or self.has_real_bold and not self.synthetic_bold:
+            return 0
+        if size < 16:
+            return 0
+        if size < 40:
+            return 1
+        return max(2, int(round(size * 0.045)))
+
+    def text_width(self, text: str, size: int, bold: bool = False) -> float:
+        font = self.font(size, bold)
+        sw = self.stroke(size, bold)
+        return float(font.getlength(text) + sw * 2)
+
+    def draw(
+        self,
+        draw: ImageDraw.ImageDraw,
+        xy: tuple[float, float],
+        text: str,
+        size: int,
+        fill: RGBA | str,
+        bold: bool = False,
+        anchor: str = "la",
+        stroke_extra: int = 0,
+        stroke_fill: RGBA | str | None = None,
+        stroke_width: int | None = None,
+    ) -> None:
+        if not text:
+            return
+        font = self.font(size, bold)
+        sw = self.stroke(size, bold) if stroke_width is None else stroke_width
+        sw += stroke_extra
+        draw.text(
+            xy,
+            text,
+            font=font,
+            fill=fill,
+            anchor=anchor,
+            stroke_width=max(0, sw),
+            stroke_fill=stroke_fill if stroke_fill is not None else fill,
+        )
+
+
+def _try_load_font(path: Path) -> tuple[bool, str]:
+    if not path.exists():
+        return False, "파일 없음"
+    if not path.is_file():
+        return False, "파일이 아님"
+    try:
+        f = ImageFont.truetype(str(path), 24)
+        mask = f.getmask("가")
+        if mask.getbbox() is None or f.getlength("가") <= 0:
+            return False, "한글 글리프 없음"
+    except Exception as exc:  # noqa: BLE001 - 폰트 로드 실패 사유를 그대로 보여 준다
+        return False, f"로드 실패 ({exc})"
+    return True, "ok"
+
+
+def build_font_manager(
+    theme: Theme,
+    cli_font: str | None = None,
+    cli_font_bold: str | None = None,
+    logger_: logging.Logger | None = None,
+) -> FontManager:
+    """테마/환경변수/CLI/후보 경로 순으로 한글 폰트를 찾아 FontManager를 만든다."""
+    log = logger_ or logger
+    env_regular = os.environ.get("FORTUNE_FONT_PATH", "").strip()
+    env_bold = os.environ.get("FORTUNE_FONT_BOLD_PATH", "").strip()
+    theme_regular = str(theme.get("fonts.regular", "") or "").strip()
+    theme_bold = str(theme.get("fonts.bold", "") or "").strip()
+    candidates_regular = list(theme.get("fonts.candidates_regular", []) or [])
+    candidates_bold = list(theme.get("fonts.candidates_bold", []) or [])
+    synthetic_allowed = bool(theme.get("fonts.synthetic_bold", True))
+
+    def collect(cli: str | None, env: str, theme_val: str, cands: list[str]) -> list[tuple[str, Path]]:
+        out: list[tuple[str, Path]] = []
+        seen: set[str] = set()
+        for label, raw in (("CLI", cli), ("환경변수", env), ("theme.json", theme_val)):
+            if raw and str(raw).strip():
+                key = str(raw).strip()
+                if key not in seen:
+                    seen.add(key)
+                    out.append((label, Path(key).expanduser()))
+        for c in cands:
+            if c and str(c).strip() and str(c).strip() not in seen:
+                seen.add(str(c).strip())
+                out.append(("후보 경로", Path(str(c)).expanduser()))
+        return out
+
+    regular_checked: list[str] = []
+    regular_path: Path | None = None
+    for origin, path in collect(cli_font, env_regular, theme_regular, candidates_regular):
+        ok, reason = _try_load_font(path)
+        regular_checked.append(f"  - [{origin}] {path} ({reason})")
+        if ok:
+            regular_path = path
+            break
+    if regular_path is None:
+        raise FontNotFoundError(
+            "한글 폰트 파일을 찾지 못했습니다.\n"
+            "확인한 경로:\n" + "\n".join(regular_checked) + "\n"
+            "해결 방법:\n"
+            "  1) theme.json 의 fonts.regular 에 한글 폰트(.ttf/.otf/.ttc) 절대경로를 지정하세요.\n"
+            "  2) 또는 환경변수 FORTUNE_FONT_PATH=/경로/폰트.ttf 로 지정하세요.\n"
+            "  3) 또는 CLI 옵션 --font /경로/폰트.ttf 로 지정하세요.\n"
+            "  4) 폰트가 없다면 설치: Linux `sudo apt-get install fonts-noto-cjk` / "
+            "Windows는 C:/Windows/Fonts/malgun.ttf(맑은 고딕), macOS는 /System/Library/Fonts/AppleSDGothicNeo.ttc 가 기본 포함입니다."
+        )
+
+    bold_checked: list[str] = []
+    bold_path: Path | None = None
+    for origin, path in collect(cli_font_bold, env_bold, theme_bold, candidates_bold):
+        if path == regular_path and style_is_regular_only(path):
+            bold_checked.append(f"  - [{origin}] {path} (굵은 폰트 아님 → 합성 볼드 사용)")
+            continue
+        ok, reason = _try_load_font(path)
+        bold_checked.append(f"  - [{origin}] {path} ({reason})")
+        if ok:
+            bold_path = path
+            break
+
+    synthetic = synthetic_allowed or bold_path is None
+    log.info("한글 폰트: regular=%s / bold=%s (synthetic=%s)", regular_path, bold_path or regular_path, synthetic)
+    if bold_path is None:
+        log.info(
+            "굵은 한글 폰트를 찾지 못해 합성 볼드(외곽선)로 표시합니다. "
+            "더 선명한 굵은 글씨를 원하면 theme.json fonts.bold 또는 FORTUNE_FONT_BOLD_PATH를 지정하세요."
+        )
+    return FontManager(regular_path, bold_path, synthetic_bold=synthetic, logger_=log)
+
+
+def style_is_regular_only(path: Path) -> bool:
+    name = path.name.lower()
+    return not any(tag in name for tag in ("bold", "black", "heavy", "extrabold", "semibold"))
+
+
+# --------------------------------------------------------------------------- #
+# 레이아웃
+# --------------------------------------------------------------------------- #
+@dataclass
+class Layout:
+    width: int
+    height: int
+    cx: float
+    frame: tuple[int, int, int, int]
+    content_left: int
+    content_right: int
+    badge_y: int
+    badge_h: int
+    title_top: int
+    title_size: int
+    cards_top: int
+    card_x: int
+    card_w: int
+    card_h: int
+    card_gap: int
+    cards_bottom: int
+    cta_top: int
+    cta_h: int
+    cta_left: int
+    cta_right: int
+    notice_cy: int
+    k: float  # 카드 내부 요소 배율
+
+
+# --------------------------------------------------------------------------- #
+# SceneRenderer
+# --------------------------------------------------------------------------- #
+class SceneRenderer:
+    def __init__(
+        self,
+        day: FortuneDay,
+        theme: Theme,
+        fonts: FontManager | None = None,
+        template_image: str | Path | None = None,
+        show_status_icon: bool | None = None,
+        logger_: logging.Logger | None = None,
+    ) -> None:
+        self.day = day
+        self.theme = theme
+        self.logger = logger_ or logger
+        self.fonts = fonts or build_font_manager(theme, logger_=self.logger)
+        self.width = theme.width
+        self.height = theme.height
+        self.fps = theme.fps
+        self.timing = theme.get("timing", {}) or {}
+        self.intro_sec = float(self.timing.get("intro_sec", 1.4))
+        self.row_sec = float(self.timing.get("row_sec", 1.6))
+        self.outro_sec = float(self.timing.get("outro_sec", 1.4))
+        self.up_sec = float(self.timing.get("highlight_up_sec", 0.22))
+        self.down_sec = float(self.timing.get("highlight_down_sec", 0.28))
+        self.crossfade_sec = float(self.timing.get("crossfade_sec", 0.30))
+        self.intro_fade_in_sec = float(self.timing.get("intro_fade_in_sec", 0.30))
+        self.show_status_icon = bool(theme.get("show_status_icon", True)) if show_status_icon is None else show_status_icon
+
+        tmpl = template_image if template_image else (theme.resolve_path(str(theme.get("background_image", "") or "")) if theme.get("background_image") else None)
+        if tmpl is not None:
+            tmpl = Path(tmpl)
+            if not tmpl.exists():
+                raise FontNotFoundError(f"배경 템플릿 이미지를 찾을 수 없습니다: {tmpl}")
+        self.template_path = tmpl
+
+        self.layout = self._compute_layout()
+        self.bg_layer = self._build_background()
+        self.board_base = self._build_board_base()
+        self.intro_frame = self._build_intro()
+        self.outro_frame = self._build_outro()
+        self.intro_dark = ImageEnhance.Brightness(self.intro_frame).enhance(0.30)
+        self._hl_cards = self._build_highlight_cards()
+        self._alpha_tables = [[int(v * lvl / 32) for v in range(256)] for lvl in range(33)]
+        self._board_start = self.board_base  # 인트로→본편 크로스페이드용
+
+    # ---- 타임라인 --------------------------------------------------------- #
+    @property
+    def n_rows(self) -> int:
+        return len(self.day.fortunes)
+
+    @property
+    def board_duration(self) -> float:
+        return self.row_sec * self.n_rows
+
+    @property
+    def total_duration(self) -> float:
+        return self.intro_sec + self.board_duration + self.outro_sec
+
+    @property
+    def total_frames(self) -> int:
+        return int(round(self.total_duration * self.fps))
+
+    @property
+    def sfx_times(self) -> list[float]:
+        """각 띠 하이라이트 시작 시점(초)."""
+        return [self.intro_sec + i * self.row_sec for i in range(self.n_rows)]
+
+    # ---- 레이아웃 계산 ----------------------------------------------------- #
+    def _compute_layout(self) -> Layout:
+        W, H = self.width, self.height
+        sa = self.theme.get("safe_area", {}) or {}
+        if bool(sa.get("enabled", True)):
+            right_limit = W * (1 - float(sa.get("right_pct", 18)) / 100.0)
+            bottom_limit = H * (1 - float(sa.get("bottom_pct", 28)) / 100.0)
+            left_limit = W * float(sa.get("left_pct", 0)) / 100.0
+            top_limit = H * float(sa.get("top_pct", 0)) / 100.0
+        else:
+            right_limit, bottom_limit, left_limit, top_limit = W, H, 0, 0
+
+        frame_left = int(round(left_limit + 24))
+        frame_top = int(round(top_limit + 32))
+        frame_right = int(math.floor(right_limit - 9))
+        frame_bottom = int(math.floor(bottom_limit - 10))
+        content_left = frame_left + 24
+        content_right = frame_right - 24
+        cx = (content_left + content_right) / 2.0
+
+        badge_h = 54
+        badge_y = frame_top + 20
+        title_size = 72
+        title_top = badge_y + badge_h + 2
+        title_block_h = int(title_size * 1.16) + 8
+        cards_top = title_top + title_block_h + 14
+
+        cta_h = 62
+        notice_font = 21
+        notice_cy = frame_bottom - 14 - int(notice_font * 0.72)
+        cta_top = notice_cy - int(notice_font * 0.72) - 10 - cta_h
+        cards_avail = (cta_top - 14) - cards_top
+        gap = 5
+        card_h = max(48, (cards_avail - gap * (12 - 1)) // 12)
+        used = card_h * 12 + gap * 11
+        cards_y0 = cards_top + max(0, (cards_avail - used) // 2)
+
+        card_x = content_left
+        card_w = content_right - content_left
+        k = max(1.0, min(1.45, card_h / 81.0))
+
+        return Layout(
+            width=W, height=H, cx=cx,
+            frame=(frame_left, frame_top, frame_right, frame_bottom),
+            content_left=content_left, content_right=content_right,
+            badge_y=badge_y, badge_h=badge_h,
+            title_top=title_top, title_size=title_size,
+            cards_top=cards_y0, card_x=card_x, card_w=card_w, card_h=card_h,
+            card_gap=gap, cards_bottom=cards_y0 + used,
+            cta_top=cta_top, cta_h=cta_h, cta_left=content_left, cta_right=content_right,
+            notice_cy=notice_cy, k=k,
+        )
+
+    # ---- 배경 ------------------------------------------------------------- #
+    def _build_background(self) -> Image.Image:
+        W, H = self.width, self.height
+        if self.template_path is not None:
+            with Image.open(self.template_path) as im:
+                bg = cover_resize(im.convert("RGB"), W, H)
+            self.logger.info("배경 템플릿 이미지 사용: %s", self.template_path)
+            return bg
+
+        # 1) 세로 그라데이션 (붉은 주황 → 아래로 갈수록 연한 살구빛)
+        stops = [(float(p), str(c)) for p, c in (self.theme.get("colors.bg_stops", []) or [])]
+        if not stops:
+            stops = [(0.0, "#C8431F"), (0.55, "#E67547"), (1.0, "#F8C7A5")]
+        pos = np.array([p for p, _ in stops], dtype=np.float32)
+        cols = np.array([hex_rgba(c)[:3] for _, c in stops], dtype=np.float32)
+        ys = np.linspace(0.0, 1.0, H, dtype=np.float32)
+        column = np.stack([np.interp(ys, pos, cols[:, ch]) for ch in range(3)], axis=1).astype(np.uint8)
+        arr = np.repeat(column[:, None, :], W, axis=1)
+        bg = Image.fromarray(arr, "RGB").convert("RGBA")
+
+        overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(overlay)
+        gold = hex_rgba(self.theme.color("gold", "#F4C869"))
+        gold_light = hex_rgba(self.theme.color("gold_light", "#FFE9B4"))
+        gold_dark = hex_rgba(self.theme.color("gold_dark", "#A56E26"))
+        L = self.layout
+
+        # 2) 은은한 동심원 물결 무늬 (전통 창호지 느낌)
+        cx = L.cx
+        for i, radius in enumerate(range(360, 1500, 78)):
+            alpha = 16 if i % 2 == 0 else 10
+            d.ellipse((cx - radius, -260 - radius // 2, cx + radius, -260 + radius * 3 // 2), outline=(255, 214, 150, alpha), width=3)
+
+        # 3) 금색 전통 테두리 + 모서리 격자 문양
+        fx0, fy0, fx1, fy1 = L.frame
+        frame_col = hex_rgba(self.theme.color("frame", "#F2C369"))
+        d.rounded_rectangle((fx0 + 3, fy0 + 4, fx1 + 3, fy1 + 4), radius=6, outline=(90, 28, 12, 110), width=6)
+        d.rounded_rectangle((fx0, fy0, fx1, fy1), radius=5, outline=frame_col, width=5)
+        d.rounded_rectangle((fx0 + 10, fy0 + 10, fx1 - 10, fy1 - 10), radius=4, outline=(255, 226, 160, 170), width=2)
+        csize = 46
+        for x, sx in ((fx0, 1), (fx1, -1)):
+            for y, sy in ((fy0, 1), (fy1, -1)):
+                self._draw_corner_lattice(d, x, y, sx, sy, csize, frame_col, 3)
+
+        # 4) 상단 양쪽 매듭/술 장식
+        span = fx1 - fx0
+        self._draw_tassel(d, fx0 + int(span * 0.072), fy0, gold, gold_light, gold_dark)
+        self._draw_tassel(d, fx1 - int(span * 0.072), fy0, gold, gold_light, gold_dark)
+
+        # 5) 반짝임(✦) 장식
+        sparkle_col = hex_rgba(self.theme.color("sparkle", "#FFE6A8"))
+        for sx, sy, sr in (
+            (150, 78, 11), (238, 58, 7), (356, 48, 5), (664, 62, 8), (742, 84, 12),
+            (112, 200, 8), (792, 186, 9), (628, 44, 6), (176, 128, 5), (728, 132, 5),
+            (64, 420, 6), (820, 380, 6), (40, 860, 5), (1000 if fx1 > 1000 else 838, 720, 5),
+        ):
+            if fx0 + 14 < sx < fx1 - 14 and fy0 + 14 < sy < fy1 - 14:
+                self._draw_sparkle(d, sx, sy, sr, sparkle_col)
+
+        # 6) 구름 장식
+        cloud_fill = hex_rgba(self.theme.color("cloud_fill", "#FFE9CC"), 225)
+        cloud_outline = hex_rgba(self.theme.color("cloud_outline", "#F4C869"))
+        self._draw_cloud(overlay, int(cx * 0.25), 172, 100, cloud_fill, cloud_outline)
+        self._draw_cloud(overlay, int(cx * 1.72), 222, 116, cloud_fill, cloud_outline)
+        self._draw_cloud(overlay, fx0 + 58, 268, 78, cloud_fill, cloud_outline)
+
+        bg = Image.alpha_composite(bg, overlay)
+        return bg.convert("RGB")
+
+    @staticmethod
+    def _draw_corner_lattice(d: ImageDraw.ImageDraw, x: int, y: int, sx: int, sy: int, size: int, color: RGBA, width: int) -> None:
+        def X(u: float) -> float:
+            return x + sx * u
+
+        def Y(v: float) -> float:
+            return y + sy * v
+
+        s = size
+        # 바깥 사각형 + 내부 격자/번개 문양 (전통 창살 느낌)
+        d.rectangle((min(X(0), X(s)), min(Y(0), Y(s)), max(X(0), X(s)), max(Y(0), Y(s))), outline=color, width=width)
+        d.line([(X(0.36 * s), Y(0)), (X(0.36 * s), Y(s))], fill=color, width=width)
+        d.line([(X(0), Y(0.36 * s)), (X(s), Y(0.36 * s))], fill=color, width=width)
+        d.line([(X(0.68 * s), Y(0.36 * s)), (X(0.68 * s), Y(s))], fill=color, width=width)
+        d.line([(X(0.36 * s), Y(0.68 * s)), (X(s), Y(0.68 * s))], fill=color, width=width)
+        # 짧은 연장선
+        d.line([(X(s), Y(0.18 * s)), (X(1.55 * s), Y(0.18 * s))], fill=color, width=width)
+        d.line([(X(0.18 * s), Y(s)), (X(0.18 * s), Y(1.55 * s))], fill=color, width=width)
+
+    @staticmethod
+    def _draw_sparkle(d: ImageDraw.ImageDraw, cx: int, cy: int, r: int, color: RGBA) -> None:
+        pts = []
+        for i in range(8):
+            ang = math.radians(i * 45 - 90)
+            rad = r if i % 2 == 0 else r * 0.26
+            pts.append((cx + rad * math.cos(ang), cy + rad * math.sin(ang)))
+        d.polygon(pts, fill=color)
+
+    def _draw_tassel(self, d: ImageDraw.ImageDraw, cx: int, top_y: int, gold: RGBA, light: RGBA, dark: RGBA) -> None:
+        # 위에서 내려오는 끈
+        d.line([(cx, top_y), (cx, top_y + 24)], fill=dark, width=5)
+        d.line([(cx, top_y), (cx, top_y + 24)], fill=gold, width=3)
+        # 매듭(사각 고리 4개 + 가운데 마름모)
+        ky = top_y + 42
+        for dx, dy in ((0, -10), (0, 10), (-10, 0), (10, 0)):
+            box = (cx + dx - 7, ky + dy - 7, cx + dx + 7, ky + dy + 7)
+            d.ellipse(box, outline=dark, width=5)
+            d.ellipse(box, outline=gold, width=3)
+        d.polygon([(cx, ky - 8), (cx + 8, ky), (cx, ky + 8), (cx - 8, ky)], fill=gold, outline=dark)
+        # 술 상단 캡
+        d.rounded_rectangle((cx - 9, ky + 20, cx + 9, ky + 30), radius=4, fill=gold, outline=dark, width=2)
+        d.ellipse((cx - 6, ky + 28, cx + 6, ky + 38), fill=gold, outline=dark, width=2)
+        # 술 털
+        for i in range(-3, 4):
+            x_top = cx + i * 3.2
+            x_bot = cx + i * 4.2
+            d.line([(x_top, ky + 37), (x_bot, ky + 84)], fill=dark, width=4)
+            d.line([(x_top, ky + 37), (x_bot, ky + 84)], fill=light if i % 2 == 0 else gold, width=2)
+        # 반짝임
+        self._draw_sparkle(d, cx - 24, ky - 4, 5, light)
+
+    def _draw_cloud(self, target: Image.Image, cx: int, cy: int, w: int, fill: RGBA, outline: RGBA) -> None:
+        h = max(24, int(w * 0.62))
+        mask = Image.new("L", (w, h), 0)
+        md = ImageDraw.Draw(mask)
+        md.rounded_rectangle((int(w * 0.06), int(h * 0.52), int(w * 0.94), int(h * 0.88)), radius=int(h * 0.18), fill=255)
+        md.ellipse((int(w * 0.10), int(h * 0.28), int(w * 0.48), int(h * 0.86)), fill=255)
+        md.ellipse((int(w * 0.30), int(h * 0.06), int(w * 0.72), int(h * 0.80)), fill=255)
+        md.ellipse((int(w * 0.54), int(h * 0.26), int(w * 0.90), int(h * 0.84)), fill=255)
+        ol = 3
+        dil = mask.filter(ImageFilter.MaxFilter(2 * ol + 1))
+        ring = ImageChops.subtract(dil, mask)
+        x0, y0 = cx - w // 2, cy - h // 2
+        layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        layer.paste(Image.new("RGBA", (w, h), outline), (0, 0), ring)
+        layer.paste(Image.new("RGBA", (w, h), fill), (0, 0), mask)
+        ld = ImageDraw.Draw(layer)
+        # 구름 소용돌이 선
+        ld.arc((int(w * 0.36), int(h * 0.22), int(w * 0.70), int(h * 0.62)), 170, 380, fill=outline, width=3)
+        ld.arc((int(w * 0.48), int(h * 0.34), int(w * 0.66), int(h * 0.56)), 200, 420, fill=outline, width=2)
+        target.alpha_composite(layer, (x0, y0))
+
+    # ---- 헤더/푸터 --------------------------------------------------------- #
+    def _draw_badge(self, canvas: Image.Image, d: ImageDraw.ImageDraw, cy: int, height: int = 54, font_size: int = 31) -> tuple[int, int, int, int]:
+        text = str(self.theme.get("content.date_badge_format", "• {date_label} •")).format(date_label=self.day.date_label)
+        tw = self.fonts.text_width(text, font_size, bold=True)
+        w = int(round(tw + 52))
+        h = height
+        x0 = int(round(self.layout.cx - w / 2))
+        y0 = int(round(cy - h / 2))
+        c1 = self.theme.color("badge_fill", "#6B2440")
+        c2 = self.theme.color("badge_fill_dark", "#43142A")
+        border = hex_rgba(self.theme.color("badge_border", "#F4C869"))
+        # 그림자
+        sh = Image.new("RGBA", (w + 24, h + 24), (0, 0, 0, 0))
+        ImageDraw.Draw(sh).rounded_rectangle((12, 16, 12 + w, 16 + h), radius=h // 2, fill=(60, 14, 8, 110))
+        sh = sh.filter(ImageFilter.GaussianBlur(5))
+        canvas.alpha_composite(sh, (x0 - 12, y0 - 12))
+        # 그라데이션 배지
+        badge = _rounded_gradient(w, h, h // 2, c1, c2)
+        canvas.alpha_composite(badge, (x0, y0))
+        # 금테 + 양끝 장식
+        d.rounded_rectangle((x0, y0, x0 + w - 1, y0 + h - 1), radius=h // 2, outline=border, width=3)
+        d.rounded_rectangle((x0 + 5, y0 + 5, x0 + w - 6, y0 + h - 6), radius=h // 2, outline=(255, 226, 160, 120), width=1)
+        for dx in (x0 + 20, x0 + w - 20):
+            d.polygon([(dx, cy - 6), (dx + 5, cy), (dx, cy + 6), (dx - 5, cy)], fill=border)
+        self.fonts.draw(d, (self.layout.cx, cy - 1), text, font_size, hex_rgba(self.theme.color("badge_text", "#FFE7AB")), bold=True, anchor="mm")
+        return (x0, y0, x0 + w, y0 + h)
+
+    def _draw_title(self, d: ImageDraw.ImageDraw, cx: float, top_y: float, text: str, size: int, anchor: str = "mt") -> None:
+        fonts = self.fonts
+        font = fonts.font(size, bold=True)
+        sw = max(1, fonts.stroke(size, bold=True))
+        fill = hex_rgba(self.theme.color("title_fill", "#1E2C60"))
+        outline = hex_rgba(self.theme.color("title_outline", "#FFD98F"))
+        edge = hex_rgba(self.theme.color("title_outline_edge", "#B9782A"))
+        shadow = hex_rgba(self.theme.color("title_shadow", "#4A1D0E"), 150)
+        off_out = max(8, int(round(size * 0.16)))
+        off_in = max(5, int(round(size * 0.115)))
+        # 1) 그림자
+        d.text((cx + max(3, size // 16), top_y + max(4, size // 12)), text, font=font, fill=shadow, anchor=anchor, stroke_width=sw + off_out, stroke_fill=shadow)
+        # 2) 바깥 진한 금색 테두리
+        d.text((cx, top_y), text, font=font, fill=edge, anchor=anchor, stroke_width=sw + off_out, stroke_fill=edge)
+        # 3) 밝은 금색 테두리
+        d.text((cx, top_y), text, font=font, fill=outline, anchor=anchor, stroke_width=sw + off_in, stroke_fill=outline)
+        # 4) 남색 본문
+        d.text((cx, top_y), text, font=font, fill=fill, anchor=anchor, stroke_width=sw, stroke_fill=fill)
+
+    def _draw_header(self, canvas: Image.Image, d: ImageDraw.ImageDraw) -> None:
+        L = self.layout
+        self._draw_badge(canvas, d, L.badge_y + L.badge_h // 2, height=L.badge_h, font_size=31)
+        title = str(self.theme.get("content.title", "오늘의 띠별 운세"))
+        self._draw_title(d, L.cx, L.title_top, title, L.title_size, anchor="mt")
+
+    def _draw_cta_banner(self, canvas: Image.Image, d: ImageDraw.ImageDraw, top: int, height: int, left: int, right: int, text: str, emphasis: str = "", font_size: int = 29, pouch: bool = True) -> None:
+        w = right - left
+        c1 = self.theme.color("cta_fill_left", "#C4241B")
+        c2 = self.theme.color("cta_fill_right", "#E43B2B")
+        border = hex_rgba(self.theme.color("cta_border", "#FFD98F"))
+        # 그림자
+        sh = Image.new("RGBA", (w + 24, height + 24), (0, 0, 0, 0))
+        ImageDraw.Draw(sh).rounded_rectangle((12, 16, 12 + w, 16 + height), radius=16, fill=(70, 18, 8, 110))
+        canvas.alpha_composite(sh.filter(ImageFilter.GaussianBlur(5)), (left - 12, top - 12))
+        banner = _rounded_gradient(w, height, 16, c1, c2, horizontal=True)
+        canvas.alpha_composite(banner, (left, top))
+        d.rounded_rectangle((left, top, left + w - 1, top + height - 1), radius=16, outline=border, width=3)
+        d.rounded_rectangle((left + 5, top + 5, left + w - 6, top + height - 6), radius=12, outline=(255, 226, 160, 110), width=1)
+
+        cy = top + height / 2
+        text_cx = self.layout.cx - (28 if pouch else 0)
+        base_col = hex_rgba(self.theme.color("cta_text", "#FFFFFF"))
+        emph_col = hex_rgba(self.theme.color("cta_text_emphasis", "#FFE08A"))
+        segments: list[tuple[str, RGBA]] = []
+        if emphasis and emphasis in text:
+            before, _, after = text.partition(emphasis)
+            if before:
+                segments.append((before, base_col))
+            segments.append((emphasis, emph_col))
+            if after:
+                segments.append((after, base_col))
+        else:
+            segments = [(text, base_col)]
+        # 폭에 맞게 글자 크기 미세 조정
+        size = font_size
+        def total_w(sz: int) -> float:
+            return sum(self.fonts.text_width(seg, sz, bold=True) for seg, _ in segments)
+        avail = w - (110 if pouch else 40)
+        while size > 18 and total_w(size) > avail:
+            size -= 1
+        x = text_cx - total_w(size) / 2
+        for seg, col in segments:
+            self.fonts.draw(d, (x, cy), seg, size, col, bold=True, anchor="lm")
+            x += self.fonts.text_width(seg, size, bold=True)
+
+        if pouch:
+            self._draw_pouch(canvas, d, right - 46, int(cy))
+
+    def _draw_pouch(self, canvas: Image.Image, d: ImageDraw.ImageDraw, cx: int, cy: int) -> None:
+        fill = hex_rgba(self.theme.color("pouch_fill", "#D8352A"))
+        dark = hex_rgba(self.theme.color("pouch_dark", "#9E1F18"))
+        gold = hex_rgba(self.theme.color("gold", "#F4C869"))
+        light = hex_rgba(self.theme.color("gold_light", "#FFE9B4"))
+        # 주머니 본체
+        d.ellipse((cx - 23, cy - 12, cx + 23, cy + 28), fill=fill, outline=dark, width=2)
+        d.ellipse((cx - 15, cy - 2, cx + 2, cy + 20), fill=(238, 92, 74, 255))
+        # 목 부분
+        d.polygon([(cx - 14, cy - 2), (cx - 11, cy - 22), (cx + 11, cy - 22), (cx + 14, cy - 2)], fill=fill, outline=dark)
+        d.rectangle((cx - 13, cy - 22, cx + 13, cy - 15), fill=dark)
+        # 금색 끈
+        d.line([(cx - 15, cy - 8), (cx + 15, cy - 8)], fill=gold, width=4)
+        d.line([(cx - 15, cy - 8), (cx + 15, cy - 8)], fill=light, width=1)
+        # 복(福) 글자
+        self.fonts.draw(d, (cx, cy + 8), "福", 22, light, bold=True, anchor="mm")
+        # 작은 하트
+        self._draw_heart(d, cx + 26, cy - 20, 7, (255, 150, 170, 255))
+
+    @staticmethod
+    def _draw_heart(d: ImageDraw.ImageDraw, cx: int, cy: int, r: int, color: RGBA) -> None:
+        d.ellipse((cx - r, cy - r * 0.7, cx, cy + r * 0.3), fill=color)
+        d.ellipse((cx, cy - r * 0.7, cx + r, cy + r * 0.3), fill=color)
+        d.polygon([(cx - r * 0.95, cy - r * 0.05), (cx + r * 0.95, cy - r * 0.05), (cx, cy + r * 1.15)], fill=color)
+
+    def _draw_footer(self, canvas: Image.Image, d: ImageDraw.ImageDraw) -> None:
+        L = self.layout
+        cta_text = str(self.theme.get("content.cta_text", "내 띠 찾으면 두 번 눌러 복 받아 가세요 ♥"))
+        emphasis = str(self.theme.get("content.cta_emphasis", ""))
+        self._draw_cta_banner(canvas, d, L.cta_top, L.cta_h, L.cta_left, L.cta_right, cta_text, emphasis, font_size=30, pouch=True)
+        notice = str(self.theme.get("content.notice_text", "오늘과 내 띠의 전통 풀이 · 출생년도는 입춘 이후 기준"))
+        self._draw_notice(canvas, d, notice)
+
+    def _draw_notice(self, canvas: Image.Image, d: ImageDraw.ImageDraw, notice: str) -> None:
+        L = self.layout
+        size = 21
+        while size > 14 and self.fonts.text_width(notice, size, bold=False) > (L.content_right - L.content_left):
+            size -= 1
+        self.fonts.draw(d, (L.cx, L.notice_cy), notice, size, hex_rgba(self.theme.color("text_notice", "#5A2414")), bold=False, anchor="mm")
+
+    # ---- 카드 ------------------------------------------------------------- #
+    def _draw_card_content(self, img: Image.Image, d: ImageDraw.ImageDraw, fortune: ZodiacFortune, x0: float, y0: float, w: float, h: float, k: float) -> None:
+        fonts = self.fonts
+        cy = y0 + h / 2
+        # 1) 띠 동물 아이콘
+        icon_size = int(round(62 * k))
+        icon = zodiac_icon(fortune.key, icon_size)
+        img.alpha_composite(icon, (int(round(x0 + 40 * k - icon_size / 2)), int(round(cy - icon_size / 2))))
+        # 2) 띠 이름
+        name_col = hex_rgba(self.theme.color("text_name", "#1D2B5C"))
+        fonts.draw(d, (x0 + 80 * k, y0 + h * 0.335), fortune.name, int(round(27 * k)), name_col, bold=True, anchor="lm")
+        # 3) 출생연도
+        years_col = hex_rgba(self.theme.color("text_years", "#4A2C22"))
+        years_fmt = str(self.theme.get("content.years_format", "short"))
+        suffix = str(self.theme.get("content.year_suffix", "년생"))
+        if years_fmt == "full":
+            years_text = "·".join(str(y) for y in fortune.years) + suffix
+        else:
+            years_text = "·".join(f"{y % 100:02d}" for y in fortune.years) + suffix
+        fonts.draw(d, (x0 + 80 * k, y0 + h * 0.71), years_text, int(round(15 * k)), years_col, bold=False, anchor="lm")
+        # 4) 세로 구분선
+        div_x = x0 + 262 * k
+        d.line([(div_x, y0 + h * 0.17), (div_x, y0 + h * 0.83)], fill=hex_rgba(self.theme.color("divider", "#E3C48E")), width=2)
+        # 5) 두 줄 운세 문구
+        text_x = x0 + 280 * k
+        status_w = (62 * k) if self.show_status_icon else (18 * k)
+        max_text_w = (x0 + w - status_w) - text_x
+        lines = fortune.lines[:2]
+        size = int(round(24 * k))
+        while size > 13 and max(fonts.text_width(ln, size, bold=True) for ln in lines) > max_text_w:
+            size -= 1
+        text_col = hex_rgba(self.theme.color("text_fortune", "#1D2B5C"))
+        if len(lines) == 1:
+            fonts.draw(d, (text_x, cy - 1), lines[0], size, text_col, bold=True, anchor="lm")
+        else:
+            line_gap = size * 1.17
+            fonts.draw(d, (text_x, cy - line_gap / 2 - 1), lines[0], size, text_col, bold=True, anchor="lm")
+            fonts.draw(d, (text_x, cy + line_gap / 2 - 1), lines[1], size, text_col, bold=True, anchor="lm")
+        # 6) 길/주의 상태 아이콘
+        if self.show_status_icon:
+            self._draw_status_icon(d, fortune, x0 + w - 40 * k, cy, 21 * k)
+
+    def _draw_status_icon(self, d: ImageDraw.ImageDraw, fortune: ZodiacFortune, cx: float, cy: float, r: float) -> None:
+        key_map = {"○": "icon_good", "△": "icon_neutral", "!": "icon_caution"}
+        defaults = {"○": "#2E8B57", "△": "#D98A00", "!": "#C62828"}
+        col_hex = self.theme.color(key_map.get(fortune.icon, "icon_good"), defaults.get(fortune.icon, "#2E8B57"))
+        col = hex_rgba(col_hex)
+        tint = lighten(col_hex, 0.86)
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=tint, outline=col, width=3)
+        self.fonts.draw(d, (cx, cy - 1), fortune.icon, int(round(r * 1.18)), col, bold=True, anchor="mm")
+
+    def _render_card_image(self, fortune: ZodiacFortune, w: int, h: int, highlight: bool) -> tuple[Image.Image, Image.Image]:
+        """카드 한 장을 RGBA 이미지로 그린다. (rgb, alpha) 반환."""
+        k = self.layout.k
+        pad = 28 if highlight else 16
+        img = Image.new("RGBA", (w + pad * 2, h + pad * 2), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        radius = int(round(18 * k))
+        shadow = hex_rgba(self.theme.color("card_shadow", "#5A1A0A"))
+        if not highlight:
+            ox, oy, bw, bh = pad, pad, w, h
+            # 부드러운 그림자 (2겹)
+            d.rounded_rectangle((ox + 1, oy + 6, ox + bw + 1, oy + bh + 6), radius=radius, fill=(shadow[0], shadow[1], shadow[2], 55))
+            d.rounded_rectangle((ox, oy + 3, ox + bw, oy + bh + 3), radius=radius, fill=(shadow[0], shadow[1], shadow[2], 60))
+            d.rounded_rectangle((ox, oy, ox + bw - 1, oy + bh - 1), radius=radius,
+                                fill=hex_rgba(self.theme.color("card_fill", "#FFF6E4")),
+                                outline=hex_rgba(self.theme.color("card_border", "#EAD2A2")), width=2)
+            # 상단 하이라이트 얇은 선
+            d.line([(ox + radius, oy + 3), (ox + bw - radius, oy + 3)], fill=(255, 255, 255, 190), width=2)
+        else:
+            bw, bh = w + 10, h + 8
+            ox, oy = pad - 5, pad - 4
+            gold = hex_rgba(self.theme.color("card_border_highlight", "#F2B24A"))
+            # 글로우
+            glow = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            gd = ImageDraw.Draw(glow)
+            gd.rounded_rectangle((ox - 5, oy - 5, ox + bw + 5, oy + bh + 5), radius=radius + 4, fill=(gold[0], gold[1], gold[2], 210))
+            glow = glow.filter(ImageFilter.GaussianBlur(8))
+            img = Image.alpha_composite(img, glow)
+            d = ImageDraw.Draw(img)
+            d.rounded_rectangle((ox + 2, oy + 8, ox + bw + 2, oy + bh + 8), radius=radius, fill=(shadow[0], shadow[1], shadow[2], 70))
+            d.rounded_rectangle((ox, oy, ox + bw - 1, oy + bh - 1), radius=radius,
+                                fill=hex_rgba(self.theme.color("card_fill_highlight", "#FFFEF7")),
+                                outline=gold, width=4)
+            d.rounded_rectangle((ox + 7, oy + 7, ox + bw - 8, oy + bh - 8), radius=max(4, radius - 6), outline=(255, 214, 130, 130), width=1)
+        self._draw_card_content(img, d, fortune, ox, oy, bw, bh, k)
+        return img
+
+    def _build_board_base(self) -> Image.Image:
+        L = self.layout
+        canvas = self.bg_layer.convert("RGBA")
+        d = ImageDraw.Draw(canvas)
+        self._draw_header(canvas, d)
+        # 12장 카드 (그림자가 겹치지 않게 아래쪽 카드부터 위로 붙인다)
+        card_pad = 16
+        y_positions = [L.cards_top + i * (L.card_h + L.card_gap) for i in range(len(self.day.fortunes))]
+        for fortune, y0 in reversed(list(zip(self.day.fortunes, y_positions))):
+            card_img = self._render_card_image(fortune, L.card_w, L.card_h, highlight=False)
+            canvas.alpha_composite(card_img, (L.card_x - card_pad, y0 - card_pad))
+            d = ImageDraw.Draw(canvas)
+        self._draw_footer(canvas, d)
+        return canvas.convert("RGB")
+
+    def _build_highlight_cards(self) -> list[tuple[Image.Image, Image.Image, tuple[int, int]]]:
+        L = self.layout
+        pad = 28
+        out = []
+        for i, fortune in enumerate(self.day.fortunes):
+            hl = self._render_card_image(fortune, L.card_w, L.card_h, highlight=True)
+            alpha = hl.getchannel("A")
+            rgb = Image.new("RGB", hl.size)
+            rgb.paste(hl.convert("RGB"))
+            y0 = L.cards_top + i * (L.card_h + L.card_gap)
+            pos = (L.card_x - pad, y0 - pad)
+            out.append((rgb, alpha, pos))
+        return out
+
+    # ---- 인트로/아웃트로 --------------------------------------------------- #
+    def _build_intro(self) -> Image.Image:
+        L = self.layout
+        canvas = self.bg_layer.convert("RGBA")
+        d = ImageDraw.Draw(canvas)
+        content = self.theme.get("content", {}) or {}
+        cx = L.cx
+        self._draw_badge(canvas, d, 398, height=58, font_size=32)
+        d = ImageDraw.Draw(canvas)
+        title_lines = str(content.get("intro_title", "오늘의\n띠별 운세")).split("\n")
+        size = 116 if len(title_lines) > 1 else 96
+        line_h = int(size * 1.16)
+        top = 470
+        for i, line in enumerate(title_lines[:2]):
+            self._draw_title(d, cx, top + i * line_h, line, size, anchor="mt")
+        # 부제
+        sub = str(content.get("intro_subtitle", "12띠의 오늘 운세를 하나씩 짚어드립니다"))
+        sub_size = 33
+        while sub_size > 20 and self.fonts.text_width(sub, sub_size, bold=True) > (L.content_right - L.content_left):
+            sub_size -= 1
+        sub_y = top + line_h * len(title_lines[:2]) + 66
+        self.fonts.draw(d, (cx + 2, sub_y + 3), sub, sub_size, (70, 22, 10, 160), bold=True, anchor="mm")
+        self.fonts.draw(d, (cx, sub_y), sub, sub_size, hex_rgba(self.theme.color("subtitle_text", "#FFF3DC")), bold=True, anchor="mm")
+        # 12띠 아이콘 2줄
+        icon_size = 76
+        gap_x = 96
+        rows = [self.day.fortunes[:6], self.day.fortunes[6:12]]
+        base_y = sub_y + 92
+        for r, row in enumerate(rows):
+            for c, fortune in enumerate(row):
+                ix = int(cx + (c - (len(row) - 1) / 2) * gap_x - icon_size / 2)
+                iy = base_y + r * 92
+                # 크림색 원형 받침
+                d.ellipse((ix - 5, iy - 5, ix + icon_size + 5, iy + icon_size + 5), fill=(255, 246, 228, 235), outline=(244, 200, 105, 255), width=3)
+                canvas.alpha_composite(zodiac_icon(fortune.key, icon_size), (ix, iy))
+        d = ImageDraw.Draw(canvas)
+        # 안내 배너
+        hint = str(content.get("intro_hint", "좋아요·구독하고 내일 운세도 받아보세요"))
+        hint_size = 27
+        while hint_size > 18 and self.fonts.text_width(hint, hint_size, bold=True) > (L.content_right - L.content_left - 90):
+            hint_size -= 1
+        bw = int(self.fonts.text_width(hint, hint_size, bold=True) + 76)
+        bh = 58
+        bx = int(cx - bw / 2)
+        by = base_y + 2 * 92 + 34
+        pill = _rounded_gradient(bw, bh, bh // 2, self.theme.color("card_fill", "#FFF6E4"), self.theme.color("card_fill", "#FFF6E4"))
+        shadow = Image.new("RGBA", (bw + 24, bh + 24), (0, 0, 0, 0))
+        ImageDraw.Draw(shadow).rounded_rectangle((12, 16, 12 + bw, 16 + bh), radius=bh // 2, fill=(70, 20, 8, 100))
+        canvas.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(5)), (bx - 12, by - 12))
+        canvas.alpha_composite(pill, (bx, by))
+        d = ImageDraw.Draw(canvas)
+        d.rounded_rectangle((bx, by, bx + bw - 1, by + bh - 1), radius=bh // 2, outline=hex_rgba(self.theme.color("card_border", "#EAD2A2")), width=2)
+        self.fonts.draw(d, (cx, by + bh / 2 - 1), hint, hint_size, hex_rgba(self.theme.color("text_name", "#1D2B5C")), bold=True, anchor="mm")
+        self._draw_notice(canvas, d, str(content.get("notice_text", "오늘과 내 띠의 전통 풀이 · 출생년도는 입춘 이후 기준")))
+        return canvas.convert("RGB")
+
+    def _build_outro(self) -> Image.Image:
+        L = self.layout
+        canvas = self.bg_layer.convert("RGBA")
+        d = ImageDraw.Draw(canvas)
+        content = self.theme.get("content", {}) or {}
+        cx = L.cx
+        line1 = str(content.get("outro_line1", "오늘의 운세는 어떠셨나요?"))
+        line2 = str(content.get("outro_line2", "내일도 좋은 기운 가득하세요!"))
+        l1_size = 38
+        while l1_size > 22 and self.fonts.text_width(line1, l1_size, bold=True) > (L.content_right - L.content_left):
+            l1_size -= 1
+        self.fonts.draw(d, (cx + 2, 404 + 3), line1, l1_size, (70, 22, 10, 150), bold=True, anchor="mm")
+        self.fonts.draw(d, (cx, 404), line1, l1_size, hex_rgba(self.theme.color("subtitle_text", "#FFF3DC")), bold=True, anchor="mm")
+        l2_size = 58
+        while l2_size > 28 and self.fonts.text_width(line2, l2_size, bold=True) > (L.content_right - L.content_left - 30):
+            l2_size -= 1
+        self._draw_title(d, cx, 468, line2, l2_size, anchor="mt")
+        # 중앙 큰 CTA 배너
+        cta_text = str(content.get("outro_cta", "좋아요 · 구독 · 알림 설정"))
+        self._draw_cta_banner(canvas, d, 640, 92, L.content_left + 40, L.content_right - 40, cta_text, "", font_size=46, pouch=False)
+        d = ImageDraw.Draw(canvas)
+        # 12띠 아이콘 2줄
+        icon_size = 72
+        gap_x = 96
+        rows = [self.day.fortunes[:6], self.day.fortunes[6:12]]
+        base_y = 830
+        for r, row in enumerate(rows):
+            for c, fortune in enumerate(row):
+                ix = int(cx + (c - (len(row) - 1) / 2) * gap_x - icon_size / 2)
+                iy = base_y + r * 90
+                d.ellipse((ix - 5, iy - 5, ix + icon_size + 5, iy + icon_size + 5), fill=(255, 246, 228, 235), outline=(244, 200, 105, 255), width=3)
+                canvas.alpha_composite(zodiac_icon(fortune.key, icon_size), (ix, iy))
+        d = ImageDraw.Draw(canvas)
+        footer_text = str(content.get("outro_footer", "내일 다시 만나요!"))
+        self._draw_title(d, cx, 1112, footer_text, 46, anchor="mt")
+        self._draw_notice(canvas, d, str(content.get("notice_text", "오늘과 내 띠의 전통 풀이 · 출생년도는 입춘 이후 기준")))
+        return canvas.convert("RGB")
+
+    # ---- 공개 렌더 메서드 --------------------------------------------------- #
+    def render_base(self) -> Image.Image:
+        """정지 표 1장(하이라이트 없음)을 RGB 이미지로 반환."""
+        return self.board_base.copy()
+
+    def render_board_frame(self, row_index: int, intensity: float) -> Image.Image:
+        im = self.board_base.copy()
+        if intensity > 0.004 and 0 <= row_index < len(self._hl_cards):
+            rgb, alpha, pos = self._hl_cards[row_index]
+            level = int(round(min(1.0, intensity) * 32))
+            mask = alpha.point(self._alpha_tables[level])
+            im.paste(rgb, pos, mask)
+        return im
+
+    def frame_at(self, index: int) -> Image.Image:
+        t = index / self.fps
+        intro, row, outro = self.intro_sec, self.row_sec, self.outro_sec
+        board = self.board_duration
+        xf = self.crossfade_sec
+
+        if t < intro - 1e-9:
+            # 인트로 페이드인
+            p_in = min(1.0, t / max(1e-6, self.intro_fade_in_sec))
+            frame = self.intro_frame if p_in >= 1.0 else Image.blend(self.intro_dark, self.intro_frame, smoothstep(p_in))
+            remain_in = intro - t
+            if xf > 0 and remain_in < xf:
+                a = smoothstep(1 - remain_in / xf)
+                frame = Image.blend(frame, self.board_base, a)
+            return frame
+
+        if t < intro + board - 1e-9:
+            tb = t - intro
+            k = min(self.n_rows - 1, int(tb // row))
+            local = tb - k * row
+            if local < self.up_sec:
+                inten = smoothstep(local / max(1e-6, self.up_sec))
+            elif row - local < self.down_sec:
+                inten = smoothstep((row - local) / max(1e-6, self.down_sec))
+            else:
+                inten = 1.0
+            frame = self.render_board_frame(k, inten)
+            remain_board = board - tb
+            if xf > 0 and remain_board < xf:
+                a = smoothstep(1 - remain_board / xf)
+                frame = Image.blend(frame, self.outro_frame, a)
+            return frame
+
+        return self.outro_frame
+
+    def iter_frames(self) -> Iterator[Image.Image]:
+        for i in range(self.total_frames):
+            yield self.frame_at(i)
+
+    def save_preview(self, out_path: str | Path) -> Path:
+        path = Path(out_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.render_base().save(path, format="PNG", optimize=True)
+        return path
+
+    def render_single(self, t_sec: float) -> Image.Image:
+        idx = max(0, min(self.total_frames - 1, int(round(t_sec * self.fps))))
+        return self.frame_at(idx)
+
+
+def render_preview(
+    day: FortuneDay,
+    theme: Theme,
+    out_path: str | Path,
+    cli_font: str | None = None,
+    cli_font_bold: str | None = None,
+    template_image: str | Path | None = None,
+    show_status_icon: bool | None = None,
+    logger_: logging.Logger | None = None,
+) -> Path:
+    fonts = build_font_manager(theme, cli_font, cli_font_bold, logger_=logger_)
+    renderer = SceneRenderer(day, theme, fonts=fonts, template_image=template_image, show_status_icon=show_status_icon, logger_=logger_)
+    return renderer.save_preview(out_path)
