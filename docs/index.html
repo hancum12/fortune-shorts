@@ -1597,7 +1597,7 @@ function scheduleVideoAudio(audio, t0){
   }
 }
 const videoState = {
-  recording:false, finishing:false, cancelled:false, error:false, pendingRetry:false, retryCount:0, session:0,
+  recording:false, finishing:false, cancelled:false, error:false, pendingRetry:false, retryCount:0, session:0, stopHandledSession:0,
   rafId:0, intervalId:0, timerId:0,
   recorder:null, stream:null, audio:null, wakeLock:null, canvas:null, ctx:null,
   chunks:[], mimeUsed:'', startPerf:0, lastFrameIdx:-1, lastUiTenth:-1,
@@ -1774,7 +1774,7 @@ async function startVideoRecording(){
     }
     finishVideoRecording();
   };
-  rec.onstop = handleVideoRecorderStop;
+  rec.onstop = () => { if (mySession !== videoState.session) return; handleVideoRecorderStop(); };
 
   // 오디오 스케줄 + 녹화 시작 (1초 timeslice로 청크 유실 방지)
   const lead = 0.05;
@@ -1866,6 +1866,9 @@ function cancelVideoRecording(){
   }
 }
 function handleVideoRecorderStop(){
+  // onerror 직후 onstop 이벤트가 중복 도착하거나, 직접 호출과 이벤트가 겹쳐도 한 세션은 한 번만 처리
+  if (videoState.stopHandledSession === videoState.session) return;
+  videoState.stopHandledSession = videoState.session;
   const wasCancelled = videoState.cancelled;
   const hadError = videoState.error;
   const shouldRetry = videoState.pendingRetry;
