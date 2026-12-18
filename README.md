@@ -19,10 +19,10 @@
 | 영상 렌더링 | 1080×1920, 30fps, **55초**(인트로 3.0초 + 12띠 × 4.0초 하이라이트 + 아웃트로 4.0초), H.264(`libx264`, `yuv420p`) + AAC MP4 |
 | 오디오 | 기본 잔잔한 인스트루멘탈 BGM `assets/bgm_calm.mp3`(가야금·피아노·어쿠스틱, 보컬 없음, 30초, `volume=0.14` + 페이드 인/아웃, `-stream_loop -1`로 55초 전체 재생) + 한국어 나레이션 `assets/narration_cta.mp3`("내 띠를 찾으면, 화면을 두 번 눌러서 복을 받아 가세요.", `volume=1.0`)을 **앞뒤 2회** 자동 믹싱 — 1회차 0.30~3.85초(초반, `narration_delay_sec: 0.3`), 2회차 50.95~54.50초(아웃트로, `narration_repeat_outro: true`, 영상 끝 0.5초 전 종료). `--no-bgm` / `--no-narration` / `--bgm` / `--narration` / `--narration-delay`로 제어, 띠 전환 SFX 믹싱, 모두 없으면 무음 AAC 트랙 자동 생성 |
 | 일진·상성 화면 표시 | 상단 날짜 배지에 오늘의 일진(`• 12월 18일 금요일 · 병인일(호랑이 날) •`) 표시(고정) + 하단에 `○ / △ / !` 아이콘 의미 고정 범례(`○ 길(합·내 띠 날)  △ 보통(평·파)  ! 주의(충·형·해)`, 초록·주황·빨강) 표시. 순서는 **12띠 카드 → ○△! 범례(크게) → 붉은 배너 → 입춘 안내문**이며, 붉은 배너(`내 띠 찾으면 두 번 눌러 복 받아 가세요 ♥`)는 하이라이트 중에도 바뀌지 않고 영상 내내 고정 |
-| 유튜브 쇼츠 안전 영역 | 우측 18%(x≥885) · 하단 28%(y≥1382) 비워 두기 — `theme.json`의 `safe_area`로 끄기/비율 조절 가능 |
+| 유튜브 쇼츠 안전 영역 | **기본값 OFF — 9:16 전체 화면(1080×1920)에 꽉 차게** 렌더링. `theme.json`의 `safe_area.enabled`를 `true`로 켜면 우측 18%(x≥885) · 하단 28%(y≥1382)를 비우고 비율도 조절 가능 |
 | 자동 재생 | `--play` — Windows `os.startfile` / macOS `open` / Linux `xdg-open` 또는 `--player-cmd` / `FORTUNE_PLAYER_CMD` |
 | 유튜브 업로드 | YouTube Data API v3 (`--upload` 시에만 동작), OAuth 파일 경로 분리(`--client-secrets`, `--token`, `YOUTUBE_CLIENT_SECRETS`, `YOUTUBE_TOKEN_PATH`) |
-| 웹 스튜디오 | 실시간 9:16 Canvas 미리보기, 12띠 편집, 상성 근거 뱃지 + 쉬운 설명, 하이라이트 55초 미리 재생, 자동 채우기(로컬/AI), PNG·JSON·theme.json 내보내기, 모바일(390px)~PC 반응형 |
+| 웹 스튜디오 | 실시간 9:16 Canvas 미리보기(꽉 찬 화면 기본), 12띠 편집, 상성 근거 뱃지 + 쉬운 설명, 하이라이트 55초 미리 재생, 자동 채우기(로컬/AI), **🎬 55초 영상 바로 만들기(MP4 우선·WebM 자동 폴백, BGM+나레이션 2회 믹싱)**, 📋 유튜브 제목·설명 복사, PNG·JSON·theme.json 내보내기, 모바일(390px)~PC 반응형 |
 
 ---
 
@@ -39,7 +39,10 @@ fortune-shorts/
 │   ├── fortunes_sample.csv        # 같은 내용의 CSV 샘플 (로더 검증용)
 │   └── fortunes_2026-12-19.json   # --auto 로 생성된 예시 (정묘일 · 토끼의 날)
 ├── docs/
-│   └── index.html             # 웹 스튜디오 (GitHub Pages /docs)
+│   ├── index.html             # 웹 스튜디오 (GitHub Pages /docs)
+│   └── assets/                # GitHub Pages에서 서빙하는 BGM·나레이션 (assets/와 동일 파일)
+│       ├── bgm_calm.mp3
+│       └── narration_cta.mp3
 ├── assets/
 │   ├── bgm_calm.mp3           # 기본 잔잔한 배경음악 (30초, 96kbps MP3, 약 360KB)
 │   └── narration_cta.mp3      # 기본 나레이션 ("내 띠를 찾으면, 화면을 두 번 눌러서 복을 받아 가세요.", 3.55초)
@@ -271,7 +274,9 @@ python3 main.py generate --date 2026-12-18 --no-bgm --no-narration   # 무음
 - **🎲 오늘 운세 자동 채우기** — 선택한 날짜의 일진·상성을 계산해 등급·근거·두 줄 문구·출생연도를 새로 채웁니다. (기본은 내장 문구 뱅크, 아래 AI 설정에 Gemini/OpenAI 키를 넣으면 AI가 일진·상성을 근거로 문구를 작성하고 실패 시 내장 생성기로 폴백합니다.)
 - **▶ 하이라이트 미리 재생 (55초)** — 인트로 3.0초 → 12띠 4.0초씩 하이라이트 → 아웃트로 4.0초를 실제 영상과 같은 타임라인으로 시뮬레이션(일시정지/정지/진행 바, 현재 띠·상성 표시).
 - **내보내기** — `preview_YYYY-MM-DD.png`(1080×1920, 안내 오버레이 제외), `fortunes_YYYY-MM-DD.json`(Python 스키마와 동일, `day_ganji`·`basis`·`basis_summary` 포함), `theme.json`.
-- **안전 영역** — 체크박스로 켜고 끄기, 우측/하단 비율 조절, 미리보기에 가림 영역 점선 가이드 표시(내보내기 PNG에는 미포함).
+- **🎬 영상 만들기 (55초)** — 브라우저에서 바로 55초 쇼츠 영상을 만들어 `fortune_shorts_YYYY-MM-DD.{mp4|webm}`로 자동 다운로드합니다. 안전영역 가이드가 없는 전용 오프스크린 1080×1920 캔버스를 30fps(rAF + 타이머 루프)로 55.0초(인트로 3초 + 12띠 × 4초 + 아웃트로 4초) 렌더링하고, Web Audio로 `docs/assets/bgm_calm.mp3`(루프, gain 0.14, 0~1초 페이드인 / 52.5~55초 페이드아웃)와 `docs/assets/narration_cta.mp3`(gain 1.0, 0.3초 + `55−길이−0.5`초 앞뒤 2회)를 MediaRecorder 스트림에 믹싱합니다. 코덱은 `video/mp4;codecs=avc1.42E01E,mp4a.40.2` → `video/mp4` → `video/webm;codecs=vp9,opus` → `video/webm;codecs=vp8,opus` → `video/webm` 순으로 자동 선택하며, MP4 인코더가 런타임 오류(`EncodingError`)를 내면 WebM으로 자동 전환해 다시 녹화합니다. 오디오 로드 실패 시에도 무음/무오디오로 녹화를 계속하고, 녹화 중에는 **⏹️ 녹화 취소** 버튼·진행률·남은 초·`화면이 꺼지지 않게 55초만 유지해 주세요` 안내를 표시하며 가능한 기기에서는 `navigator.wakeLock.request('screen')`으로 화면 꺼짐을 막습니다. 완료 후 자동 저장 + `⬇ 다시 저장` 링크·토스트를 보여 줍니다.
+- **📋 유튜브 제목·설명 복사** — Python `src/metadata.py`의 `metadata.txt`와 같은 포맷(제목·설명·타임스탬프별 12띠·일진·해시태그·태그)을 클립보드에 복사해 유튜브에 바로 붙여넣을 수 있습니다.
+- **안전 영역** — **기본값 꺼짐(9:16 전체 화면에 꽉 차게)**. 체크박스를 켜면 유튜브 쇼츠 UI에 가리지 않도록 우측/하단 비율을 비우고, 미리보기에 가림 영역 점선 가이드를 표시합니다(내보내기 PNG·영상에는 미포함).
 - **테마 색상 · 배경 템플릿** — 주요 색상 컬러피커, 배경 이미지 업로드(브라우저 밖으로 나가지 않음).
 - **AI 키 저장 안내** — API 키는 브라우저 `localStorage`에만 저장되며 별도 서버로 보내지 않습니다. 자동 채우기 시 입력한 공급자 API로만 직접 요청합니다.
 - 모바일 390px 폭부터 PC(2단 레이아웃, 미리보기 고정)까지 반응형입니다.
@@ -332,6 +337,10 @@ $ python3 main.py generate --date 2026-12-19 --auto     # 일진·상성 기반 
 - `▶ 하이라이트 미리 재생 (55초)` → 인트로 → 카드별 금색 글로우 하이라이트 → 아웃트로, 진행 바·현재 띠·상성 표시 확인
 - `⬇ preview.png` → 1080×1920 PNG 저장(가이드 오버레이 없음, Python 렌더와 동일 디자인) · `⬇ fortunes_2026-12-18.json`·`⬇ theme.json` 저장 → 내보낸 JSON을 Python `LocalFileFortuneSource`로 다시 로드해 12띠·일진·근거 라벨까지 정상 파싱(왕복 호환) 확인
 - 날짜 입력에 잘못된 값(연도 범위 벗어남 등) 입력 시 기존 날짜로 되돌리는 검증 가드 확인
+- **꽉 찬 화면 기본값(2026-12-18)**: `safe_area.enabled=false`·체크박스 꺼짐, `computeLayout()` `rightLimit=1080`·`bottomLimit=1920`·`cardH=121`, 라이브 미리보기 스크린샷에서 프레임이 9:16 네 귀퉁이까지 꽉 차고 12띠 카드·범례·붉은 배너·입춘 안내문이 겹침 없이 표시됨 확인. `python3 main.py preview --date 2026-12-19` `preview.png` 육안 확인도 통과
+- **웹 영상 만들기 라이브 검증**: `./assets/bgm_calm.mp3`(360,847B)·`./assets/narration_cta.mp3`(29,036B) **HTTP 200** 및 페이지에서 정상 로드(`AudioContext.decodeAudioData` 성공: BGM 30초·나레이션 3.55초). `🎬 영상 만들기 (55초)` 클릭 → 녹화 중 `⏹️ 녹화 취소`·진행률·남은 초·안내 문구 표시 확인, `⏹️ 녹화 취소` 클릭 → 즉시 정지·`녹화를 취소했어요`·버튼 복귀 확인(파일 저장 없음). 이 Chrome에서는 MP4(`avc1.42E01E,mp4a.40.2`) MediaRecorder가 `EncodingError: Internal Error`를 내어 WebM VP9 자동 폴백으로 재시작됨을 확인, 55초 완주 후 `fortune_shorts_2026-12-18.webm`(2.7MB) 자동 다운로드·다시 저장 링크·완료 토스트 확인. ffprobe: `vp9 1080×1920` + `opus 48kHz 스테레오`, 영상 길이 54.96초, 앞 구간 나레이션(−19.6dB)·중간 BGM(−38.7dB) 볼륨 확인. 추출 프레임(1초 인트로 / 10초 카드 보드)에서 꽉 찬 9:16 레이아웃 확인
+- **📋 유튜브 제목·설명 복사**: 클릭 시 복사 완료 토스트 확인, `buildMetadataText()` 결과가 Python `outputs/2026-12-19/metadata.txt`와 **바이트 단위 일치** 확인
+- Python `generate` 2026-12-18·2026-12-19 꽉 찬 레이아웃 재생성 → 둘 다 `verify` **PASS**(1080×1920, h264/aac, 55.00초, 9.16MB / 10.18MB, 오디오=bgm+narration)
 
 ---
 
