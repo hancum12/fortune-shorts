@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 from .errors import FontNotFoundError
-from .ganji import day_ganji, relations_by_name
+from .ganji import day_ganji
 from .icons import zodiac_icon
 from .models import FortuneDay, ZodiacFortune
 from .theme import Theme
@@ -276,6 +276,7 @@ class Layout:
     cta_left: int
     cta_right: int
     notice_cy: int
+    legend_cy: int
     k: float  # 카드 내부 요소 배율
 
 
@@ -300,9 +301,9 @@ class SceneRenderer:
         self.height = theme.height
         self.fps = theme.fps
         self.timing = theme.get("timing", {}) or {}
-        self.intro_sec = float(self.timing.get("intro_sec", 1.4))
-        self.row_sec = float(self.timing.get("row_sec", 1.6))
-        self.outro_sec = float(self.timing.get("outro_sec", 1.4))
+        self.intro_sec = float(self.timing.get("intro_duration", self.timing.get("intro_sec", 3.0)))
+        self.row_sec = float(self.timing.get("per_zodiac_duration", self.timing.get("row_sec", 4.0)))
+        self.outro_sec = float(self.timing.get("outro_duration", self.timing.get("outro_sec", 4.0)))
         self.up_sec = float(self.timing.get("highlight_up_sec", 0.22))
         self.down_sec = float(self.timing.get("highlight_down_sec", 0.28))
         self.crossfade_sec = float(self.timing.get("crossfade_sec", 0.30))
@@ -311,7 +312,6 @@ class SceneRenderer:
         self.show_ganji_in_canvas = bool(theme.get("show_ganji_in_canvas", True))
         self.ganji = day_ganji(day.date)
         self.ganji_label = f"{self.ganji.name}일({self.ganji.animal} 날)"
-        self.relations = relations_by_name(self.ganji)
 
         tmpl = template_image if template_image else (theme.resolve_path(str(theme.get("background_image", "") or "")) if theme.get("background_image") else None)
         if tmpl is not None:
@@ -381,8 +381,10 @@ class SceneRenderer:
 
         cta_h = 78
         notice_font = 21
-        notice_cy = frame_bottom - 14 - int(notice_font * 0.72)
-        cta_top = notice_cy - int(notice_font * 0.72) - 10 - cta_h
+        legend_font = 20
+        notice_cy = frame_bottom - 12 - int(notice_font * 0.72)
+        legend_cy = notice_cy - 36
+        cta_top = legend_cy - int(legend_font * 0.72) - 4 - 10 - cta_h
         cards_avail = (cta_top - 14) - cards_top
         gap = 5
         card_h = max(48, (cards_avail - gap * (12 - 1)) // 12)
@@ -402,7 +404,7 @@ class SceneRenderer:
             cards_top=cards_y0, card_x=card_x, card_w=card_w, card_h=card_h,
             card_gap=gap, cards_bottom=cards_y0 + used,
             cta_top=cta_top, cta_h=cta_h, cta_left=content_left, cta_right=content_right,
-            notice_cy=notice_cy, k=k,
+            notice_cy=notice_cy, legend_cy=legend_cy, k=k,
         )
 
     # ---- 배경 ------------------------------------------------------------- #
@@ -697,74 +699,56 @@ class SceneRenderer:
         self._draw_cta_banner(canvas, d, L.cta_top, L.cta_h, L.cta_left, L.cta_right, cta_text, emphasis, font_size=30, pouch=True)
         self._draw_notice(canvas, d, notice)
 
-    # ---- 하이라이트 상성 설명 배너 ----------------------------------------- #
-    _GRADE_KEYS = {"○": "good", "△": "neutral", "!": "caution"}
-    _GRADE_DEFAULT_COLORS = {
-        "good": ("#1F6B45", "#2F8B57"),
-        "neutral": ("#9A5A12", "#C9821E"),
-        "caution": ("#8F1D18", "#C4241B"),
-    }
+    # ---- 상성 아이콘 범례 ------------------------------------------------- #
+    # (아이콘, 테마 색 키, 기본색, 설명) — 카드 오른쪽 ○/△/! 표시의 전통 상성 의미
+    _LEGEND_GROUPS = (
+        ("○", "icon_good", "#2E8B57", "길(합·내 띠 날)"),
+        ("△", "icon_neutral", "#D98A00", "보통(평·파)"),
+        ("!", "icon_caution", "#C62828", "주의(충·형·해)"),
+    )
 
-    def _relation_banner_parts(self, fortune: ZodiacFortune) -> tuple[str, str, str, str, str] | None:
-        """(앞부분, 등급 표시, 닫는 괄호, 한 줄 설명, 등급 키) — 상성 근거가 없으면 None."""
-        rel = self.relations.get(fortune.name)
-        if rel is None:
-            return None
-        label = fortune.basis or rel.label
-        summary = fortune.basis_summary or rel.summary
-        grade = rel.grade
-        token = f" {grade}" if label.endswith(")") else f"({grade})"
-        return f"[{fortune.name} · {label}", token, "]", summary, self._GRADE_KEYS.get(grade, "neutral")
-
-    def _draw_relation_banner(self, canvas: Image.Image, d: ImageDraw.ImageDraw, fortune: ZodiacFortune) -> None:
-        parts = self._relation_banner_parts(fortune)
-        if parts is None:
+    def _draw_legend(self, canvas: Image.Image) -> None:
+        """하단 안내 문구 위에 ○/△/! 의미를 고정 범례로 그린다."""
+        if not self.show_status_icon:
             return
-        prefix, token, closing, summary, gkey = parts
         L = self.layout
-        left, right, top, height = L.cta_left, L.cta_right, L.cta_top, L.cta_h
-        w = right - left
-        dy0, dy1 = self._GRADE_DEFAULT_COLORS.get(gkey, self._GRADE_DEFAULT_COLORS["neutral"])
-        c1 = self.theme.color(f"hl_{gkey}_left", dy0)
-        c2 = self.theme.color(f"hl_{gkey}_right", dy1)
-        border = hex_rgba(self.theme.color("cta_border", "#FFD98F"))
-        # 그림자
-        sh = Image.new("RGBA", (w + 24, height + 24), (0, 0, 0, 0))
-        ImageDraw.Draw(sh).rounded_rectangle((12, 16, 12 + w, 16 + height), radius=16, fill=(40, 10, 6, 120))
-        canvas.alpha_composite(sh.filter(ImageFilter.GaussianBlur(5)), (left - 12, top - 12))
-        banner = _rounded_gradient(w, height, 16, c1, c2, horizontal=True)
-        canvas.alpha_composite(banner, (left, top))
-        d.rounded_rectangle((left, top, left + w - 1, top + height - 1), radius=16, outline=border, width=3)
-        d.rounded_rectangle((left + 5, top + 5, left + w - 6, top + height - 6), radius=12, outline=(255, 226, 160, 110), width=1)
+        icon_size = 20
+        text_size = 20
+        gap_icon = 4
+        gap_group = 26
+        pad_x = 20
+        pill_h = 34
 
-        cx = L.cx
-        avail = w - 44
-        base_col = hex_rgba(self.theme.color("cta_text", "#FFFFFF"))
-        emph_col = hex_rgba(self.theme.color("cta_text_emphasis", "#FFE08A"))
-        segs: list[tuple[str, RGBA]] = [(prefix, base_col), (token, emph_col), (closing, base_col)]
+        parts: list[tuple[str, RGBA, str, str, float, float]] = []
+        total = 0.0
+        for icon, color_key, default_hex, desc in self._LEGEND_GROUPS:
+            col = hex_rgba(self.theme.color(color_key, default_hex))
+            w_icon = self.fonts.text_width(icon, icon_size, bold=True)
+            w_desc = self.fonts.text_width(desc, text_size, bold=False)
+            parts.append((icon, col, desc, w_icon, w_desc))
+            total += w_icon + gap_icon + w_desc
+        total += gap_group * (len(parts) - 1)
 
-        def title_w(sz: int) -> float:
-            return sum(self.fonts.text_width(t, sz, bold=True) for t, _ in segs)
-
-        size1 = 26
-        while size1 > 15 and title_w(size1) > avail:
-            size1 -= 1
-        x = cx - title_w(size1) / 2
-        y1 = top + 25
-        for text, col in segs:
-            self.fonts.draw(d, (x, y1), text, size1, col, bold=True, anchor="lm")
-            x += self.fonts.text_width(text, size1, bold=True)
-
-        size2 = 22
-        while size2 > 14 and self.fonts.text_width(summary, size2, bold=True) > avail:
-            size2 -= 1
-        self.fonts.draw(
-            d, (cx, top + 55), summary, size2,
-            hex_rgba(self.theme.color("hl_text", "#FFFFFF")), bold=True, anchor="mm",
+        pill_w = int(round(total + pad_x * 2))
+        pill = Image.new("RGBA", (pill_w, pill_h), (0, 0, 0, 0))
+        pd = ImageDraw.Draw(pill)
+        pd.rounded_rectangle(
+            (0, 0, pill_w - 1, pill_h - 1), radius=pill_h // 2,
+            fill=(255, 246, 228, 196), outline=hex_rgba(self.theme.color("card_border", "#EAD2A2")), width=2,
         )
+        text_col = hex_rgba(self.theme.color("text_notice", "#5A2414"))
+        x = float(pad_x)
+        cy = pill_h / 2.0
+        for icon, col, desc, w_icon, w_desc in parts:
+            self.fonts.draw(pd, (x, cy), icon, icon_size, col, bold=True, anchor="lm")
+            x += w_icon + gap_icon
+            self.fonts.draw(pd, (x, cy), desc, text_size, text_col, bold=False, anchor="lm")
+            x += w_desc + gap_group
+        canvas.alpha_composite(pill, (int(round(L.cx - pill_w / 2)), int(round(L.legend_cy - pill_h / 2))))
 
     def _draw_notice(self, canvas: Image.Image, d: ImageDraw.ImageDraw, notice: str) -> None:
         L = self.layout
+        self._draw_legend(canvas)
         size = 21
         while size > 14 and self.fonts.text_width(notice, size, bold=False) > (L.content_right - L.content_left):
             size -= 1
@@ -872,26 +856,9 @@ class SceneRenderer:
             d = ImageDraw.Draw(canvas)
         cta_text, emphasis, notice = self._footer_texts()
         self._draw_notice(canvas, d, notice)
-        # 배너가 없는 바탕(하이라이트 상성 배너를 끼워 넣을 때 사용)
-        self._board_no_banner = canvas.convert("RGB")
+        # 하단 붉은 참여 유도 배너는 하이라이트 중에도 그대로 고정한다.
         self._draw_cta_banner(canvas, d, L.cta_top, L.cta_h, L.cta_left, L.cta_right, cta_text, emphasis, font_size=30, pouch=True)
         self.board_base = canvas.convert("RGB")
-        # 하단 배너 영역(그림자 여유 포함) 크롭 상자
-        self._banner_box = (
-            max(0, L.cta_left - 18), max(0, L.cta_top - 18),
-            min(self.width, L.cta_right + 18), min(self.height, L.cta_top + L.cta_h + 18),
-        )
-        self._cta_banner_region = self.board_base.crop(self._banner_box)
-        self._hl_banner_regions: list[Image.Image] = []
-        if self.show_ganji_in_canvas:
-            for fortune in self.day.fortunes:
-                if self._relation_banner_parts(fortune) is None:
-                    self._hl_banner_regions.append(self._cta_banner_region)
-                    continue
-                layer = self._board_no_banner.convert("RGBA")
-                ld = ImageDraw.Draw(layer)
-                self._draw_relation_banner(layer, ld, fortune)
-                self._hl_banner_regions.append(layer.convert("RGB").crop(self._banner_box))
         return self.board_base
 
     def _build_highlight_cards(self) -> list[tuple[Image.Image, Image.Image, tuple[int, int]]]:
@@ -1011,9 +978,6 @@ class SceneRenderer:
         im = self.board_base.copy()
         if intensity > 0.004 and 0 <= row_index < len(self._hl_cards):
             lvl = min(1.0, intensity)
-            if self.show_ganji_in_canvas and 0 <= row_index < len(self._hl_banner_regions):
-                blended = Image.blend(self._cta_banner_region, self._hl_banner_regions[row_index], lvl)
-                im.paste(blended, (self._banner_box[0], self._banner_box[1]))
             rgb, alpha, pos = self._hl_cards[row_index]
             level = int(round(lvl * 32))
             mask = alpha.point(self._alpha_tables[level])

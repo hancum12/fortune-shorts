@@ -121,14 +121,14 @@
       </div>
       <div class="playbar">
         <div class="playrow">
-          <button class="btn primary" id="btnPlay">▶ 하이라이트 미리 재생 (22초)</button>
+          <button class="btn primary" id="btnPlay">▶ 하이라이트 미리 재생 (55초)</button>
           <button class="btn" id="btnStop" title="정지">■</button>
         </div>
         <div class="playrow">
           <div class="progress"><i id="progressBar"></i></div>
-          <span class="playinfo" id="playTime" style="min-width:78px;text-align:right">0.0 / 22.0초</span>
+          <span class="playinfo" id="playTime" style="min-width:78px;text-align:right">0.0 / 55.0초</span>
         </div>
-        <div class="playinfo" id="playInfo">정지 표 미리보기 — 띠별 순서대로 1.6초씩 하이라이트가 넘어갑니다.</div>
+        <div class="playinfo" id="playInfo">정지 표 미리보기 — 띠별 순서대로 4.0초씩 하이라이트가 넘어갑니다.</div>
       </div>
     </div>
   </section>
@@ -228,7 +228,7 @@
 </main>
 
 <footer class="footer">
-  <p>🐍 Python CLI로 같은 디자인을 1080×1920 MP4(22초, H.264/AAC)로 만들 수 있어요 — <a href="https://github.com/hancum12/fortune-shorts" target="_blank" rel="noopener">github.com/hancum12/fortune-shorts</a> · <code>python3 main.py generate --date YYYY-MM-DD --auto</code></p>
+  <p>🐍 Python CLI로 같은 디자인을 1080×1920 MP4(55초, H.264/AAC)로 만들 수 있어요 — <a href="https://github.com/hancum12/fortune-shorts" target="_blank" rel="noopener">github.com/hancum12/fortune-shorts</a> · <code>python3 main.py generate --date YYYY-MM-DD --auto</code></p>
   <p>운세 등급·근거는 60갑자 일진과 12띠 전통 상성(본명일·육합·삼합·상충·형·해·파·평) 계산 결과이며, 재미와 참고용 콘텐츠입니다.</p>
 </footer>
 
@@ -240,7 +240,7 @@
    0. 기본 상수
    ========================================================================= */
 const W = 1080, H = 1920;
-const TIMING = { intro: 1.4, row: 1.6, outro: 1.4, up: 0.22, down: 0.28, xf: 0.30, fadeIn: 0.30 };
+const TIMING = { intro: 3.0, row: 4.0, outro: 4.0, up: 0.22, down: 0.28, xf: 0.30, fadeIn: 0.30 };
 const FONT_STACK = '"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo","NanumGothic",sans-serif';
 
 const ZODIAC = [
@@ -727,8 +727,9 @@ function computeLayout(){
   const titleBlockH = Math.round(titleSize * 1.16) + 8;
   const cardsTop = titleTop + titleBlockH + 14;
   const ctaH = 62;
-  const noticeCy = frameBottom - 14 - Math.round(21 * 0.72);
-  const ctaTop = noticeCy - Math.round(21 * 0.72) - 10 - ctaH;
+  const noticeCy = frameBottom - 12 - Math.round(21 * 0.72);
+  const legendCy = noticeCy - 36;
+  const ctaTop = legendCy - Math.round(20 * 0.72) - 4 - 10 - ctaH;
   const cardsAvail = (ctaTop - 14) - cardsTop;
   const gap = 5;
   const cardH = Math.max(48, Math.floor((cardsAvail - gap * 11) / 12));
@@ -738,7 +739,7 @@ function computeLayout(){
   const k = Math.max(1, Math.min(1.45, cardH / 81));
   return { rightLimit, bottomLimit, frameLeft, frameTop, frameRight, frameBottom, contentLeft, contentRight, cx,
     badgeH, badgeY, titleSize, titleTop, cardsTop, cardsY0, cardX, cardW, cardH, cardGap: gap, cardsBottom: cardsY0 + used,
-    ctaTop, ctaH, ctaLeft: contentLeft, ctaRight: contentRight, noticeCy, k };
+    ctaTop, ctaH, ctaLeft: contentLeft, ctaRight: contentRight, noticeCy, legendCy, k };
 }
 
 /* 구름 스프라이트 (실루엣 외곽선 = 8방향 오프셋 기법) */
@@ -1063,36 +1064,38 @@ function drawCtaBanner(c, L, top, height, left, right, text, emphasis, fontSize,
   if (pouch) drawPouch(c, right - 46, Math.round(cy));
   c.restore();
 }
-function drawRelationBanner(c, L, rel, zodiacName){
+function drawLegend(c, L){
+  if (!state.showStatusIcon) return;
   const col = state.colors;
-  const left = L.ctaLeft, right = L.ctaRight, top = L.ctaTop, height = L.ctaH, w = right - left, rad = 16;
-  const key = rel.grade === '○' ? 'Good' : (rel.grade === '!' ? 'Caution' : 'Neutral');
-  const c1 = col['hl'+key+'Left'] || col.ctaFillLeft, c2 = col['hl'+key+'Right'] || col.ctaFillRight;
+  const groups = [
+    ['○', col.iconGood || '#2E8B57', '길(합·내 띠 날)'],
+    ['△', col.iconNeutral || '#D98A00', '보통(평·파)'],
+    ['!', col.iconCaution || '#C62828', '주의(충·형·해)'],
+  ];
+  const iconSize = 20, textSize = 20, gapIcon = 4, gapGroup = 26, padX = 20, pillH = 34;
   c.save();
-  c.save(); c.shadowColor = 'rgba(40,10,6,0.47)'; c.shadowBlur = 12; c.shadowOffsetY = 4;
-  fillRR(c, left, top, w, height, rad, c2); c.restore();
-  const g = c.createLinearGradient(left, 0, right, 0);
-  g.addColorStop(0, c1); g.addColorStop(1, c2);
-  fillRR(c, left, top, w, height, rad, g, col.ctaBorder, 3);
-  fillRR(c, left+5, top+5, w-10, height-10, Math.max(4, rad-4), null, 'rgba(255,226,160,0.43)', 1);
-  const cx = L.cx, avail = w - 44;
-  const label = rel.label || '';
-  const gradeToken = label.endsWith(')') ? ` ${rel.grade}` : `(${rel.grade})`;
-  const segs = [[`[${zodiacName} · ${label}`, col.ctaText], [gradeToken, col.ctaTextEmphasis], [']', col.ctaText]];
-  let s1 = 26;
-  const titleW = (sz) => { c.font = F(sz, 900); return segs.reduce((a, s) => a + c.measureText(s[0]).width, 0); };
-  while (s1 > 15 && titleW(s1) > avail) s1--;
-  c.font = F(s1, 900); c.textAlign = 'left'; c.textBaseline = 'middle';
-  let x = cx - titleW(s1)/2;
-  for (const [t, color] of segs){ c.fillStyle = color; c.fillText(t, x, top + 25); x += c.measureText(t).width; }
-  let s2 = 22;
-  c.font = F(s2, 800);
-  while (s2 > 14 && c.measureText(rel.summary).width > avail){ s2--; c.font = F(s2, 800); }
-  drawText(c, rel.summary, cx, top + 55, { size: s2, weight: 800, color: col.hlText || '#FFFFFF', align: 'center', baseline: 'middle' });
+  const items = groups.map(([icon, color, desc]) => {
+    c.font = F(iconSize, 900); const wIcon = c.measureText(icon).width;
+    c.font = F(textSize, 500); const wDesc = c.measureText(desc).width;
+    return { icon, color, desc, wIcon, wDesc };
+  });
+  const total = items.reduce((a, it) => a + it.wIcon + gapIcon + it.wDesc, 0) + gapGroup * (items.length - 1);
+  const pillW = Math.round(total + padX * 2);
+  const x0 = Math.round(L.cx - pillW / 2), y0 = Math.round(L.legendCy - pillH / 2);
+  fillRR(c, x0, y0, pillW, pillH, pillH / 2, 'rgba(255,246,228,0.77)', col.cardBorder, 2);
+  let x = x0 + padX;
+  const cy = y0 + pillH / 2;
+  for (const it of items){
+    drawText(c, it.icon, x, cy, { size: iconSize, weight: 900, color: it.color, align: 'left', baseline: 'middle' });
+    x += it.wIcon + gapIcon;
+    drawText(c, it.desc, x, cy, { size: textSize, weight: 500, color: col.textNotice, align: 'left', baseline: 'middle' });
+    x += it.wDesc + gapGroup;
+  }
   c.restore();
 }
 function drawNotice(c, L, text){
   c.save();
+  drawLegend(c, L);
   let size = 21;
   const maxW = L.contentRight - L.contentLeft;
   while (size > 14){ c.font = F(size, 500); if (c.measureText(text).width <= maxW) break; size--; }
@@ -1119,17 +1122,8 @@ function drawBoard(c, highlightIndex=null, intensity=0){
     const y0 = L.cardsY0 + highlightIndex*(L.cardH + L.cardGap);
     drawCard(c, L, state.fortunes[highlightIndex], y0, true, Math.min(1, intensity));
   }
-  const showRel = state.showGanjiInCanvas && highlightIndex !== null && intensity > 0.004 && highlightIndex >= 0 && highlightIndex < state.fortunes.length;
-  if (showRel){
-    const inten = Math.min(1, intensity);
-    drawCtaBanner(c, L, L.ctaTop, L.ctaH, L.ctaLeft, L.ctaRight, state.ctaText, state.ctaEmphasis, 30, true);
-    const rel = allRelations(state.date)[highlightIndex];
-    c.save(); c.globalAlpha = inten;
-    drawRelationBanner(c, L, rel, ZODIAC[highlightIndex].name);
-    c.restore();
-  } else {
-    drawCtaBanner(c, L, L.ctaTop, L.ctaH, L.ctaLeft, L.ctaRight, state.ctaText, state.ctaEmphasis, 30, true);
-  }
+  // 하단 붉은 참여 유도 배너는 하이라이트 중에도 바뀌지 않고 그대로 고정
+  drawCtaBanner(c, L, L.ctaTop, L.ctaH, L.ctaLeft, L.ctaRight, state.ctaText, state.ctaEmphasis, 30, true);
   drawNotice(c, L, state.noticeText);
   return L;
 }
@@ -1307,7 +1301,7 @@ function pausePlayback(){
 function stopPlayback(finished=false){
   playState.playing = false; playState.paused = false;
   cancelAnimationFrame(playState.rafId);
-  document.getElementById('btnPlay').textContent = '▶ 하이라이트 미리 재생 (22초)';
+  document.getElementById('btnPlay').textContent = '▶ 하이라이트 미리 재생 (55초)';
   if (!finished){
     document.getElementById('progressBar').style.width = '0%';
     document.getElementById('playTime').textContent = `0.0 / ${TOTAL_DUR().toFixed(1)}초`;
@@ -1356,7 +1350,7 @@ function buildThemeJson(){
   return {
     resolution: { width: 1080, height: 1920 },
     fps: 30,
-    timing: { intro_sec: TIMING.intro, row_sec: TIMING.row, outro_sec: TIMING.outro, highlight_up_sec: TIMING.up, highlight_down_sec: TIMING.down, crossfade_sec: TIMING.xf, intro_fade_in_sec: TIMING.fadeIn },
+    timing: { intro_duration: TIMING.intro, per_zodiac_duration: TIMING.row, outro_duration: TIMING.outro, highlight_up_sec: TIMING.up, highlight_down_sec: TIMING.down, crossfade_sec: TIMING.xf, intro_fade_in_sec: TIMING.fadeIn },
     safe_area: { enabled: state.safeArea.enabled, right_pct: state.safeArea.rightPct, bottom_pct: state.safeArea.bottomPct, top_pct: 0, left_pct: 0 },
     colors: {
       bg_stops: [[0, col.bgTop], [0.55, col.bgMid], [1, col.bgBottom]],
@@ -1385,7 +1379,7 @@ function buildThemeJson(){
     show_ganji_in_canvas: state.showGanjiInCanvas,
     background_image: '',
     hashtags: ['#오늘의운세', '#띠별운세', '#운세', '#쇼츠', '#shorts'],
-    audio: { bgm: '', bgm_volume: 0.18, bgm_fade_in_sec: 0.4, bgm_fade_out_sec: 1.2, sfx: '', sfx_volume: 0.55 },
+    audio: { bgm: '', bgm_volume: 0.14, bgm_fade_in_sec: 0.4, bgm_fade_out_sec: 1.2, sfx: '', sfx_volume: 0.55, narration_delay_sec: 0.3, narration_repeat_outro: true, narration_end_margin_sec: 0.5 },
   };
 }
 function downloadBlob(blob, filename){

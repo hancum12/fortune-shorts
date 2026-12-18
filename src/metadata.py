@@ -44,8 +44,8 @@ class VideoMetadata:
 def build_metadata(day: FortuneDay, theme: Theme) -> VideoMetadata:
     content = theme.get("content", {}) or {}
     timing = theme.get("timing", {}) or {}
-    intro = float(timing.get("intro_sec", 1.4))
-    row = float(timing.get("row_sec", 1.6))
+    intro = float(timing.get("intro_duration", timing.get("intro_sec", 3.0)))
+    row = float(timing.get("per_zodiac_duration", timing.get("row_sec", 4.0)))
 
     title = f"{day.date_label} 오늘의 띠별 운세 | 쥐띠부터 돼지띠까지 12띠 총정리 #shorts"
     if len(title) > YOUTUBE_TITLE_MAX:

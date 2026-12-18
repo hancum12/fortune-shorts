@@ -16,13 +16,13 @@
 | 60갑자 일진 엔진 | 양력 날짜 → **오늘의 60갑자 일진** 계산 (`2000-01-01 = 무오(戊午, index 54)` 기준) |
 | 12띠 전통 상성 | 일진의 지지 × 띠 지지로 **본명일·육합·삼합·상충·형·해·파·평** 판정 → 등급 `○`(길) / `△`(보통) / `!`(주의) + 근거 라벨 + 쉬운 한 줄 설명 |
 | 운세 자동 생성 | API 키 없이 동작하는 **일진·상성 기반 내장 생성기**, 키가 있으면 **Gemini / OpenAI**가 일진·상성을 근거로 문구 작성 |
-| 영상 렌더링 | 1080×1920, 30fps, **22초**(인트로 1.4초 + 12띠 × 1.6초 하이라이트 + 아웃트로 1.4초), H.264(`libx264`, `yuv420p`) + AAC MP4 |
-| 오디오 | 기본 잔잔한 인스트루멘탈 BGM `assets/bgm_calm.mp3`(가야금·피아노·어쿠스틱, 보컬 없음, 30초, `volume=0.14` + 페이드 인/아웃) + 한국어 나레이션 `assets/narration_cta.mp3`("내 띠를 찾으면, 화면을 두 번 눌러서 복을 받아 가세요.", `volume=1.0`, 영상 끝 0.5초 전에 끝나도록 자동 배치 — 22초 영상 기준 17.95초 시작) 자동 믹싱. `--no-bgm` / `--no-narration` / `--bgm` / `--narration` / `--narration-delay`로 제어, 띠 전환 SFX 믹싱, 모두 없으면 무음 AAC 트랙 자동 생성 |
-| 일진·상성 화면 표시 | 상단 날짜 배지에 오늘의 일진(`• 12월 18일 금요일 · 병인일(호랑이 날) •`) 표시 + 하이라이트 중 하단 배너가 해당 띠의 **상성 근거 + 쉬운 한 줄 설명**(`[원숭이띠 · 인신 상충(!)] 정반대 기운이 부딪히는 날…`)으로 바뀜(길○ 초록 / 보통△ 주황 / 주의! 빨강). `show_ganji_in_canvas`로 켜고 끄기 |
+| 영상 렌더링 | 1080×1920, 30fps, **55초**(인트로 3.0초 + 12띠 × 4.0초 하이라이트 + 아웃트로 4.0초), H.264(`libx264`, `yuv420p`) + AAC MP4 |
+| 오디오 | 기본 잔잔한 인스트루멘탈 BGM `assets/bgm_calm.mp3`(가야금·피아노·어쿠스틱, 보컬 없음, 30초, `volume=0.14` + 페이드 인/아웃, `-stream_loop -1`로 55초 전체 재생) + 한국어 나레이션 `assets/narration_cta.mp3`("내 띠를 찾으면, 화면을 두 번 눌러서 복을 받아 가세요.", `volume=1.0`)을 **앞뒤 2회** 자동 믹싱 — 1회차 0.30~3.85초(초반, `narration_delay_sec: 0.3`), 2회차 50.95~54.50초(아웃트로, `narration_repeat_outro: true`, 영상 끝 0.5초 전 종료). `--no-bgm` / `--no-narration` / `--bgm` / `--narration` / `--narration-delay`로 제어, 띠 전환 SFX 믹싱, 모두 없으면 무음 AAC 트랙 자동 생성 |
+| 일진·상성 화면 표시 | 상단 날짜 배지에 오늘의 일진(`• 12월 18일 금요일 · 병인일(호랑이 날) •`) 표시(고정) + 하단에 `○ / △ / !` 아이콘 의미 고정 범례(`○ 길(합·내 띠 날)  △ 보통(평·파)  ! 주의(충·형·해)`, 초록·주황·빨강) 표시. 하단 붉은 참여 유도 배너(`내 띠 찾으면 두 번 눌러 복 받아 가세요 ♥`)는 하이라이트 중에도 바뀌지 않고 영상 내내 고정 |
 | 유튜브 쇼츠 안전 영역 | 우측 18%(x≥885) · 하단 28%(y≥1382) 비워 두기 — `theme.json`의 `safe_area`로 끄기/비율 조절 가능 |
 | 자동 재생 | `--play` — Windows `os.startfile` / macOS `open` / Linux `xdg-open` 또는 `--player-cmd` / `FORTUNE_PLAYER_CMD` |
 | 유튜브 업로드 | YouTube Data API v3 (`--upload` 시에만 동작), OAuth 파일 경로 분리(`--client-secrets`, `--token`, `YOUTUBE_CLIENT_SECRETS`, `YOUTUBE_TOKEN_PATH`) |
-| 웹 스튜디오 | 실시간 9:16 Canvas 미리보기, 12띠 편집, 상성 근거 뱃지 + 쉬운 설명, 하이라이트 22초 미리 재생, 자동 채우기(로컬/AI), PNG·JSON·theme.json 내보내기, 모바일(390px)~PC 반응형 |
+| 웹 스튜디오 | 실시간 9:16 Canvas 미리보기, 12띠 편집, 상성 근거 뱃지 + 쉬운 설명, 하이라이트 55초 미리 재생, 자동 채우기(로컬/AI), PNG·JSON·theme.json 내보내기, 모바일(390px)~PC 반응형 |
 
 ---
 
@@ -87,14 +87,15 @@ ffmpeg -version   # 설치 확인 (ffprobe 포함)
 python3 main.py preview  --date 2026-12-18
 
 # 영상 + 메타데이터 생성 (outputs/2026-12-18/{preview.png, shorts.mp4, metadata.txt})
-# 기본으로 assets/bgm_calm.mp3 잔잔한 BGM이 낮은 볼륨(0.18)으로 깔립니다
+# 기본으로 assets/bgm_calm.mp3 잔잔한 BGM이 낮은 볼륨(0.14)으로 깔립니다
 python3 main.py generate --date 2026-12-18
 
 # 기본 BGM·나레이션 끄기 / 다른 BGM·나레이션·효과음 지정
 python3 main.py generate --date 2026-12-18 --no-bgm
 python3 main.py generate --date 2026-12-18 --no-narration
 python3 main.py generate --date 2026-12-18 --bgm assets/my_bgm.mp3 --narration assets/my_voice.mp3 --sfx assets/pop.wav
-python3 main.py generate --date 2026-12-18 --narration-delay 0.5     # 나레이션을 앞쪽에 배치
+python3 main.py generate --date 2026-12-18 --narration-delay 2.0     # 나레이션을 지정한 1회만 배치(초) — 기본은 0.3초 + 아웃트로 2회
+python3 main.py generate --date 2026-12-18 --narration-delay auto    # 나레이션 1회를 영상 끝 0.5초 전에 끝나게 뒤쪽(아웃트로)에만 배치
 
 # 데이터가 없어도 오늘 일진·상성으로 자동 생성 → 렌더링 → MP4 한 번에
 python3 main.py generate --date 2026-12-19 --auto
@@ -217,18 +218,18 @@ class APIFortuneSource(FortuneSource):
 | 키 | 설명 |
 |---|---|
 | `resolution`, `fps` | `1080×1920`, `30` |
-| `timing` | `intro_sec` 1.4 / `row_sec` 1.6 / `outro_sec` 1.4 / `highlight_up_sec` 0.22 / `highlight_down_sec` 0.28 / `crossfade_sec` 0.30 → 총 **22.0초** |
+| `timing` | `intro_duration` 3.0 / `per_zodiac_duration` 4.0 / `outro_duration` 4.0 / `highlight_up_sec` 0.22 / `highlight_down_sec` 0.28 / `crossfade_sec` 0.30 → 총 **55.0초** (구버전 `intro_sec`·`row_sec`·`outro_sec` 키도 호환 유지) |
 | `safe_area` | `enabled`(기본 true), `right_pct`: 18, `bottom_pct`: 28 — 끄면 카드·글자가 전체 화면에 맞게 커짐 |
 | `fonts` | `regular`, `bold`, `synthetic_bold`, `candidates_regular`, `candidates_bold` |
 | `colors` | 배경 그라데이션 `bg_stops`, 금색, 제목 남색/금테, 배지, 카드, 배너, 아이콘 색 등 |
 | `content` | 제목, 배지 형식, `years_format`(short=`48·60…`/full), 참여 유도 문구·강조 부분, 안내 문구, 인트로/아웃트로 문구 |
-| `show_status_icon` | 카드 오른쪽 `○/△/!` 표시 여부 (기본 true, `--no-status-icon` 또는 웹 토글) |
-| `show_ganji_in_canvas` | 캔버스에 일진·상성 설명 표시 (기본 true). true면 날짜 배지에 `· 병인일(호랑이 날)`이 붙고, 하이라이트 중 하단 배너가 해당 띠의 상성 근거·한 줄 설명으로 바뀝니다. false면 배지가 날짜만(`• 12월 18일 금요일 •`)으로 돌아가고 배너는 항상 참여 유도 문구입니다. |
+| `show_status_icon` | 카드 오른쪽 `○/△/!` 표시 여부와 하단 아이콘 범례 표시 (기본 true, `--no-status-icon` 또는 웹 토글) |
+| `show_ganji_in_canvas` | 상단 날짜 배지에 오늘 일진 표시 여부 (기본 true). true면 날짜 배지에 `· 병인일(호랑이 날)`이 붙고, false면 배지가 날짜만(`• 12월 18일 금요일 •`)으로 돌아갑니다. 하단 붉은 참여 유도 배너는 설정과 관계없이 항상 고정입니다. |
 | `content.date_badge_format` / `date_badge_format_plain` | 배지 문구 형식. 기본 `• {date_label} · {ganji_label} •` / `• {date_label} •` (`ganji_label` 예: `병인일(호랑이 날)`) |
-| `colors.hl_*` | 하이라이트 상성 배너 색 (`hl_good_*` 초록, `hl_neutral_*` 주황, `hl_caution_*` 빨강, `hl_text`) |
+| `colors.hl_*` | (예전 하이라이트 상성 배너용 색상 키 — 지금은 하단 배너를 고정하므로 사용하지 않음) |
 | `background_image` | 배경 템플릿 이미지 경로 (`--template-image` 우선). **글자·카드가 없는 빈 배경**을 권장 — 9:16에 꽉 차게 잘라 배경으로만 쓰고 그 위에 날짜 배지·제목·카드·하단 배너를 다시 그립니다. 글자가 들어 있는 완성 레퍼런스 이미지를 넣으면 내용이 겹쳐 보입니다. |
 | `hashtags` | 메타데이터 해시태그 (`#12월18일운세`는 날짜로 자동 추가) |
-| `audio` | `bgm` 기본 `assets/bgm_calm.mp3`, `bgm_volume` 0.14, `bgm_fade_in_sec` 0.4, `bgm_fade_out_sec` 1.2, `sfx`, `sfx_volume` 0.55, `narration_path` 기본 `assets/narration_cta.mp3`, `narration_volume` 1.0, `narration_delay_sec` `"auto"`(영상 끝 `narration_end_margin_sec` 0.5초 전에 끝나게 배치; 숫자를 넣으면 고정 시작 초), `narration_end_margin_sec` 0.5 |
+| `audio` | `bgm` 기본 `assets/bgm_calm.mp3`, `bgm_volume` 0.14, `bgm_fade_in_sec` 0.4, `bgm_fade_out_sec` 1.2, `sfx`, `sfx_volume` 0.55, `narration_path` 기본 `assets/narration_cta.mp3`, `narration_volume` 1.0, `narration_delay_sec` `0.3`(1회차 시작 초, `"auto"`면 영상 끝 `narration_end_margin_sec` 0.5초 전에 끝나게 뒤쪽 배치), `narration_repeat_outro` true(1회차 뒤 아웃트로 구간에 2회차 나레이션 추가), `narration_delays`(숫자/`"auto"` 배열로 시각 직접 지정, 예: `[0.3, 50.95]`), `narration_end_margin_sec` 0.5 |
 
 ### 오디오 믹싱
 
@@ -239,9 +240,9 @@ python3 main.py generate --date 2026-12-18 --no-narration       # 나레이션 �
 python3 main.py generate --date 2026-12-18 --no-bgm --no-narration   # 무음
 ```
 
-- BGM: 영상 길이에 맞게 무한 루프(`-stream_loop -1`) → `volume=0.14` → 페이드인 0.4초 / 페이드아웃 1.2초 → `atrim`
-- 나레이션: `ffprobe`로 실제 길이를 읽어 `delay = max(0, total_duration - narration_duration - 0.5)`(22초 영상·3.55초 멘트 → 17.95초 시작, 21.50초 종료)로 뒤쪽 하이라이트 끝~아웃트로에 배치. `volume=1.0` + `adelay` → `amix normalize=0`이라 BGM(약 -35dB)에 묻히지 않고(약 -22dB) 또렷하게 들리며, 페이드아웃은 BGM에만 적용해 나레이션 끝말이 잘리지 않음
-- SFX: 각 띠 하이라이트 시작 시점(1.4s, 3.0s, … 19.0s)에 `adelay` + `amix`
+- BGM: 영상 길이(55초)에 맞게 무한 루프(`-stream_loop -1`) → `volume=0.14` → 페이드인 0.4초 / 페이드아웃 1.2초 → `atrim`
+- 나레이션: `ffprobe`로 실제 길이(3.55초)를 읽어 기본으로 **2회** 배치한다. 1회차 `narration_delay_sec`(기본 `0.3`초 → 0.30~3.85초, 인트로 직후), 2회차 `narration_repeat_outro: true`면 `total_duration - narration_duration - 0.5`(55초 영상 → 50.95초 시작~54.50초 종료, 아웃트로 구간, 영상 끝 0.5초 전에 안전하게 끝남). 여러 시각은 `asplit` + `adelay`로 각각 지연 배치 후 `amix normalize=0`으로 합치며, `volume=1.0`이라 BGM(약 -33dB)에 묻히지 않고(약 -22dB, 최대 -6dB) 또렷하다. 페이드아웃은 BGM에만 적용해 나레이션 끝말이 잘리지 않는다. `narration_delays: [숫자, ...]`로 시각 목록을 직접 지정하거나, `--narration-delay`로 한 시각에만(또는 `auto`로 아웃트로 1회만) 배치할 수 있다.
+- SFX: 각 띠 하이라이트 시작 시점(3.0s, 7.0s, … 47.0s)에 `adelay` + `amix`
 - 모두 없으면 `anullsrc` 무음 AAC 트랙을 넣어 유튜브 쇼츠 호환성 유지 (`-c:a aac -b:a 128k`)
 
 ---
@@ -265,10 +266,10 @@ python3 main.py generate --date 2026-12-18 --no-bgm --no-narration   # 무음
 
 - **실시간 9:16 Canvas 미리보기** — Python과 같은 좌표·색·글꼴로 그립니다(1080×1920 내부 해상도, 화면 크기에 맞춰 반응형).
 - **상단 날짜 배지에 오늘의 일진** — 캔버스 배지가 `• 12월 18일 금요일 · 병인일(호랑이 날) •`처럼 일진을 함께 보여 줍니다(길이에 맞춰 글자 크기 자동 조절). 편집 화면 상단에도 `오늘의 일진: 병인(丙寅)일 · 호랑이의 날`이 있고, 접이식 **상성 기준 안내**에 8가지 상성의 쉬운 설명이 있습니다.
-- **하이라이트 상성 설명 배너** — 22초 재생 중 특정 띠가 하이라이트되는 동안 하단 배너가 `[원숭이띠 · 인신 상충(!)] 정반대 기운이 부딪히는 날이라 말실수·이동·성급한 결정을 피할 날`처럼 상성 근거 + 쉬운 한 줄 설명으로 바뀝니다(길○ 초록 / 보통△ 주황 / 주의! 빨강). 정지 화면에서는 참여 유도 배너가 그대로 보입니다. `🛡️ 안전 영역 · 테마` 설정의 **캔버스에 일진·상성 설명 표시** 체크박스(= `show_ganji_in_canvas`, 기본 켜짐)로 끌 수 있습니다.
+- **하단 배너 고정 + 아이콘 범례** — 55초 재생 중 특정 띠가 하이라이트되어도 하단 붉은 배너(`내 띠 찾으면 두 번 눌러 복 받아 가세요 ♥`)는 색·문구가 바뀌지 않고 그대로 고정됩니다. 카드 오른쪽 `○/△/!` 아이콘의 의미는 하단 안내 문구 위 고정 범례 `○ 길(합·내 띠 날) / △ 보통(평·파) / ! 주의(충·형·해)`(초록·주황·빨강)로 표시합니다. `🛡️ 안전 영역 · 테마` 설정의 **캔버스에 일진·상성 설명 표시** 체크박스(= `show_ganji_in_canvas`, 기본 켜짐)는 상단 배지의 일진 표시를, 옆의 **상태 아이콘 표시** 토글(= `show_status_icon`)은 카드 아이콘과 범례를 켜고 끕니다.
 - **12띠 에디터** — 띠 이름 옆에 상성 뱃지(`삼합 · ○ 길`), 근거 라벨(`근거: 인오술 삼합`), 그리고 **쉬운 한 줄 설명**(`💡 세 기운이 한 방향으로 모여 추진력과 성취가 잘 붙는 날`)이 표시됩니다. 출생연도·두 줄 문구·아이콘(`○/△/!`)을 바꾸면 즉시 미리보기에 반영됩니다.
 - **🎲 오늘 운세 자동 채우기** — 선택한 날짜의 일진·상성을 계산해 등급·근거·두 줄 문구·출생연도를 새로 채웁니다. (기본은 내장 문구 뱅크, 아래 AI 설정에 Gemini/OpenAI 키를 넣으면 AI가 일진·상성을 근거로 문구를 작성하고 실패 시 내장 생성기로 폴백합니다.)
-- **▶ 하이라이트 미리 재생 (22초)** — 인트로 → 12띠 1.6초씩 하이라이트 → 아웃트로를 실제 영상과 같은 타임라인으로 시뮬레이션(일시정지/정지/진행 바, 현재 띠·상성 표시).
+- **▶ 하이라이트 미리 재생 (55초)** — 인트로 3.0초 → 12띠 4.0초씩 하이라이트 → 아웃트로 4.0초를 실제 영상과 같은 타임라인으로 시뮬레이션(일시정지/정지/진행 바, 현재 띠·상성 표시).
 - **내보내기** — `preview_YYYY-MM-DD.png`(1080×1920, 안내 오버레이 제외), `fortunes_YYYY-MM-DD.json`(Python 스키마와 동일, `day_ganji`·`basis`·`basis_summary` 포함), `theme.json`.
 - **안전 영역** — 체크박스로 켜고 끄기, 우측/하단 비율 조절, 미리보기에 가림 영역 점선 가이드 표시(내보내기 PNG에는 미포함).
 - **테마 색상 · 배경 템플릿** — 주요 색상 컬러피커, 배경 이미지 업로드(브라우저 밖으로 나가지 않음).
@@ -294,7 +295,7 @@ $ python3 main.py preview --date 2026-12-18
 날짜: 12월 18일 금요일 (2026-12-18) / 데이터: fortunes_2026-12-18.json (2026-12-18)
 
 $ python3 main.py generate --date 2026-12-18
-영상 완성: outputs/2026-12-18/shorts.mp4 (22.00초, 1080x1920, h264/aac, yuv420p, 3.0MB)
+영상 완성: outputs/2026-12-18/shorts.mp4 (55.00초, 1080x1920, h264/aac, yuv420p, 7.3MB)
 === 생성 완료 ===
 날짜 : 12월 18일 금요일 (2026-12-18) / 일진 : 병인(丙寅)일 · 호랑이의 날
 
@@ -302,31 +303,33 @@ $ python3 main.py verify --date 2026-12-18
 해상도 : 1080x1920
 비디오 : h264 (yuv420p)
 오디오 : aac (44100Hz)
-길이   : 22.00초
-판정   : PASS (1080x1920, h264/aac, 18~25초)
+길이   : 55.00초
+판정   : PASS (1080x1920, h264/aac, 45~65초)
 
 $ python3 main.py generate --date 2026-12-19 --auto     # 일진·상성 기반 자동 생성
 오늘의 일진: 정묘(丁卯)일 · 토끼의 날 | 쥐띠=!(형:자묘 형), 토끼띠=○(본명일), 양띠=○(삼합:해묘미 삼합), 닭띠=!(상충:묘유 상충), 개띠=○(육합:묘술 육합) …
-영상 완성: outputs/2026-12-19/shorts.mp4 (22.00초, 1080x1920, h264/aac)
+영상 완성: outputs/2026-12-19/shorts.mp4 (55.00초, 1080x1920, h264/aac)
 ```
 
 - 한글 폰트: `/usr/share/fonts/pickle-hwp/NotoSansCJKkr-Regular.ttf` (굵은 폰트가 없어 합성 볼드 사용 — Windows/macOS는 기본 굵은 폰트 자동 사용)
 - `preview.png` 육안 확인: 한글 깨짐 없음, 우측 18% / 하단 28% 안전 영역 비어 있음, 텍스트 겹침·잘림 없음
-- BGM+SFX 믹싱 테스트(임시 톤 파일): `오디오=bgm+sfx`, 22.00초 정상 인코딩
+- BGM+SFX 믹싱 테스트(임시 톤 파일): `오디오=bgm+sfx` 정상 인코딩 (구 22초 구성)
 - CSV 로드(`--data data/fortunes_sample.csv`)·‘12월 18일 금요일’ 날짜 파싱·검증 오류 메시지(중복/누락/아이콘/줄 수) 확인
 - `--provider gemini` 키 없음 → 안내 오류, 가짜 키 → API 실패 후 내장 생성기 자동 폴백 확인
-- **실제 Gemini API 생성 테스트(2026-12-20, `--auto --provider gemini`)**: 기본 모델 `gemini-3.8-flash`로 12/12띠 두 줄 문구 생성 성공 (`provider=gemini`, `LLM 문구 사용: 12/12`, 내장 문구 뱅크와 다른 새 문구), `data/fortunes_2026-12-20.json` 저장, `outputs/2026-12-20/{preview.png, shorts.mp4, metadata.txt}` 생성 및 `verify` PASS(1080×1920, h264/aac, 22.00초). `gemini-2.0-flash`는 API에서 종료(404)되어 기본 모델을 `gemini-3.8-flash`로 갱신, `thinkingConfig.thinkingBudget=0`·120초 타임아웃·일시 오류(429/5xx/타임아웃) 3회 재시도 적용
-- **오디오 검증(2026-12-20 포함)**: `오디오=bgm+narration`, BGM 구간 평균 약 -35dB / 나레이션 구간(17.95~21.50초) 평균 약 -22dB·최대 -5.9dB로 나레이션이 묻히지 않고 끝말까지 잘리지 않음 확인. `--no-bgm` / `--no-narration` / `--no-bgm --no-narration`(무음) 동작 확인
+- **실제 Gemini API 생성 테스트(2026-12-20, `--auto --provider gemini`)**: 기본 모델 `gemini-3.8-flash`로 12/12띠 두 줄 문구 생성 성공 (`provider=gemini`, `LLM 문구 사용: 12/12`, 내장 문구 뱅크와 다른 새 문구), `data/fortunes_2026-12-20.json` 저장, `outputs/2026-12-20/{preview.png, shorts.mp4, metadata.txt}` 생성. `gemini-2.0-flash`는 API에서 종료(404)되어 기본 모델을 `gemini-3.8-flash`로 갱신, `thinkingConfig.thinkingBudget=0`·120초 타임아웃·일시 오류(429/5xx/타임아웃) 3회 재시도 적용
+- **55초·나레이션 앞뒤 2회 검증(2026-12-18·2026-12-20·2026-12-19 재생성)**: `timing` 3.0 + 12×4.0 + 4.0 = **55.00초** 영상 모두 `verify` PASS(1080×1920, h264/aac, 45~65초). 로그 `나레이션: … ×2회: 0.30초에 시작 → 3.85초에 끝, 50.95초에 시작 → 54.50초에 끝`. `volumedetect` 결과(12-18·12-20 동일): 0.0~0.3초 평균 -56.1dB(인트로) / **0.30~3.85초 평균 -22.7dB·최대 -6.0dB** / 10~15초·25~30초 평균 -32~-33dB(BGM만) / **50.95~54.50초 평균 -22.1dB·최대 -6.1dB** / 54.50~55.00초 평균 -44.7dB(끝 구간)로 앞·뒤 양쪽 모두 나레이션 피크 확인, 끝말 잘림 없음. `--narration-delay auto`는 아웃트로 1회(50.95초 시작)만 배치 확인
+- **하단 배너 고정·범례·나레이션 배치 육안 검증(2026-12-18·2026-12-20)**: `preview.png`·하이라이트 프레임(`outputs/_debug/2026-12-18_highlight.png`, `2026-12-20_highlight.png`)을 직접 확인 — 하이라이트 중에도 하단 붉은 배너가 `내 띠 찾으면 두 번 눌러 복 받아 가세요 ♥` 그대로 고정되고, 그 아래 크림색 알약 안에 `○ 길(합·내 띠 날)  △ 보통(평·파)  ! 주의(충·형·해)` 범례가 초록·주황·빨강으로 깔끔하게 표시되며 테두리·문구와 겹침·잘림 없음
+- 오디오 검증(기존 22초 구성, 참고): BGM 구간 평균 약 -35dB / 나레이션 구간 평균 약 -22dB로 묻히지 않음 확인. `--no-bgm` / `--no-narration` / `--no-bgm --no-narration`(무음) 동작 확인
 - `--upload` 미설치 패키지/인증 파일 없음 → 설치·준비 안내 `UploadError` 확인
 
 ### 웹 스튜디오 실제 브라우저 검증 (GitHub Pages 배포 후)
 
 - https://hancum12.github.io/fortune-shorts/ → **HTTP 200**, Pages `built` (`main` / `/docs`)
-- 캔버스 배지 `• 12월 18일 금요일 · 병인일(호랑이 날) •` 표시 확인, `▶ 하이라이트 미리 재생 (22초)` 중 하단 배너가 `[원숭이띠 · 인신 상충(!)] 정반대 기운이 부딪히는 날이라 말실수·이동·성급한 결정을 피할 날`(주의=빨강)로 바뀌고 `22.0 / 22.0초`까지 정상 완료 확인. 22초 타임라인·`show_ganji_in_canvas` 체크박스(`#showGanji`, 기본 켜짐) 확인
+- 캔버스 배지 `• 12월 18일 금요일 · 병인일(호랑이 날) •` 표시 확인, 하단 붉은 배너는 재생 중에도 고정, 하단에 `○ 길(합·내 띠 날)  △ 보통(평·파)  ! 주의(충·형·해)` 범례 표시 확인. `▶ 하이라이트 미리 재생 (55초)`가 `55.0 / 55.0초`까지 정상 완료 확인. 55초 타임라인(인트로 3초 + 12띠 × 4초 + 아웃트로 4초)·`show_ganji_in_canvas` 체크박스(`#showGanji`, 기본 켜짐) 확인
 - 상단 일진 배지 `오늘의 일진: 병인(丙寅)일 · 호랑이의 날`, 12띠 에디터의 상성 뱃지(`평 · ○ 길`, `본명일 · ○ 길`, `삼합 · ○ 길`…)·근거 라벨·쉬운 한 줄 설명 표시 확인
 - `상성 기준 안내` 접이식 목록에서 8가지 상성의 쉬운 설명 표시 확인
 - `🎲 오늘 운세 자동 채우기` 클릭 → 상성별 문구·등급·출생연도로 즉시 갱신 확인
-- `▶ 하이라이트 미리 재생 (22초)` → 인트로 → 카드별 금색 글로우 하이라이트 → 아웃트로, 진행 바·현재 띠·상성 표시 확인
+- `▶ 하이라이트 미리 재생 (55초)` → 인트로 → 카드별 금색 글로우 하이라이트 → 아웃트로, 진행 바·현재 띠·상성 표시 확인
 - `⬇ preview.png` → 1080×1920 PNG 저장(가이드 오버레이 없음, Python 렌더와 동일 디자인) · `⬇ fortunes_2026-12-18.json`·`⬇ theme.json` 저장 → 내보낸 JSON을 Python `LocalFileFortuneSource`로 다시 로드해 12띠·일진·근거 라벨까지 정상 파싱(왕복 호환) 확인
 - 날짜 입력에 잘못된 값(연도 범위 벗어남 등) 입력 시 기존 날짜로 되돌리는 검증 가드 확인
 

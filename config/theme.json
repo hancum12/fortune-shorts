@@ -2,9 +2,9 @@
   "resolution": { "width": 1080, "height": 1920 },
   "fps": 30,
   "timing": {
-    "intro_sec": 1.4,
-    "row_sec": 1.6,
-    "outro_sec": 1.4,
+    "intro_duration": 3.0,
+    "per_zodiac_duration": 4.0,
+    "outro_duration": 4.0,
     "highlight_up_sec": 0.22,
     "highlight_down_sec": 0.28,
     "crossfade_sec": 0.30,
@@ -125,7 +125,8 @@
     "sfx_volume": 0.55,
     "narration_path": "assets/narration_cta.mp3",
     "narration_volume": 1.0,
-    "narration_delay_sec": "auto",
+    "narration_delay_sec": 0.3,
+    "narration_repeat_outro": true,
     "narration_end_margin_sec": 0.5
   }
 }

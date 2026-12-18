@@ -281,9 +281,9 @@ def cmd_verify(args: argparse.Namespace) -> int:
     ok = (
         p["width"] == 1080 and p["height"] == 1920
         and p["video_codec"] == "h264" and p["audio_codec"] == "aac"
-        and 18.0 <= p["duration"] <= 25.0
+        and 45.0 <= p["duration"] <= 65.0
     )
-    print(f"판정     : {'PASS (1080x1920, h264/aac, 18~25초)' if ok else 'CHECK NEEDED'}")
+    print(f"판정     : {'PASS (1080x1920, h264/aac, 45~65초)' if ok else 'CHECK NEEDED'}")
     return 0 if ok else 2
 
 
@@ -318,7 +318,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_gen.add_argument("--sfx", default=None, help="띠 전환 효과음 파일 (기본: theme.json audio.sfx)")
     p_gen.add_argument("--narration", default=None, help="나레이션 오디오 파일 (기본: theme.json audio.narration_path — assets/narration_cta.mp3)")
     p_gen.add_argument("--no-narration", action="store_true", help="기본 나레이션(theme.json audio.narration_path)을 끄기")
-    p_gen.add_argument("--narration-delay", default=None, help="나레이션 시작 시각(초) 또는 'auto'(기본: 영상 끝 0.5초 전에 끝나게 뒤쪽 배치)")
+    p_gen.add_argument("--narration-delay", default=None, help="나레이션 시작 시각(초) 또는 'auto' (기본: theme.json의 narration_delay_sec 0.3초에 초반 1회 + narration_repeat_outro면 아웃트로에 1회 더; 이 옵션을 주면 지정한 1회만 배치, 'auto'면 아웃트로 1회만)")
     p_gen.add_argument("--play", action="store_true", help="생성 직후 기본 플레이어로 자동 재생")
     p_gen.add_argument("--player-cmd", default=None, help="재생에 사용할 플레이어 명령 (예: 'mpv --fs {file}') 또는 환경변수 FORTUNE_PLAYER_CMD")
     p_gen.add_argument("--upload", action="store_true", help="생성 후 YouTube에 업로드 (기본 비활성)")

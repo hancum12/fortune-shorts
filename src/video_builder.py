@@ -123,6 +123,7 @@ def build_audio_filter(
     narration_index: int | None = None,
     narration_volume: float = 1.0,
     narration_delay_sec: float = 0.0,
+    narration_delays_sec: list[float] | None = None,
 ) -> tuple[str | None, str]:
     """(filter_complex 문자열, 오디오 맵 라벨) 반환. 오디오가 없으면 (None, '1:a:0').
 
@@ -150,13 +151,29 @@ def build_audio_filter(
         mix.append("[bgmmix]")
 
     if narration_index is not None:
-        ms = max(0, int(round(narration_delay_sec * 1000)))
-        chains.append(
+        # 나레이션은 하나 이상의 시작 시각(예: 초반 1회 + 아웃트로 1회)에 asplit + adelay 로 배치한다.
+        delays = list(narration_delays_sec) if narration_delays_sec else [narration_delay_sec]
+        base = (
             f"[{narration_index}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo,"
-            f"volume={narration_volume:.3f},adelay=delays={ms}:all=1,"
-            f"apad=whole_dur={dur},atrim=0:{dur}[narmix]"
+            f"volume={narration_volume:.3f}"
         )
-        mix.append("[narmix]")
+        if len(delays) == 1:
+            ms = max(0, int(round(delays[0] * 1000)))
+            chains.append(
+                f"{base},adelay=delays={ms}:all=1,"
+                f"apad=whole_dur={dur},atrim=0:{dur}[narmix]"
+            )
+            mix.append("[narmix]")
+        else:
+            n = len(delays)
+            chains.append(base + f",asplit={n}" + "".join(f"[narsrc{i}]" for i in range(n)))
+            for i, delay_sec in enumerate(delays):
+                ms = max(0, int(round(delay_sec * 1000)))
+                chains.append(
+                    f"[narsrc{i}]adelay=delays={ms}:all=1,"
+                    f"apad=whole_dur={dur},atrim=0:{dur}[narmix{i}]"
+                )
+                mix.append(f"[narmix{i}]")
 
     if sfx_index is not None and sfx_times:
         n = len(sfx_times)
@@ -203,6 +220,7 @@ def build_ffmpeg_command(
     narration: Path | None = None,
     narration_volume: float = 1.0,
     narration_delay_sec: float = 0.0,
+    narration_delays_sec: list[float] | None = None,
 ) -> list[str]:
     cmd: list[str] = [
         ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-nostats",
@@ -238,6 +256,7 @@ def build_ffmpeg_command(
         narration_index=narration_index,
         narration_volume=narration_volume,
         narration_delay_sec=narration_delay_sec,
+        narration_delays_sec=narration_delays_sec,
     )
     if filter_complex:
         cmd += ["-filter_complex", filter_complex]
@@ -324,20 +343,40 @@ def build_video(
     if narration_path is not None and not narration_path.exists():
         raise VideoBuildError(f"나레이션 파일을 찾을 수 없습니다: {narration_path}")
 
-    # 나레이션 배치: 'auto' 면 영상 끝 0.5초 전에 말이 끝나도록 뒤쪽(하이라이트 끝~아웃트로)에 놓는다.
+    # 나레이션 배치:
+    #  - 기본: 1회차 초반(theme.json narration_delay_sec, 기본 0.3초) + narration_repeat_outro=true면
+    #           아웃트로 구간(영상 끝 narration_end_margin_sec 전에 끝남)에 2회차.
+    #  - narration_delays(숫자/"auto" 배열)가 있으면 그 시각들에 배치.
+    #  - CLI --narration-delay를 주면 그 한 시각에만 배치('auto'면 아웃트로 1회만).
     narration_volume = float(audio_cfg.get("narration_volume", 1.0))
     narration_dur = 0.0
     narration_delay_sec = 0.0
+    narration_delays_sec: list[float] = []
     if narration_path is not None:
         narration_dur = probe_audio_duration(narration_path, ff.ffprobe)
-        delay_cfg = narration_delay if narration_delay is not None else audio_cfg.get("narration_delay_sec", "auto")
         end_margin = float(audio_cfg.get("narration_end_margin_sec", 0.5))
-        if isinstance(delay_cfg, str) and delay_cfg.strip().lower() in ("", "auto", "auto_outro"):
-            narration_delay_sec = max(0.0, renderer.total_duration - narration_dur - end_margin)
+        max_delay = max(0.0, renderer.total_duration - narration_dur - 0.1)
+
+        def resolve_delay(val: float | str) -> float:
+            if isinstance(val, str) and val.strip().lower() in ("", "auto", "auto_outro"):
+                return max(0.0, renderer.total_duration - narration_dur - end_margin)
+            return max(0.0, float(val))
+
+        delays_cfg = audio_cfg.get("narration_delays")
+        if narration_delay is not None:
+            raw_delays = [narration_delay]
+        elif isinstance(delays_cfg, (list, tuple)) and delays_cfg:
+            raw_delays = list(delays_cfg)
         else:
-            narration_delay_sec = max(0.0, float(delay_cfg))
+            delay_cfg = audio_cfg.get("narration_delay_sec", 0.3)
+            raw_delays = [delay_cfg]
+            if bool(audio_cfg.get("narration_repeat_outro", False)):
+                outro_delay = max(0.0, renderer.total_duration - narration_dur - end_margin)
+                if all(abs(outro_delay - resolve_delay(d)) > 0.05 for d in raw_delays):
+                    raw_delays.append(outro_delay)
         # 어떤 경우에도 나레이션이 영상 끝에서 잘리지 않게 안전 클램프
-        narration_delay_sec = max(0.0, min(narration_delay_sec, renderer.total_duration - narration_dur - 0.1))
+        narration_delays_sec = [max(0.0, min(resolve_delay(d), max_delay)) for d in raw_delays]
+        narration_delay_sec = narration_delays_sec[0]
 
     modes = []
     if bgm_path:
@@ -369,6 +408,7 @@ def build_video(
         narration=narration_path,
         narration_volume=narration_volume,
         narration_delay_sec=narration_delay_sec,
+        narration_delays_sec=narration_delays_sec,
     )
     log.info(
         "영상 합성 시작: %dx%d @%dfps, %.1f초, %d프레임, 오디오=%s",
@@ -377,9 +417,14 @@ def build_video(
     if bgm_path:
         log.info("  BGM: %s (volume=%.2f)", bgm_path, float(audio_cfg.get("bgm_volume", 0.14)))
     if narration_path:
+        slots = ", ".join(
+            f"{d:.2f}초에 시작 → {min(renderer.total_duration, d + narration_dur):.2f}초에 끝"
+            for d in (narration_delays_sec or [narration_delay_sec])
+        )
         log.info(
-            "  나레이션: %s (%.2f초, volume=%.2f, %.2f초에 시작 → %.2f초에 끝)",
-            narration_path, narration_dur, narration_volume, narration_delay_sec, narration_delay_sec + narration_dur,
+            "  나레이션: %s (%.2f초, volume=%.2f, ×%d회: %s)",
+            narration_path, narration_dur, narration_volume,
+            len(narration_delays_sec or [1]), slots,
         )
     if sfx_path:
         log.info("  SFX: %s (×%d회, volume=%.2f)", sfx_path, len(renderer.sfx_times), float(audio_cfg.get("sfx_volume", 0.55)))
