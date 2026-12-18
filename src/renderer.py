@@ -52,6 +52,72 @@ def lighten(color: str, amount: float = 0.85) -> RGBA:
     )
 
 
+def darken(color: str, amount: float = 0.2) -> RGBA:
+    """색을 어둡게(amount 0~1만큼 검정으로 섞음) — 흰 글씨 대비를 높일 때 사용."""
+    r, g, b, _ = hex_rgba(color)
+    k = max(0.0, min(1.0, amount))
+    return (int(round(r * (1 - k))), int(round(g * (1 - k))), int(round(b * (1 - k))), 255)
+
+
+# --------------------------------------------------------------------------- #
+# 등급 표정 아이콘(벡터 도형) — 이모지 폰트 없이 Pillow/Canvas 어디서든 동일하게 그린다
+# --------------------------------------------------------------------------- #
+_FACE_FILL = (255, 224, 102, 255)
+_FACE_LINE = (92, 52, 16, 255)
+_FACE_BLUSH = (255, 176, 140, 255)
+_DROP_BLUE = (86, 194, 245, 255)
+
+
+def _draw_sweat_drop(d: ImageDraw.ImageDraw, x: float, y: float, s: float) -> None:
+    """땀방울: 아래 둥근 물방울 + 위 뾰족한 끝 + 흰 하이라이트 점."""
+    br = s * 0.55
+    by = y + s * 0.45
+    d.polygon([(x, y - s * 0.95), (x - br * 0.92, by - br * 0.25), (x + br * 0.92, by - br * 0.25)], fill=_DROP_BLUE)
+    d.ellipse((x - br, by - br, x + br, by + br), fill=_DROP_BLUE)
+    hr = br * 0.32
+    hx, hy = x - br * 0.45, by - br * 0.30
+    d.ellipse((hx - hr, hy - hr, hx + hr, hy + hr), fill=(255, 255, 255, 235))
+
+
+def _draw_face_icon(d: ImageDraw.ImageDraw, kind: str, cx: float, cy: float, size: float) -> None:
+    """등급 표정 얼굴(노란 원 + 눈·입·볼·땀방울)을 벡터 도형으로 그린다.
+
+    kind: "good"(눈웃음 활짝) / "neutral"(잔잔한 미소) / "caution"(걱정 눈썹 + 땀방울)
+    """
+    r = size / 2.0
+    lw_face = max(2, int(round(size * 0.075)))
+    lw = max(3, int(round(size * 0.12)))
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=_FACE_FILL, outline=_FACE_LINE, width=lw_face)
+    # 볼터치
+    for sx in (-1, 1):
+        bx, by, br = cx + sx * r * 0.56, cy + r * 0.28, r * 0.20
+        d.ellipse((bx - br, by - br * 0.72, bx + br, by + br * 0.72), fill=_FACE_BLUSH)
+    if kind == "good":
+        # 눈웃음(∩ ∩) + 활짝 미소
+        for sx in (-1, 1):
+            ex, ey, er = cx + sx * r * 0.36, cy - r * 0.12, r * 0.22
+            d.arc((ex - er, ey - er, ex + er, ey + er), start=200, end=340, fill=_FACE_LINE, width=lw)
+        mr = r * 0.46
+        d.arc((cx - mr, cy + r * 0.02 - mr, cx + mr, cy + r * 0.02 + mr), start=20, end=160, fill=_FACE_LINE, width=lw)
+    elif kind == "neutral":
+        # 단정한 점눈 + 잔잔한 미소
+        for sx in (-1, 1):
+            ex, ey, er = cx + sx * r * 0.36, cy - r * 0.10, r * 0.125
+            d.ellipse((ex - er, ey - er, ex + er, ey + er), fill=_FACE_LINE)
+        mr = r * 0.34
+        d.arc((cx - mr, cy + r * 0.06 - mr, cx + mr, cy + r * 0.06 + mr), start=25, end=155, fill=_FACE_LINE, width=lw)
+    else:
+        # 걱정 눈썹 + 점눈 + 동그란 입 + 땀방울
+        for sx in (-1, 1):
+            ex, ey, er = cx + sx * r * 0.33, cy - r * 0.08, r * 0.125
+            d.ellipse((ex - er, ey - er, ex + er, ey + er), fill=_FACE_LINE)
+        bw = max(2, int(round(size * 0.09)))
+        d.line([(cx - r * 0.56, cy - r * 0.34), (cx - r * 0.20, cy - r * 0.46)], fill=_FACE_LINE, width=bw)
+        d.line([(cx + r * 0.56, cy - r * 0.34), (cx + r * 0.20, cy - r * 0.46)], fill=_FACE_LINE, width=bw)
+        d.ellipse((cx - r * 0.16, cy + r * 0.18, cx + r * 0.16, cy + r * 0.46), fill=_FACE_LINE)
+        _draw_sweat_drop(d, cx + r * 0.78, cy - r * 0.52, r * 0.42)
+
+
 def smoothstep(x: float) -> float:
     x = max(0.0, min(1.0, x))
     return x * x * (3 - 2 * x)
@@ -703,51 +769,49 @@ class SceneRenderer:
         self._draw_notice(canvas, d, notice)
 
     # ---- 상성 아이콘 범례 ------------------------------------------------- #
-    # (아이콘, 테마 색 키, 기본색, 설명) — 카드 오른쪽 ○/△/! 표시의 전통 상성 의미
+    # (표정 종류, 테마 색 키, 기본색, 설명) — 카드 오른쪽 입체 알약 배지의 전통 상성 의미
     _LEGEND_GROUPS = (
-        ("○", "icon_good", "#2E8B57", "길(합·내 띠 날)"),
-        ("△", "icon_neutral", "#D98A00", "보통(평·파)"),
-        ("!", "icon_caution", "#C62828", "주의(충·형·해)"),
+        ("good", "icon_good", "#2E8B57", "대길(합·내 띠 날)"),
+        ("neutral", "icon_neutral", "#D98A00", "무난(평·파)"),
+        ("caution", "icon_caution", "#C62828", "조심(충·형·해)"),
     )
 
     # 범례 알약 크기(레이아웃 계산과 그리기가 같은 값을 쓰도록 상수로 둔다)
     _LEGEND_PILL_H = 44
-    _LEGEND_ICON_SIZE = 27
-    _LEGEND_TEXT_SIZE = 22
+    _LEGEND_ICON_SIZE = 30
+    _LEGEND_TEXT_SIZE = 21
 
     def _draw_legend(self, canvas: Image.Image) -> None:
-        """12띠 카드와 붉은 배너 사이에 ○/△/! 의미를 큰 고정 범례로 그린다."""
+        """12띠 카드와 붉은 배너 사이에 표정+쉬운 단어 의미를 큰 고정 범례로 그린다."""
         if not self.show_status_icon:
             return
         L = self.layout
         icon_size = self._LEGEND_ICON_SIZE
         text_size = self._LEGEND_TEXT_SIZE
-        gap_icon = 5
-        gap_group = 24
-        pad_x = 26
+        gap_icon = 6
+        gap_group = 20
+        pad_x = 22
         pill_h = self._LEGEND_PILL_H
 
-        parts: list[tuple[str, RGBA, str, str, float, float]] = []
+        parts: list[tuple[str, RGBA, str, float, float]] = []
         total = 0.0
-        for icon, color_key, default_hex, desc in self._LEGEND_GROUPS:
-            col = hex_rgba(self.theme.color(color_key, default_hex))
-            w_icon = self.fonts.text_width(icon, icon_size, bold=True)
+        for kind, color_key, default_hex, desc in self._LEGEND_GROUPS:
+            col = darken(self.theme.color(color_key, default_hex), 0.30)
             w_desc = self.fonts.text_width(desc, text_size, bold=True)
-            parts.append((icon, col, desc, w_icon, w_desc))
-            total += w_icon + gap_icon + w_desc
+            parts.append((kind, col, desc, float(icon_size), w_desc))
+            total += icon_size + gap_icon + w_desc
         total += gap_group * (len(parts) - 1)
 
         max_w = (L.content_right - L.content_left)
-        while text_size > 16 and total + pad_x * 2 > max_w:
+        while text_size > 15 and total + pad_x * 2 > max_w:
             text_size -= 1
             parts = []
             total = 0.0
-            for icon, color_key, default_hex, desc in self._LEGEND_GROUPS:
-                col = hex_rgba(self.theme.color(color_key, default_hex))
-                w_icon = self.fonts.text_width(icon, icon_size, bold=True)
+            for kind, color_key, default_hex, desc in self._LEGEND_GROUPS:
+                col = darken(self.theme.color(color_key, default_hex), 0.30)
                 w_desc = self.fonts.text_width(desc, text_size, bold=True)
-                parts.append((icon, col, desc, w_icon, w_desc))
-                total += w_icon + gap_icon + w_desc
+                parts.append((kind, col, desc, float(icon_size), w_desc))
+                total += icon_size + gap_icon + w_desc
             total += gap_group * (len(parts) - 1)
 
         pill_w = int(round(total + pad_x * 2))
@@ -764,13 +828,12 @@ class SceneRenderer:
             (4, 4, pill_w - 5, pill_h - 5), radius=(pill_h - 8) // 2,
             outline=(255, 255, 255, 170), width=1,
         )
-        text_col = hex_rgba(self.theme.color("text_notice", "#5A2414"))
         x = float(pad_x)
         cy = pill_h / 2.0
-        for icon, col, desc, w_icon, w_desc in parts:
-            self.fonts.draw(pd, (x, cy - 1), icon, icon_size, col, bold=True, anchor="lm")
+        for kind, col, desc, w_icon, w_desc in parts:
+            _draw_face_icon(pd, kind, x + icon_size / 2.0, cy - 1, float(icon_size))
             x += w_icon + gap_icon
-            self.fonts.draw(pd, (x, cy - 1), desc, text_size, text_col, bold=True, anchor="lm")
+            self.fonts.draw(pd, (x, cy - 1), desc, text_size, col, bold=True, anchor="lm")
             x += w_desc + gap_group
         canvas.alpha_composite(pill, (int(round(L.cx - pill_w / 2)), int(round(L.legend_cy - pill_h / 2))))
 
@@ -807,7 +870,10 @@ class SceneRenderer:
         d.line([(div_x, y0 + h * 0.17), (div_x, y0 + h * 0.83)], fill=hex_rgba(self.theme.color("divider", "#E3C48E")), width=2)
         # 5) 두 줄 운세 문구
         text_x = x0 + 280 * k
-        status_w = (62 * k) if self.show_status_icon else (18 * k)
+        if self.show_status_icon:
+            status_w = (self._STATUS_PILL_W + self._STATUS_PILL_RIGHT + self._STATUS_PILL_GAP) * k
+        else:
+            status_w = 18 * k
         max_text_w = (x0 + w - status_w) - text_x
         lines = fortune.lines[:2]
         size = int(round(24 * k))
@@ -820,18 +886,64 @@ class SceneRenderer:
             line_gap = size * 1.17
             fonts.draw(d, (text_x, cy - line_gap / 2 - 1), lines[0], size, text_col, bold=True, anchor="lm")
             fonts.draw(d, (text_x, cy + line_gap / 2 - 1), lines[1], size, text_col, bold=True, anchor="lm")
-        # 6) 길/주의 상태 아이콘
+        # 6) 길/보통/주의 등급 알약 배지 (문자 + 기호)
         if self.show_status_icon:
-            self._draw_status_icon(d, fortune, x0 + w - 40 * k, cy, 21 * k)
+            pill_cx = x0 + w - (self._STATUS_PILL_RIGHT + self._STATUS_PILL_W / 2) * k
+            self._draw_status_icon(img, fortune, pill_cx, cy, self._STATUS_PILL_W * k, self._STATUS_PILL_H * k, k)
 
-    def _draw_status_icon(self, d: ImageDraw.ImageDraw, fortune: ZodiacFortune, cx: float, cy: float, r: float) -> None:
+    # 등급 알약 배지 크기(k=1.45에서 폭 약 142px · 높이 약 55px, 표정 지름 약 35px, 단어 27pt)
+    _STATUS_PILL_W = 98
+    _STATUS_PILL_H = 38
+    _STATUS_PILL_RIGHT = 16
+    _STATUS_PILL_GAP = 6
+    _STATUS_FACE_K = 24
+    _STATUS_FONT_K = 18.6
+    _STATUS_LABELS = {"○": "대길", "△": "무난", "!": "조심"}
+    _STATUS_KINDS = {"○": "good", "△": "neutral", "!": "caution"}
+
+    def _draw_status_icon(self, img: Image.Image, fortune: ZodiacFortune, cx: float, cy: float, w: float, h: float, k: float) -> None:
+        """카드 오른쪽 등급 배지: 색깔 입체 알약(초록=대길 · 주황/금=무난 · 빨강=조심) + 표정 얼굴 + 쉬운 단어."""
         key_map = {"○": "icon_good", "△": "icon_neutral", "!": "icon_caution"}
         defaults = {"○": "#2E8B57", "△": "#D98A00", "!": "#C62828"}
-        col_hex = self.theme.color(key_map.get(fortune.icon, "icon_good"), defaults.get(fortune.icon, "#2E8B57"))
-        col = hex_rgba(col_hex)
-        tint = lighten(col_hex, 0.86)
-        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=tint, outline=col, width=3)
-        self.fonts.draw(d, (cx, cy - 1), fortune.icon, int(round(r * 1.18)), col, bold=True, anchor="mm")
+        dark_amt = {"○": 0.14, "△": 0.18, "!": 0.06}
+        base_hex = self.theme.color(key_map.get(fortune.icon, "icon_good"), defaults.get(fortune.icon, "#2E8B57"))
+        fill = darken(base_hex, dark_amt.get(fortune.icon, 0.15))
+        edge = darken(base_hex, 0.48)
+        label = self._STATUS_LABELS.get(fortune.icon, "")
+        kind = self._STATUS_KINDS.get(fortune.icon, "good")
+
+        # 알약 + 그림자 + 입체 광택/그늘을 투명 레이어에 그려 카드에 합성한다.
+        wpx, hpx = int(round(w)), int(round(h))
+        m = int(round(4 * k))
+        lw, lh = wpx + m * 2, hpx + m * 2 + int(round(4 * k))
+        layer = Image.new("RGBA", (lw, lh), (0, 0, 0, 0))
+        ld = ImageDraw.Draw(layer)
+        px0, py0 = m, m
+        px1, py1 = m + wpx - 1, m + hpx - 1
+        radius = (py1 - py0) // 2
+        # 그림자
+        ld.rounded_rectangle((px0 + 1, py0 + int(round(3 * k)), px1 + 1, py1 + int(round(3 * k))), radius=radius, fill=(60, 24, 8, 90))
+        # 본체(진한 색 채우기) + 진한 테두리
+        ld.rounded_rectangle((px0, py0, px1, py1), radius=radius, fill=fill, outline=edge, width=max(2, int(round(2.6 * k))))
+        # 입체감: 윗면 광택 + 아래쪽 그늘 (별도 레이어에 그려 합성)
+        gloss = Image.new("RGBA", (lw, lh), (0, 0, 0, 0))
+        gd = ImageDraw.Draw(gloss)
+        gh = int(round(hpx * 0.42))
+        gd.rounded_rectangle((px0 + int(round(4 * k)), py0 + int(round(2 * k)), px1 - int(round(4 * k)), py0 + gh), radius=max(2, gh // 2), fill=(255, 255, 255, 72))
+        bh = max(2, int(round(hpx * 0.30)))
+        gd.rounded_rectangle((px0 + int(round(4 * k)), py1 - bh, px1 - int(round(4 * k)), py1 - int(round(2 * k))), radius=max(2, bh // 2), fill=(0, 0, 0, 28))
+        layer = Image.alpha_composite(layer, gloss)
+        ld = ImageDraw.Draw(layer)
+        # 표정 얼굴 + 단어를 가로 가운데 정렬
+        face_d = self._STATUS_FACE_K * k
+        size = int(round(self._STATUS_FONT_K * k))
+        text_w = self.fonts.text_width(label, size, bold=True)
+        gap = 4 * k
+        group_w = face_d + gap + text_w
+        gx = m + (wpx - group_w) / 2.0
+        _draw_face_icon(ld, kind, gx + face_d / 2.0, m + hpx / 2.0, face_d)
+        self.fonts.draw(ld, (gx + face_d + gap, m + hpx / 2.0 - 1), label, size, (255, 255, 255, 255), bold=True, anchor="lm")
+        img.alpha_composite(layer, (int(round(cx - w / 2 - m)), int(round(cy - h / 2 - m))))
 
     def _render_card_image(self, fortune: ZodiacFortune, w: int, h: int, highlight: bool) -> tuple[Image.Image, Image.Image]:
         """카드 한 장을 RGBA 이미지로 그린다. (rgb, alpha) 반환."""
