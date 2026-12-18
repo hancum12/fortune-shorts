@@ -22,7 +22,7 @@
 | 유튜브 쇼츠 안전 영역 | **기본값 OFF — 9:16 전체 화면(1080×1920)에 꽉 차게** 렌더링. `theme.json`의 `safe_area.enabled`를 `true`로 켜면 우측 18%(x≥885) · 하단 28%(y≥1382)를 비우고 비율도 조절 가능 |
 | 자동 재생 | `--play` — Windows `os.startfile` / macOS `open` / Linux `xdg-open` 또는 `--player-cmd` / `FORTUNE_PLAYER_CMD` |
 | 유튜브 업로드 | YouTube Data API v3 (`--upload` 시에만 동작), OAuth 파일 경로 분리(`--client-secrets`, `--token`, `YOUTUBE_CLIENT_SECRETS`, `YOUTUBE_TOKEN_PATH`) |
-| 웹 스튜디오 | 실시간 9:16 Canvas 미리보기(꽉 찬 화면 기본), 12띠 편집, 상성 근거 뱃지 + 쉬운 설명, 하이라이트 55초 미리 재생, 자동 채우기(로컬/AI), **🎬 55초 영상 바로 만들기(MP4 우선·WebM 자동 폴백, BGM+나레이션 2회 믹싱)**, 📋 유튜브 제목·설명 복사, PNG·JSON·theme.json 내보내기, 모바일(390px)~PC 반응형 |
+| 웹 스튜디오 | 실시간 9:16 Canvas 미리보기(꽉 찬 화면 기본), 12띠 편집, 상성 근거 뱃지 + 쉬운 설명, 하이라이트 55초 미리 재생, 자동 채우기(로컬/AI), **🎬 55초 영상 바로 만들기(모바일 안정 WebM / MP4 시도 선택, 장면 캔버스 캐싱, 조기 종료 감지·자동 전환, 📤 파일 공유, BGM+나레이션 2회 믹싱)**, 📋 유튜브 제목·설명 복사, PNG·JSON·theme.json 내보내기, 모바일(390px)~PC 반응형 |
 
 ---
 
@@ -274,7 +274,11 @@ python3 main.py generate --date 2026-12-18 --no-bgm --no-narration   # 무음
 - **🎲 오늘 운세 자동 채우기** — 선택한 날짜의 일진·상성을 계산해 등급·근거·두 줄 문구·출생연도를 새로 채웁니다. (기본은 내장 문구 뱅크, 아래 AI 설정에 Gemini/OpenAI 키를 넣으면 AI가 일진·상성을 근거로 문구를 작성하고 실패 시 내장 생성기로 폴백합니다.)
 - **▶ 하이라이트 미리 재생 (55초)** — 인트로 3.0초 → 12띠 4.0초씩 하이라이트 → 아웃트로 4.0초를 실제 영상과 같은 타임라인으로 시뮬레이션(일시정지/정지/진행 바, 현재 띠·상성 표시).
 - **내보내기** — `preview_YYYY-MM-DD.png`(1080×1920, 안내 오버레이 제외), `fortunes_YYYY-MM-DD.json`(Python 스키마와 동일, `day_ganji`·`basis`·`basis_summary` 포함), `theme.json`.
-- **🎬 영상 만들기 (55초)** — 브라우저에서 바로 55초 쇼츠 영상을 만들어 `fortune_shorts_YYYY-MM-DD.{mp4|webm}`로 자동 다운로드합니다. 안전영역 가이드가 없는 전용 오프스크린 1080×1920 캔버스를 30fps(rAF + 타이머 루프)로 55.0초(인트로 3초 + 12띠 × 4초 + 아웃트로 4초) 렌더링하고, Web Audio로 `docs/assets/bgm_calm.mp3`(루프, gain 0.14, 0~1초 페이드인 / 52.5~55초 페이드아웃)와 `docs/assets/narration_cta.mp3`(gain 1.0, 0.3초 + `55−길이−0.5`초 앞뒤 2회)를 MediaRecorder 스트림에 믹싱합니다. 코덱은 `video/mp4;codecs=avc1.42E01E,mp4a.40.2` → `video/mp4` → `video/webm;codecs=vp9,opus` → `video/webm;codecs=vp8,opus` → `video/webm` 순으로 자동 선택하며, MP4 인코더가 런타임 오류(`EncodingError`)를 내면 WebM으로 자동 전환해 다시 녹화합니다. 오디오 로드 실패 시에도 무음/무오디오로 녹화를 계속하고, 녹화 중에는 **⏹️ 녹화 취소** 버튼·진행률·남은 초·`화면이 꺼지지 않게 55초만 유지해 주세요` 안내를 표시하며 가능한 기기에서는 `navigator.wakeLock.request('screen')`으로 화면 꺼짐을 막습니다. 완료 후 자동 저장 + `⬇ 다시 저장` 링크·토스트를 보여 줍니다.
+- **🎬 영상 만들기 (55초)** — 브라우저에서 바로 55초 쇼츠 영상을 만들어 `fortune_shorts_YYYY-MM-DD.{mp4|webm}`로 자동 다운로드합니다. 안전영역 가이드가 없는 전용 오프스크린 1080×1920 캔버스를 30fps(`setInterval(…, 33)` 주 루프 + rAF 보조, 30fps 타임라인으로 프레임 양자화)로 55.0초(인트로 3초 + 12띠 × 4초 + 아웃트로 4초) 렌더링하고, Web Audio로 `docs/assets/bgm_calm.mp3`(루프, gain 0.14, 0~1초 페이드인 / 52.5~55초 페이드아웃)와 `docs/assets/narration_cta.mp3`(gain 1.0, 0.3초 + `55−길이−0.5`초 앞뒤 2회)를 MediaRecorder 스트림에 믹싱합니다(`AudioContext`가 `suspended`면 `resume()`을 확실히 호출).
+  - **장면 캔버스 캐싱(모바일 30fps 유지)** — 배경·금테·구름·노리개·12띠 기본 카드 12개·범례·고정 배너·안내문이 모두 든 인트로/메인 보드/아웃트로 장면을 녹화 시작 시 1080×1920 오프스크린 캔버스에 **1번만 그려 캐싱**하고, 매 프레임에는 캐싱 이미지를 `drawImage`로 한 번에 복사한 뒤 **현재 하이라이트된 카드 1개만** 덮어 그립니다. 인트로·아웃트로 전환 페이드와 페이드인도 캐싱 이미지 간 `globalAlpha` 합성·단색 덮개로 가볍게 처리합니다(미리보기 재생·PNG 저장도 같은 캐시 사용).
+  - **녹화 형식 선택** — 내보내기 바의 `형식` 선택에서 **모바일 안정(WebM)** / **MP4 시도**를 고릅니다. 기본값은 모바일 UA(`Android|iPhone|iPad`)면 **모바일 안정(WebM)**(`video/webm;codecs=vp8,opus` → `video/webm;codecs=vp9,opus` → `video/webm` 우선, MP4는 시도하지 않음), PC 데스크톱이면 **MP4 시도**(`video/mp4;codecs=avc1.42E01E,mp4a.40.2` → `video/mp4` → WebM 폴백)입니다. `recorder.start(1000)`(1초 timeslice)으로 청크 유실을 막습니다.
+  - **조기 종료 감지·자동 전환** — 안드로이드 Chrome의 MP4 `MediaRecorder`처럼 55초 전에 스스로 `stop`되면 `recorder.onstop`에서 실제 경과 시간을 확인해 `브라우저 인코더가 X초에서 중간 중단되었습니다`라고 경고합니다. MP4 시도 중이었다면 MP4 MIME을 건너뛰고 형식을 **WebM으로 자동 전환해 처음부터 다시 녹화**하며, WebM에서도 조기 종료되면 명확한 경고와 재시도 안내를 보여 줍니다. 런타임 인코더 오류(`EncodingError` 등)도 다음 코덱으로 자동 재시도합니다.
+  - 녹화 중에는 **⏹️ 녹화 취소** 버튼·진행률·남은 초·`화면이 꺼지지 않게 55초만 유지해 주세요` 안내를 표시하며 가능한 기기에서는 `navigator.wakeLock.request('screen')`으로 화면 꺼짐을 막습니다. 완료 후 자동 저장 + `⬇ 다시 저장` 링크 + **`📤 파일 공유 (YouTube 등)`** 버튼(`navigator.canShare({files})` 지원 시 공유 시트로 안드로이드 YouTube 앱에 바로 전달, 미지원 시 안내 토스트)·토스트를 보여 줍니다.
 - **📋 유튜브 제목·설명 복사** — Python `src/metadata.py`의 `metadata.txt`와 같은 포맷(제목·설명·타임스탬프별 12띠·일진·해시태그·태그)을 클립보드에 복사해 유튜브에 바로 붙여넣을 수 있습니다.
 - **안전 영역** — **기본값 꺼짐(9:16 전체 화면에 꽉 차게)**. 체크박스를 켜면 유튜브 쇼츠 UI에 가리지 않도록 우측/하단 비율을 비우고, 미리보기에 가림 영역 점선 가이드를 표시합니다(내보내기 PNG·영상에는 미포함).
 - **테마 색상 · 배경 템플릿** — 주요 색상 컬러피커, 배경 이미지 업로드(브라우저 밖으로 나가지 않음).

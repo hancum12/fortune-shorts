@@ -104,6 +104,9 @@
   .video-hint{font-size:13px; font-weight:800; color:var(--gold2); margin-top:6px;}
   .video-download{margin-top:8px;}
   .video-download a{display:inline-block; text-decoration:none;}
+  .video-download .playrow{flex-wrap:wrap; gap:8px;}
+  .video-format{display:inline-flex; align-items:center; gap:4px; font-size:12px; color:var(--muted); white-space:nowrap;}
+  .video-format select{background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:6px 8px; font-size:12.5px;}
   .modal-back{display:none;}
   .ai-status{font-size:12.5px; margin-top:6px;}
   .ai-status.ok{color:#7ee2ae}.ai-status.err{color:#ff9c99}
@@ -230,10 +233,13 @@
         <div class="progress"><i id="videoProgress"></i></div>
         <span class="playinfo" id="videoRemain" style="min-width:96px;text-align:right">55.0초 남음</span>
       </div>
-      <div class="video-hint">화면이 꺼지지 않게 55초만 유지해 주세요 — 녹화가 끝나면 영상 파일이 자동으로 저장됩니다.</div>
+      <div class="video-hint">화면이 꺼지지 않게 55초만 유지해 주세요 — 녹화가 끝나면 영상 파일이 자동으로 저장되고, 📤 파일 공유로 유튜브 앱에 바로 넘길 수 있어요.</div>
       <div class="playinfo" id="videoStatus" style="margin-top:4px">녹화 준비 중…</div>
       <div class="video-download" id="videoDownloadWrap" hidden>
-        <a class="btn small" id="videoDownloadLink" href="#" download>⬇ 방금 만든 영상 다시 저장</a>
+        <div class="playrow">
+          <a class="btn small" id="videoDownloadLink" href="#" download>⬇ 방금 만든 영상 다시 저장</a>
+          <button class="btn small primary" id="videoShareBtn" type="button" title="공유 시트로 영상을 바로 넘깁니다 (YouTube 앱 등)">📤 파일 공유 (YouTube 등)</button>
+        </div>
       </div>
     </div>
 
@@ -242,6 +248,12 @@
       <button class="btn" id="btnJson">⬇ fortunes_YYYY-MM-DD.json</button>
       <button class="btn" id="btnTheme">⬇ theme.json</button>
       <button class="btn primary" id="btnVideo" title="브라우저에서 55초(1080×1920, 30fps) 쇼츠 영상을 만들어 MP4/WebM 파일로 바로 저장합니다">🎬 영상 만들기 (55초)</button>
+      <label class="video-format" title="모바일(안드로이드)에서는 WebM이 안정적입니다. MP4는 PC 데스크톱에서 권장하며, 실패하면 WebM으로 자동 전환합니다.">형식
+        <select id="videoFormat" aria-label="녹화 영상 형식">
+          <option value="webm">모바일 안정(WebM)</option>
+          <option value="mp4">MP4 시도</option>
+        </select>
+      </label>
       <button class="btn" id="btnCopyMeta" title="유튜브 제목·설명·해시태그·태그를 metadata.txt와 같은 형식으로 클립보드에 복사합니다">📋 유튜브 제목·설명 복사</button>
     </div>
   </section>
@@ -1245,13 +1257,49 @@ function drawSafeAreaGuide(c, L){
    6. 렌더링 (미리보기 / 재생 / 내보내기)
    ========================================================================= */
 let _rafPending = false;
+
+/* ---------- 장면 캔버스 캐싱 (모바일 30fps 유지 · 렌더링 부하 1/10) ----------
+   배경·금테·구름·노리개·12띠 기본 카드 12개·범례·고정 배너·안내문이 모두 들어 있는
+   인트로 / 메인 보드 / 아웃트로 장면을 1080×1920 오프스크린 캔버스에 1번만 그려 캐싱한다.
+   매 프레임에는 캐싱된 이미지를 drawImage 로 통째로 복사한 뒤,
+   현재 하이라이트된 카드 1개만 그 위에 덮어 그리고, 전환 페이드·페이드인은
+   캐싱 이미지 간 globalAlpha 합성과 단색 오버레이로 가볍게 처리한다. */
+let stateVersion = 0;
+const sceneCache = { version:-1, intro:null, board:null, outro:null, layout:null };
+function buildSceneCanvas(drawFn){
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d');
+  drawFn(c);
+  return cv;
+}
+function getSceneCanvas(which){
+  if (sceneCache.version !== stateVersion){
+    sceneCache.version = stateVersion;
+    sceneCache.intro = null; sceneCache.board = null; sceneCache.outro = null;
+  }
+  if (!sceneCache[which]){
+    if (which === 'intro'){
+      sceneCache.intro = buildSceneCanvas(drawIntro);
+    } else if (which === 'outro'){
+      sceneCache.outro = buildSceneCanvas(drawOutro);
+    } else {
+      sceneCache.layout = computeLayout();
+      sceneCache.board = buildSceneCanvas(c => drawBoard(c, null, 0));
+    }
+  }
+  return sceneCache[which];
+}
+function prewarmSceneCache(){ getSceneCanvas('intro'); getSceneCanvas('board'); getSceneCanvas('outro'); }
+
 function renderPreview(){
+  stateVersion++; // 상태가 바뀌었으니 다음 캐시 요청 때 장면 캔버스를 새로 만든다
   if (_rafPending) return;
   _rafPending = true;
   requestAnimationFrame(() => {
     _rafPending = false;
     if (playState.playing) return;
-    const L = drawBoard(ctx, null, 0);
+    const L = computeLayout();
+    ctx.drawImage(getSceneCanvas('board'), 0, 0);
     if (state.showSafeGuide) drawSafeAreaGuide(ctx, L);
   });
 }
@@ -1263,11 +1311,11 @@ function renderFrameTo(c, t){
   const intro = TIMING.intro, row = TIMING.row, outro = TIMING.outro, xf = TIMING.xf;
   const boardDur = row * 12;
   if (t < intro){
-    // 페이드인
-    drawIntro(c);
+    // 페이드인: 캐싱된 인트로 이미지 + 단색 덮개, 보드 전환도 캐싱 이미지 globalAlpha 합성
+    c.drawImage(getSceneCanvas('intro'), 0, 0);
     if (t < TIMING.fadeIn){ c.save(); c.fillStyle = `rgba(40,14,4,${(1 - t/TIMING.fadeIn)*0.65})`; c.fillRect(0,0,W,H); c.restore(); }
     const remain = intro - t;
-    if (remain < xf){ c.save(); c.globalAlpha = smoothstep(1 - remain/xf); drawBoard(c, null, 0); c.restore(); }
+    if (remain < xf){ c.save(); c.globalAlpha = smoothstep(1 - remain/xf); c.drawImage(getSceneCanvas('board'), 0, 0); c.restore(); }
     return '인트로';
   }
   if (t < intro + boardDur){
@@ -1278,13 +1326,19 @@ function renderFrameTo(c, t){
     if (local < TIMING.up) inten = smoothstep(local / TIMING.up);
     else if (row - local < TIMING.down) inten = smoothstep((row - local) / TIMING.down);
     else inten = 1;
-    drawBoard(c, k, inten);
+    // 캐싱된 메인 보드 복사 1번 + 현재 하이라이트 카드 1개만 덮어 그리기
+    c.drawImage(getSceneCanvas('board'), 0, 0);
+    if (inten > 0.004){
+      const L = sceneCache.layout;
+      const y0 = L.cardsY0 + k*(L.cardH + L.cardGap);
+      drawCard(c, L, state.fortunes[k], y0, true, Math.min(1, inten));
+    }
     const remainBoard = boardDur - tb;
-    if (remainBoard < xf){ c.save(); c.globalAlpha = smoothstep(1 - remainBoard/xf); drawOutro(c); c.restore(); }
+    if (remainBoard < xf){ c.save(); c.globalAlpha = smoothstep(1 - remainBoard/xf); c.drawImage(getSceneCanvas('outro'), 0, 0); c.restore(); }
     const rel = allRelations(state.date)[k];
     return `${k+1}/12 · ${ZODIAC[k].name} — ${rel.label} (${rel.grade} ${ICON_LABEL[rel.grade]}) · ${rel.summary}`;
   }
-  drawOutro(c);
+  c.drawImage(getSceneCanvas('outro'), 0, 0);
   return '아웃트로 · 좋아요·구독 유도';
 }
 function renderPlaybackFrame(t){ return renderFrameTo(ctx, t); }
@@ -1317,7 +1371,9 @@ function startPlayback(){
     playState.rafId = requestAnimationFrame(tickPlayback);
     return;
   }
-  playState.playing = true; playState.paused = false; playState.offset = 0; playState.startTs = performance.now();
+  playState.playing = true; playState.paused = false; playState.offset = 0;
+  prewarmSceneCache();
+  playState.startTs = performance.now();
   document.getElementById('btnPlay').textContent = '⏸ 일시정지';
   playState.rafId = requestAnimationFrame(tickPlayback);
 }
@@ -1341,8 +1397,7 @@ function stopPlayback(finished=false){
 /* 내보내기용 오프스크린 렌더 (가이드 오버레이 없음) */
 function renderToOffscreen(){
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const c = cv.getContext('2d');
-  drawBoard(c, null, 0);
+  cv.getContext('2d').drawImage(getSceneCanvas('board'), 0, 0);
   return cv;
 }
 
@@ -1435,16 +1490,28 @@ function downloadPng(){
         (오프스크린 1080×1920 캔버스 + Web Audio 믹싱 + MediaRecorder)
    ========================================================================= */
 const VIDEO_FPS = 30;
-const VIDEO_MIME_CANDIDATES = [
-  'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
-  'video/mp4',
-  'video/webm;codecs=vp9,opus',
-  'video/webm;codecs=vp8,opus',
-  'video/webm',
-];
-function pickVideoMime(){
+const VIDEO_TIMESLICE_MS = 1000;   // 1초마다 청크를 받아 유실 방지
+const VIDEO_EARLY_STOP_SEC = 3.0;  // 목표보다 3초 이상 짧게 멈추면 '조기 종료'로 판정
+const VIDEO_WEBM_MIMES_A = ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm'];
+const VIDEO_WEBM_MIMES_V = ['video/webm;codecs=vp8', 'video/webm;codecs=vp9', 'video/webm'];
+const VIDEO_MP4_MIMES_A = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E', 'video/mp4'];
+const VIDEO_MP4_MIMES_V = ['video/mp4;codecs=avc1.42E01E', 'video/mp4'];
+function isMobileUA(){ return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || ''); }
+function defaultVideoFormat(){ return isMobileUA() ? 'webm' : 'mp4'; }
+function isMp4Mime(m){ return /^video\/mp4/i.test(String(m || '')); }
+function buildVideoMimeCandidates(format, hasAudio){
+  // 모바일 안정(WebM): WebM만 사용. MP4 시도: MP4 먼저 → 실패하면 WebM으로 폴백.
+  const webm = hasAudio ? VIDEO_WEBM_MIMES_A : VIDEO_WEBM_MIMES_V;
+  const mp4 = hasAudio ? VIDEO_MP4_MIMES_A : VIDEO_MP4_MIMES_V;
+  const list = [];
+  const push = m => { if (!list.includes(m)) list.push(m); };
+  if (format === 'mp4') mp4.forEach(push);
+  webm.forEach(push);
+  return list;
+}
+function pickVideoMime(format, hasAudio){
   if (typeof MediaRecorder === 'undefined') return null;
-  for (const m of VIDEO_MIME_CANDIDATES){
+  for (const m of buildVideoMimeCandidates(format === 'mp4' ? 'mp4' : 'webm', hasAudio)){
     try { if (MediaRecorder.isTypeSupported(m)) return m; } catch(e){}
   }
   return ''; // 브라우저 기본 MIME 사용
@@ -1490,6 +1557,10 @@ async function prepareVideoAudio(audio){
   catch(e){ audio.warnings.push('BGM 로드 실패: ' + (e && e.message ? e.message : e)); }
   try { audio.narBuf = await fetchAudioBuffer(actx, './assets/narration_cta.mp3'); }
   catch(e){ audio.warnings.push('나레이션 로드 실패: ' + (e && e.message ? e.message : e)); }
+  // 로드를 기다리는 동안 suspended로 되돌아갔을 수 있으니 다시 깨운다
+  if (actx.state === 'suspended'){
+    try { await Promise.race([actx.resume(), new Promise(r => setTimeout(r, 800))]); } catch(e){}
+  }
   return audio;
 }
 function scheduleVideoAudio(audio, t0){
@@ -1526,11 +1597,11 @@ function scheduleVideoAudio(audio, t0){
   }
 }
 const videoState = {
-  recording:false, finishing:false, cancelled:false, error:false, pendingRetry:false, session:0,
+  recording:false, finishing:false, cancelled:false, error:false, pendingRetry:false, retryCount:0, session:0,
   rafId:0, intervalId:0, timerId:0,
   recorder:null, stream:null, audio:null, wakeLock:null, canvas:null, ctx:null,
-  chunks:[], mimeUsed:'', startPerf:0, lastFrameT:-1, lastUiTenth:-1,
-  blobUrl:'', lastFilename:'', lastBytes:0, lastError:'',
+  chunks:[], mimeUsed:'', startPerf:0, lastFrameIdx:-1, lastUiTenth:-1,
+  blobUrl:'', lastFilename:'', lastBytes:0, lastBlob:null, lastError:'',
   mimeSkip: new Set(),
 };
 function stopVideoResources(){
@@ -1563,11 +1634,12 @@ function failVideoStart(session, msg){
 }
 async function startVideoRecording(){
   if (videoState.recording){ cancelVideoRecording(); return; }
-  const mimeSupported = pickVideoMime();
-  if (mimeSupported === null){
-    toast('이 브라우저는 영상 녹화(MediaRecorder)를 지원하지 않아요. 최신 Chrome/Edge에서 열어 주세요.');
+  if (pickVideoMime('webm', true) === null){
+    toast('이 브라우저는 영상 녹화(MediaRecorder)를 지원하지 않아요. 최신 Chrome에서 열어 주세요.');
     return;
   }
+  const fmtEl = document.getElementById('videoFormat');
+  const format = (fmtEl && fmtEl.value === 'mp4') ? 'mp4' : 'webm';
   if (playState.playing){ stopPlayback(false); renderPreview(); }
 
   const mySession = ++videoState.session;
@@ -1579,7 +1651,7 @@ async function startVideoRecording(){
   videoState.canvas = null; videoState.ctx = null;
   videoState.chunks = []; videoState.mimeUsed = ''; videoState.lastError = '';
   videoState.pendingRetry = false;
-  videoState.startPerf = 0; videoState.lastFrameT = -1; videoState.lastUiTenth = -1;
+  videoState.startPerf = 0; videoState.lastFrameIdx = -1; videoState.lastUiTenth = -1;
 
   // AudioContext는 클릭(사용자 제스처) 시점에 바로 생성한다(자동재생 정책 대응)
   let audio = null;
@@ -1621,8 +1693,17 @@ async function startVideoRecording(){
   videoState.audio = audio;
   if (audio && audio.warnings && audio.warnings.length) console.warn('영상 오디오 일부 생략:', audio.warnings.join(' / '));
 
+  // AudioContext가 suspended면 확실히 resume (자동재생 정책으로 잠들어 있으면 무음이 될 수 있음)
+  if (audio && audio.ctx && audio.ctx.state === 'suspended'){
+    try { await Promise.race([audio.ctx.resume(), new Promise(r => setTimeout(r, 800))]); } catch(e){}
+    if (mySession !== videoState.session) return;
+    if (audio.ctx.state === 'suspended') console.warn('AudioContext가 아직 suspended 상태입니다 — 무음으로 이어질 수 있어요');
+  }
+
   // 전용 오프스크린 1080×1920 캔버스 (안전영역 가이드 없음 — 출력 전용)
   try {
+    // 장면 캔버스 캐싱: 녹화 시작 시 인트로·메인 보드·아웃트로를 1번만 그려 캐싱
+    prewarmSceneCache();
     const vc = document.createElement('canvas');
     vc.width = W; vc.height = H;
     vc.setAttribute('aria-hidden', 'true');
@@ -1646,18 +1727,19 @@ async function startVideoRecording(){
   if (mySession !== videoState.session){ try { stream.getTracks().forEach(t => t.stop()); } catch(e){} return; }
   videoState.stream = stream;
 
-  // 코덱 자동 선택 (MP4 우선 → WebM 폴백). 런타임 인코딩 오류가 냈던 MIME은 건너뛴다.
+  // 코덱 선택: 형식 선택(모바일 안정 WebM / MP4 시도)에 따라 후보 순서를 정하고,
+  // 런타임 인코딩 오류가 냈던 MIME은 건너뛴다.
   const hasAudio = stream.getAudioTracks().length > 0;
   const skip = videoState.mimeSkip;
-  const fullCandidates = hasAudio
-    ? VIDEO_MIME_CANDIDATES
-    : ['video/mp4;codecs=avc1.42E01E', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
   const tryMimes = [];
-  for (const mt of fullCandidates){
+  for (const mt of buildVideoMimeCandidates(format, hasAudio)){
     if (skip.has(mt)) continue;
     try { if (MediaRecorder.isTypeSupported(mt)) tryMimes.push(mt); } catch(e){}
   }
-  if (!tryMimes.length && mimeSupported && !skip.has(mimeSupported)) tryMimes.push(mimeSupported);
+  if (!tryMimes.length){
+    const fallback = pickVideoMime(format, hasAudio);
+    if (fallback && !skip.has(fallback)) tryMimes.push(fallback);
+  }
   tryMimes.push('');
   let rec = null;
   for (const mt of tryMimes){
@@ -1680,29 +1762,34 @@ async function startVideoRecording(){
     // 런타임 인코더 오류(예: EncodingError)면 문제 코덱 계열을 건너뛰고 다음 코덱으로 자동 재시도
     const used = videoState.mimeUsed || '';
     if (!videoState.cancelled && used){
-      if (/^video\/mp4/i.test(used)){
-        for (const m of VIDEO_MIME_CANDIDATES) if (/^video\/mp4/i.test(m)) videoState.mimeSkip.add(m);
+      if (isMp4Mime(used)){
+        for (const m of [...VIDEO_MP4_MIMES_A, ...VIDEO_MP4_MIMES_V]) videoState.mimeSkip.add(m);
+        if (fmtEl) fmtEl.value = 'webm';
       } else {
         videoState.mimeSkip.add(used);
-        for (const m of VIDEO_MIME_CANDIDATES) if (m.split(';')[0] === used.split(';')[0] && used.includes('vp9') && m.includes('vp9')) videoState.mimeSkip.add(m);
       }
-      const nextAvailable = VIDEO_MIME_CANDIDATES.some(m => !videoState.mimeSkip.has(m) && (() => { try { return MediaRecorder.isTypeSupported(m); } catch(err2){ return false; } })());
+      const nextCandidates = buildVideoMimeCandidates(isMp4Mime(used) ? 'mp4' : 'webm', hasAudio);
+      const nextAvailable = nextCandidates.some(m => !videoState.mimeSkip.has(m) && (() => { try { return MediaRecorder.isTypeSupported(m); } catch(err2){ return false; } })());
       if (nextAvailable) videoState.pendingRetry = true;
     }
     finishVideoRecording();
   };
   rec.onstop = handleVideoRecorderStop;
 
-  // 오디오 스케줄 + 녹화 시작
+  // 오디오 스케줄 + 녹화 시작 (1초 timeslice로 청크 유실 방지)
   const lead = 0.05;
   try {
-    if (audio && audio.ctx) scheduleVideoAudio(audio, audio.ctx.currentTime + lead);
-    rec.start(250);
+    if (audio && audio.ctx){
+      if (audio.ctx.state === 'suspended'){ try { audio.ctx.resume().catch(() => {}); } catch(e){} }
+      scheduleVideoAudio(audio, audio.ctx.currentTime + lead);
+    }
+    rec.start(VIDEO_TIMESLICE_MS);
   } catch(e){ failVideoStart(mySession, '녹화 시작 실패: ' + (e && e.message ? e.message : e)); return; }
   videoState.startPerf = performance.now() + lead * 1000;
   const ext = videoExtForMime(videoState.mimeUsed);
   const audioNote = (audio && (audio.bgmBuf || audio.narBuf)) ? 'BGM·나레이션 포함' : '무음';
-  document.getElementById('videoStatus').textContent = `● 녹화 중 (${ext.toUpperCase()} · ${audioNote}) — 55초 동안 이 화면을 그대로 유지해 주세요`;
+  const codecNote = ext === 'mp4' ? 'MP4' : (format === 'mp4' ? 'WebM 자동 폴백' : 'WebM 안정');
+  document.getElementById('videoStatus').textContent = `● 녹화 중 (${ext.toUpperCase()} · ${codecNote} · ${audioNote}) — 55초 동안 이 화면을 그대로 유지해 주세요`;
   startVideoTicker(mySession);
 }
 function startVideoTicker(session){
@@ -1711,9 +1798,12 @@ function startVideoTicker(session){
     if (session !== videoState.session || !videoState.recording || videoState.finishing) return;
     const elapsed = (performance.now() - videoState.startPerf) / 1000;
     const t = Math.max(0, Math.min(total, elapsed));
-    if (t !== videoState.lastFrameT){
-      renderFrameTo(videoState.ctx, t);
-      videoState.lastFrameT = t;
+    // 30fps 타임라인에 맞춰 프레임 인덱스를 양자화 — rAF(60Hz)와 setInterval(33ms)이 겹쳐도
+    // 실제 그리기는 초당 30프레임만 일어난다.
+    const frameIdx = Math.floor(t * VIDEO_FPS);
+    if (frameIdx !== videoState.lastFrameIdx){
+      videoState.lastFrameIdx = frameIdx;
+      renderFrameTo(videoState.ctx, Math.min(total, frameIdx / VIDEO_FPS));
     }
     const tenth = Math.floor(elapsed * 10);
     if (tenth !== videoState.lastUiTenth){
@@ -1723,6 +1813,7 @@ function startVideoTicker(session){
     }
     if (elapsed >= total){
       videoState.finishing = true;
+      videoState.lastFrameIdx = -1;
       renderFrameTo(videoState.ctx, total);
       document.getElementById('videoProgress').style.width = '100%';
       document.getElementById('videoRemain').textContent = '0.0초 남음';
@@ -1738,7 +1829,8 @@ function startVideoTicker(session){
     if (!videoState.finishing) videoState.rafId = requestAnimationFrame(rafLoop);
   };
   videoState.rafId = requestAnimationFrame(rafLoop);
-  videoState.intervalId = setInterval(draw, Math.round(1000 / VIDEO_FPS));
+  // setInterval(33ms) 주 루프 + rAF 보조: 화면이 살짝 백그라운드/절전으로 가도 타이머가 멈추지 않는다
+  videoState.intervalId = setInterval(draw, 33);
   draw();
 }
 function finishVideoRecording(){
@@ -1780,9 +1872,14 @@ function handleVideoRecorderStop(){
   const chunks = videoState.chunks.slice();
   const mime = videoState.mimeUsed || 'video/webm';
   const lastError = videoState.lastError;
+  const total = TOTAL_DUR();
+  // 실제로 녹화된 경과 시간(초) — 조기 종료 판정에 사용
+  const elapsed = videoState.startPerf ? Math.max(0, Math.min(total, (performance.now() - videoState.startPerf) / 1000)) : 0;
+  const earlyStop = !wasCancelled && elapsed < total - VIDEO_EARLY_STOP_SEC;
   stopVideoResources();
   videoState.cancelled = false; videoState.error = false; videoState.pendingRetry = false;
   const statusEl = document.getElementById('videoStatus');
+  const fmtEl = document.getElementById('videoFormat');
   if (wasCancelled){
     document.getElementById('videoProgress').style.width = '0%';
     document.getElementById('videoRemain').textContent = '0.0초 남음';
@@ -1790,19 +1887,45 @@ function handleVideoRecorderStop(){
     toast('영상 녹화를 취소했어요');
     return;
   }
-  if (hadError || !chunks.length){
-    if (shouldRetry){
+  // 조기 종료(브라우저 인코더가 55초 전에 스스로 stop) 감지 — 안드로이드 Chrome의 MP4 MediaRecorder가 3초쯤에 끊기는 현상
+  if (earlyStop){
+    const msg = `브라우저 인코더가 ${elapsed.toFixed(1)}초에서 중간 중단되었습니다`;
+    console.warn('[영상 녹화] ' + msg + ' / mime: ' + mime + (lastError ? ' / 오류: ' + lastError : ''));
+    if (isMp4Mime(mime) && videoState.retryCount < 3){
+      // MP4 시도 중 조기 종료 → 안정 코덱(WebM)으로 자동 전환해 다시 녹화
+      videoState.retryCount++;
+      videoState.mimeSkip.add(mime);
+      for (const m of [...VIDEO_MP4_MIMES_A, ...VIDEO_MP4_MIMES_V]) videoState.mimeSkip.add(m);
+      if (fmtEl) fmtEl.value = 'webm';
       document.getElementById('videoProgress').style.width = '0%';
-      document.getElementById('videoRemain').textContent = `${TOTAL_DUR().toFixed(1)}초 남음`;
+      document.getElementById('videoRemain').textContent = `${total.toFixed(1)}초 남음`;
+      statusEl.textContent = `⚠ ${msg} — 안정 코덱(WebM)으로 자동 전환해 처음부터 다시 녹화합니다…`;
+      toast('⚠ MP4 인코더가 중간에 멈춰 WebM(안정 코덱)으로 자동 전환해 다시 녹화합니다');
+      setTimeout(() => { startVideoRecording(); }, 120);
+      return;
+    }
+    document.getElementById('videoProgress').style.width = `${Math.min(100, elapsed / total * 100).toFixed(1)}%`;
+    document.getElementById('videoRemain').textContent = `${Math.max(0, total - elapsed).toFixed(1)}초 남음`;
+    statusEl.textContent = `⚠ ${msg}.${lastError ? ` (${lastError})` : ''} 영상이 55초까지 완성되지 않았어요. 형식을 '모바일 안정(WebM)'으로 두고 화면을 켠 채 다시 시도해 주세요.`;
+    toast(`⚠ ${msg} — 다시 시도해 주세요`);
+    return;
+  }
+  if (hadError || !chunks.length){
+    if (shouldRetry && videoState.retryCount < 3){
+      videoState.retryCount++;
+      if (isMp4Mime(mime) && fmtEl) fmtEl.value = 'webm';
+      document.getElementById('videoProgress').style.width = '0%';
+      document.getElementById('videoRemain').textContent = `${total.toFixed(1)}초 남음`;
       statusEl.textContent = '이 브라우저에서 MP4 인코더가 동작하지 않아 WebM으로 자동 전환해 다시 녹화합니다…';
-      toast('MP4 인코더 오류 → WebM(WebP) 코덱으로 자동 전환해 다시 녹화합니다');
-      setTimeout(() => { startVideoRecording(); }, 80);
+      toast('MP4 인코더 오류 → WebM 코덱으로 자동 전환해 다시 녹화합니다');
+      setTimeout(() => { startVideoRecording(); }, 150);
       return;
     }
     statusEl.textContent = `영상 저장에 실패했어요${lastError ? ` (${lastError})` : ''}. 다시 시도해 주세요.`;
     toast('영상 저장에 실패했어요 — 다시 시도해 주세요');
     return;
   }
+  videoState.retryCount = 0;
   const blob = new Blob(chunks, { type: mime });
   const ext = videoExtForMime(mime);
   const filename = `fortune_shorts_${state.date}.${ext}`;
@@ -1824,13 +1947,43 @@ function handleVideoRecorderStop(){
   } else {
     document.getElementById('videoDownloadWrap').hidden = true;
   }
-  videoState.lastFilename = filename; videoState.lastBytes = blob.size;
+  videoState.lastFilename = filename; videoState.lastBytes = blob.size; videoState.lastBlob = blob;
   document.getElementById('videoProgress').style.width = '100%';
   document.getElementById('videoRemain').textContent = '0.0초 남음';
-  statusEl.textContent = `✓ 완료 — ${filename} (${mb}MB, ${ext.toUpperCase()})를 저장했어요. 유튜브에 바로 올리세요!`;
+  statusEl.textContent = `✓ 완료 — ${filename} (${mb}MB, ${ext.toUpperCase()})를 저장했어요. 유튜브에 바로 올리거나 📤 파일 공유로 넘겨 보세요!`;
   toast(`🎬 ${filename} 저장 완료! (55초 · ${ext.toUpperCase()} · ${mb}MB)`);
 }
 
+/* 녹화된 영상을 공유 시트(안드로이드 유튜브 앱 등)로 바로 넘기기 */
+function shareVideoFile(){
+  const blob = videoState.lastBlob;
+  const filename = videoState.lastFilename || `fortune_shorts_${state.date}.webm`;
+  if (!blob){
+    toast('공유할 영상이 아직 없어요 — 먼저 🎬 영상 만들기로 녹화해 주세요');
+    return;
+  }
+  const type = blob.type || (videoExtForMime(filename) === 'mp4' ? 'video/mp4' : 'video/webm');
+  let file = null;
+  try { file = new File([blob], filename, { type }); } catch(e){ file = null; }
+  let canShare = false;
+  try {
+    canShare = !!file && typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && !!navigator.canShare({ files: [file] });
+  } catch(e){ canShare = false; }
+  if (!canShare){
+    toast('이 브라우저는 파일 공유를 지원하지 않아요 — ⬇ 다시 저장한 뒤 유튜브 앱에서 올려 주세요');
+    return;
+  }
+  navigator.share({
+    files: [file],
+    title: `${dateLabelOf(state.date)} 오늘의 띠별 운세`,
+    text: '오늘의 띠별 운세 55초 쇼츠',
+  }).then(() => toast('공유 시트로 영상을 넘겼어요 — YouTube를 골라 주세요'))
+    .catch(err => {
+      if (err && err.name === 'AbortError') return; // 사용자가 공유를 취소한 경우
+      console.warn('파일 공유 실패:', err);
+      toast('공유에 실패했어요 — ⬇ 다시 저장한 뒤 유튜브 앱에서 올려 주세요');
+    });
+}
 /* ---------- 유튜브 제목·설명·해시태그·태그 (Python metadata.py와 동일한 포맷) ---------- */
 function fmtMetadataTime(sec){
   const s = Math.round(sec);
@@ -2255,8 +2408,10 @@ function bindEvents(){
     toast('theme.json을 저장했어요 (config/theme.json 으로 교체 가능)');
   });
   document.getElementById('btnVideo').addEventListener('click', () => {
-    if (videoState.recording) cancelVideoRecording(); else startVideoRecording();
+    if (videoState.recording){ cancelVideoRecording(); }
+    else { videoState.retryCount = 0; videoState.mimeSkip.clear(); startVideoRecording(); }
   });
+  document.getElementById('videoShareBtn').addEventListener('click', shareVideoFile);
   document.getElementById('btnCopyMeta').addEventListener('click', copyMetadata);
 
   // 제목/문구 설정
@@ -2317,6 +2472,9 @@ function init(){
   buildEditor();
   bindEvents();
   refreshAiUi();
+  // 기본 녹화 형식: 모바일(Android/iPhone/iPad)은 안정적인 WebM, PC 데스크톱은 MP4 시도
+  const fmtEl = document.getElementById('videoFormat');
+  if (fmtEl) fmtEl.value = defaultVideoFormat();
   const startRender = () => { renderPreview(); };
   if (document.fonts && document.fonts.ready){
     // 웹폰트(Noto Sans KR)가 준비되면 다시 그려 선명하게 표시
