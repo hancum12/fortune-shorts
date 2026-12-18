@@ -1657,7 +1657,14 @@ function toast(msg){
 function bindEvents(){
   document.getElementById('dateInput').addEventListener('change', e => {
     const v = String(e.target.value || '').trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { e.target.value = state.date; return; }
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+    let ok = false;
+    if (m) {
+      const yy = Number(m[1]), mo = Number(m[2]), dd = Number(m[3]);
+      const dt = new Date(Date.UTC(yy, mo - 1, dd));
+      ok = yy >= 1900 && yy <= 2100 && dt.getUTCFullYear() === yy && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === dd;
+    }
+    if (!ok) { e.target.value = state.date; return; }
     state.date = v;
     refreshRowBadges();
     renderPreview();
