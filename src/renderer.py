@@ -17,6 +17,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 from .errors import FontNotFoundError
+from .ganji import day_ganji, relations_by_name
 from .icons import zodiac_icon
 from .models import FortuneDay, ZodiacFortune
 from .theme import Theme
@@ -307,6 +308,10 @@ class SceneRenderer:
         self.crossfade_sec = float(self.timing.get("crossfade_sec", 0.30))
         self.intro_fade_in_sec = float(self.timing.get("intro_fade_in_sec", 0.30))
         self.show_status_icon = bool(theme.get("show_status_icon", True)) if show_status_icon is None else show_status_icon
+        self.show_ganji_in_canvas = bool(theme.get("show_ganji_in_canvas", True))
+        self.ganji = day_ganji(day.date)
+        self.ganji_label = f"{self.ganji.name}일({self.ganji.animal} 날)"
+        self.relations = relations_by_name(self.ganji)
 
         tmpl = template_image if template_image else (theme.resolve_path(str(theme.get("background_image", "") or "")) if theme.get("background_image") else None)
         if tmpl is not None:
@@ -374,7 +379,7 @@ class SceneRenderer:
         title_block_h = int(title_size * 1.16) + 8
         cards_top = title_top + title_block_h + 14
 
-        cta_h = 62
+        cta_h = 78
         notice_font = 21
         notice_cy = frame_bottom - 14 - int(notice_font * 0.72)
         cta_top = notice_cy - int(notice_font * 0.72) - 10 - cta_h
@@ -542,8 +547,27 @@ class SceneRenderer:
         target.alpha_composite(layer, (x0, y0))
 
     # ---- 헤더/푸터 --------------------------------------------------------- #
+    def _badge_text(self) -> str:
+        date_label = self.day.date_label
+        ganji_label = self.ganji_label
+        if self.show_ganji_in_canvas:
+            fmt = str(self.theme.get("content.date_badge_format", "• {date_label} · {ganji_label} •"))
+            if "{ganji_label}" not in fmt:
+                # 예전 사용자 테마 형식('• {date_label} •')에도 일진을 덧붙인다
+                fmt = fmt.replace("{date_label}", "{date_label} · {ganji_label}")
+            return fmt.format(date_label=date_label, ganji_label=ganji_label)
+        fmt = str(self.theme.get("content.date_badge_format_plain", "• {date_label} •"))
+        return fmt.format(date_label=date_label)
+
     def _draw_badge(self, canvas: Image.Image, d: ImageDraw.ImageDraw, cy: int, height: int = 54, font_size: int = 31) -> tuple[int, int, int, int]:
-        text = str(self.theme.get("content.date_badge_format", "• {date_label} •")).format(date_label=self.day.date_label)
+        text = self._badge_text()
+        L = self.layout
+        max_w = max(240, (L.content_right - L.content_left) - 4)
+        size = font_size
+        # 배지 밖으로 글자가 넘치지 않게 글자 크기를 자동으로 줄인다
+        while size > 14 and self.fonts.text_width(text, size, bold=True) + 52 > max_w:
+            size -= 1
+        font_size = size
         tw = self.fonts.text_width(text, font_size, bold=True)
         w = int(round(tw + 52))
         h = height
@@ -661,13 +685,83 @@ class SceneRenderer:
         d.ellipse((cx, cy - r * 0.7, cx + r, cy + r * 0.3), fill=color)
         d.polygon([(cx - r * 0.95, cy - r * 0.05), (cx + r * 0.95, cy - r * 0.05), (cx, cy + r * 1.15)], fill=color)
 
-    def _draw_footer(self, canvas: Image.Image, d: ImageDraw.ImageDraw) -> None:
-        L = self.layout
+    def _footer_texts(self) -> tuple[str, str, str]:
         cta_text = str(self.theme.get("content.cta_text", "내 띠 찾으면 두 번 눌러 복 받아 가세요 ♥"))
         emphasis = str(self.theme.get("content.cta_emphasis", ""))
-        self._draw_cta_banner(canvas, d, L.cta_top, L.cta_h, L.cta_left, L.cta_right, cta_text, emphasis, font_size=30, pouch=True)
         notice = str(self.theme.get("content.notice_text", "오늘과 내 띠의 전통 풀이 · 출생년도는 입춘 이후 기준"))
+        return cta_text, emphasis, notice
+
+    def _draw_footer(self, canvas: Image.Image, d: ImageDraw.ImageDraw) -> None:
+        L = self.layout
+        cta_text, emphasis, notice = self._footer_texts()
+        self._draw_cta_banner(canvas, d, L.cta_top, L.cta_h, L.cta_left, L.cta_right, cta_text, emphasis, font_size=30, pouch=True)
         self._draw_notice(canvas, d, notice)
+
+    # ---- 하이라이트 상성 설명 배너 ----------------------------------------- #
+    _GRADE_KEYS = {"○": "good", "△": "neutral", "!": "caution"}
+    _GRADE_DEFAULT_COLORS = {
+        "good": ("#1F6B45", "#2F8B57"),
+        "neutral": ("#9A5A12", "#C9821E"),
+        "caution": ("#8F1D18", "#C4241B"),
+    }
+
+    def _relation_banner_parts(self, fortune: ZodiacFortune) -> tuple[str, str, str, str, str] | None:
+        """(앞부분, 등급 표시, 닫는 괄호, 한 줄 설명, 등급 키) — 상성 근거가 없으면 None."""
+        rel = self.relations.get(fortune.name)
+        if rel is None:
+            return None
+        label = fortune.basis or rel.label
+        summary = fortune.basis_summary or rel.summary
+        grade = rel.grade
+        token = f" {grade}" if label.endswith(")") else f"({grade})"
+        return f"[{fortune.name} · {label}", token, "]", summary, self._GRADE_KEYS.get(grade, "neutral")
+
+    def _draw_relation_banner(self, canvas: Image.Image, d: ImageDraw.ImageDraw, fortune: ZodiacFortune) -> None:
+        parts = self._relation_banner_parts(fortune)
+        if parts is None:
+            return
+        prefix, token, closing, summary, gkey = parts
+        L = self.layout
+        left, right, top, height = L.cta_left, L.cta_right, L.cta_top, L.cta_h
+        w = right - left
+        dy0, dy1 = self._GRADE_DEFAULT_COLORS.get(gkey, self._GRADE_DEFAULT_COLORS["neutral"])
+        c1 = self.theme.color(f"hl_{gkey}_left", dy0)
+        c2 = self.theme.color(f"hl_{gkey}_right", dy1)
+        border = hex_rgba(self.theme.color("cta_border", "#FFD98F"))
+        # 그림자
+        sh = Image.new("RGBA", (w + 24, height + 24), (0, 0, 0, 0))
+        ImageDraw.Draw(sh).rounded_rectangle((12, 16, 12 + w, 16 + height), radius=16, fill=(40, 10, 6, 120))
+        canvas.alpha_composite(sh.filter(ImageFilter.GaussianBlur(5)), (left - 12, top - 12))
+        banner = _rounded_gradient(w, height, 16, c1, c2, horizontal=True)
+        canvas.alpha_composite(banner, (left, top))
+        d.rounded_rectangle((left, top, left + w - 1, top + height - 1), radius=16, outline=border, width=3)
+        d.rounded_rectangle((left + 5, top + 5, left + w - 6, top + height - 6), radius=12, outline=(255, 226, 160, 110), width=1)
+
+        cx = L.cx
+        avail = w - 44
+        base_col = hex_rgba(self.theme.color("cta_text", "#FFFFFF"))
+        emph_col = hex_rgba(self.theme.color("cta_text_emphasis", "#FFE08A"))
+        segs: list[tuple[str, RGBA]] = [(prefix, base_col), (token, emph_col), (closing, base_col)]
+
+        def title_w(sz: int) -> float:
+            return sum(self.fonts.text_width(t, sz, bold=True) for t, _ in segs)
+
+        size1 = 26
+        while size1 > 15 and title_w(size1) > avail:
+            size1 -= 1
+        x = cx - title_w(size1) / 2
+        y1 = top + 25
+        for text, col in segs:
+            self.fonts.draw(d, (x, y1), text, size1, col, bold=True, anchor="lm")
+            x += self.fonts.text_width(text, size1, bold=True)
+
+        size2 = 22
+        while size2 > 14 and self.fonts.text_width(summary, size2, bold=True) > avail:
+            size2 -= 1
+        self.fonts.draw(
+            d, (cx, top + 55), summary, size2,
+            hex_rgba(self.theme.color("hl_text", "#FFFFFF")), bold=True, anchor="mm",
+        )
 
     def _draw_notice(self, canvas: Image.Image, d: ImageDraw.ImageDraw, notice: str) -> None:
         L = self.layout
@@ -776,8 +870,29 @@ class SceneRenderer:
             card_img = self._render_card_image(fortune, L.card_w, L.card_h, highlight=False)
             canvas.alpha_composite(card_img, (L.card_x - card_pad, y0 - card_pad))
             d = ImageDraw.Draw(canvas)
-        self._draw_footer(canvas, d)
-        return canvas.convert("RGB")
+        cta_text, emphasis, notice = self._footer_texts()
+        self._draw_notice(canvas, d, notice)
+        # 배너가 없는 바탕(하이라이트 상성 배너를 끼워 넣을 때 사용)
+        self._board_no_banner = canvas.convert("RGB")
+        self._draw_cta_banner(canvas, d, L.cta_top, L.cta_h, L.cta_left, L.cta_right, cta_text, emphasis, font_size=30, pouch=True)
+        self.board_base = canvas.convert("RGB")
+        # 하단 배너 영역(그림자 여유 포함) 크롭 상자
+        self._banner_box = (
+            max(0, L.cta_left - 18), max(0, L.cta_top - 18),
+            min(self.width, L.cta_right + 18), min(self.height, L.cta_top + L.cta_h + 18),
+        )
+        self._cta_banner_region = self.board_base.crop(self._banner_box)
+        self._hl_banner_regions: list[Image.Image] = []
+        if self.show_ganji_in_canvas:
+            for fortune in self.day.fortunes:
+                if self._relation_banner_parts(fortune) is None:
+                    self._hl_banner_regions.append(self._cta_banner_region)
+                    continue
+                layer = self._board_no_banner.convert("RGBA")
+                ld = ImageDraw.Draw(layer)
+                self._draw_relation_banner(layer, ld, fortune)
+                self._hl_banner_regions.append(layer.convert("RGB").crop(self._banner_box))
+        return self.board_base
 
     def _build_highlight_cards(self) -> list[tuple[Image.Image, Image.Image, tuple[int, int]]]:
         L = self.layout
@@ -895,8 +1010,12 @@ class SceneRenderer:
     def render_board_frame(self, row_index: int, intensity: float) -> Image.Image:
         im = self.board_base.copy()
         if intensity > 0.004 and 0 <= row_index < len(self._hl_cards):
+            lvl = min(1.0, intensity)
+            if self.show_ganji_in_canvas and 0 <= row_index < len(self._hl_banner_regions):
+                blended = Image.blend(self._cta_banner_region, self._hl_banner_regions[row_index], lvl)
+                im.paste(blended, (self._banner_box[0], self._banner_box[1]))
             rgb, alpha, pos = self._hl_cards[row_index]
-            level = int(round(min(1.0, intensity) * 32))
+            level = int(round(lvl * 32))
             mask = alpha.point(self._alpha_tables[level])
             im.paste(rgb, pos, mask)
         return im

@@ -86,11 +86,19 @@
     "cloud_fill": "#FFE9CC",
     "cloud_outline": "#F4C869",
     "pouch_fill": "#D8352A",
-    "pouch_dark": "#9E1F18"
+    "pouch_dark": "#9E1F18",
+    "hl_good_left": "#1F6B45",
+    "hl_good_right": "#2F8B57",
+    "hl_neutral_left": "#9A5A12",
+    "hl_neutral_right": "#C9821E",
+    "hl_caution_left": "#8F1D18",
+    "hl_caution_right": "#C4241B",
+    "hl_text": "#FFFFFF"
   },
   "content": {
     "title": "오늘의 띠별 운세",
-    "date_badge_format": "• {date_label} •",
+    "date_badge_format": "• {date_label} · {ganji_label} •",
+    "date_badge_format_plain": "• {date_label} •",
     "years_format": "short",
     "year_suffix": "년생",
     "cta_text": "내 띠 찾으면 두 번 눌러 복 받아 가세요 ♥",
@@ -105,10 +113,11 @@
     "outro_footer": "내일 다시 만나요!"
   },
   "show_status_icon": true,
+  "show_ganji_in_canvas": true,
   "background_image": "",
   "hashtags": ["#오늘의운세", "#띠별운세", "#운세", "#쇼츠", "#shorts"],
   "audio": {
-    "bgm": "",
+    "bgm": "assets/bgm_calm.mp3",
     "bgm_volume": 0.18,
     "bgm_fade_in_sec": 0.4,
     "bgm_fade_out_sec": 1.2,

@@ -4,6 +4,7 @@
 사용 예:
   python3 main.py preview  --date 2026-12-18
   python3 main.py generate --date 2026-12-18
+  python3 main.py generate --date 2026-12-18 --no-bgm       # 기본 잔잔한 BGM 빼고 무음
   python3 main.py generate --date 2026-12-19 --auto          # 데이터 자동 생성 → 영상까지 한 번에
   python3 main.py generate --date 2026-12-18 --play
   python3 main.py play     --date 2026-12-18
@@ -141,8 +142,9 @@ def cmd_generate(args: argparse.Namespace) -> int:
         show_status_icon=status_icon_option(args), logger_=log,
     )
     meta = build_metadata(day, theme)
+    bgm_arg: object = False if getattr(args, "no_bgm", False) else args.bgm
     result = build_video(
-        day, theme, out_dir, renderer=renderer, bgm=args.bgm, sfx=args.sfx, metadata=meta, logger_=log
+        day, theme, out_dir, renderer=renderer, bgm=bgm_arg, sfx=args.sfx, metadata=meta, logger_=log
     )
     print("=== 생성 완료 ===")
     print(f"날짜      : {day.date_label} ({day.iso_date})")
@@ -308,7 +310,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_gen = sub.add_parser("generate", help="운세 데이터 로드/자동생성 → 미리보기/영상/메타데이터 생성")
     add_common_args(p_gen)
-    p_gen.add_argument("--bgm", default=None, help="배경음악 파일 (기본: theme.json audio.bgm)")
+    p_gen.add_argument("--bgm", default=None, help="배경음악 파일 (기본: theme.json audio.bgm — assets/bgm_calm.mp3)")
+    p_gen.add_argument("--no-bgm", action="store_true", help="기본 배경음악(theme.json audio.bgm)을 끄고 무음으로 생성")
     p_gen.add_argument("--sfx", default=None, help="띠 전환 효과음 파일 (기본: theme.json audio.sfx)")
     p_gen.add_argument("--play", action="store_true", help="생성 직후 기본 플레이어로 자동 재생")
     p_gen.add_argument("--player-cmd", default=None, help="재생에 사용할 플레이어 명령 (예: 'mpv --fs {file}') 또는 환경변수 FORTUNE_PLAYER_CMD")

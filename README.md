@@ -17,7 +17,8 @@
 | 12띠 전통 상성 | 일진의 지지 × 띠 지지로 **본명일·육합·삼합·상충·형·해·파·평** 판정 → 등급 `○`(길) / `△`(보통) / `!`(주의) + 근거 라벨 + 쉬운 한 줄 설명 |
 | 운세 자동 생성 | API 키 없이 동작하는 **일진·상성 기반 내장 생성기**, 키가 있으면 **Gemini / OpenAI**가 일진·상성을 근거로 문구 작성 |
 | 영상 렌더링 | 1080×1920, 30fps, **22초**(인트로 1.4초 + 12띠 × 1.6초 하이라이트 + 아웃트로 1.4초), H.264(`libx264`, `yuv420p`) + AAC MP4 |
-| 오디오 | BGM(루프 + 페이드아웃, 기본 `volume=0.18`) / 띠 전환 SFX 믹싱, 없으면 무음 AAC 트랙 자동 생성 |
+| 오디오 | 기본 잔잔한 인스트루멘탈 BGM `assets/bgm_calm.mp3`(가야금·피아노·어쿠스틱, 보컬 없음, 30초) 자동 믹싱(`volume=0.18`, 페이드 인/아웃) — `--no-bgm`으로 끄기, `--bgm`으로 다른 곡 지정, 띠 전환 SFX 믹싱, 없으면 무음 AAC 트랙 자동 생성 |
+| 일진·상성 화면 표시 | 상단 날짜 배지에 오늘의 일진(`• 12월 18일 금요일 · 병인일(호랑이 날) •`) 표시 + 하이라이트 중 하단 배너가 해당 띠의 **상성 근거 + 쉬운 한 줄 설명**(`[원숭이띠 · 인신 상충(!)] 정반대 기운이 부딪히는 날…`)으로 바뀜(길○ 초록 / 보통△ 주황 / 주의! 빨강). `show_ganji_in_canvas`로 켜고 끄기 |
 | 유튜브 쇼츠 안전 영역 | 우측 18%(x≥885) · 하단 28%(y≥1382) 비워 두기 — `theme.json`의 `safe_area`로 끄기/비율 조절 가능 |
 | 자동 재생 | `--play` — Windows `os.startfile` / macOS `open` / Linux `xdg-open` 또는 `--player-cmd` / `FORTUNE_PLAYER_CMD` |
 | 유튜브 업로드 | YouTube Data API v3 (`--upload` 시에만 동작), OAuth 파일 경로 분리(`--client-secrets`, `--token`, `YOUTUBE_CLIENT_SECRETS`, `YOUTUBE_TOKEN_PATH`) |
@@ -39,6 +40,8 @@ fortune-shorts/
 │   └── fortunes_2026-12-19.json   # --auto 로 생성된 예시 (정묘일 · 토끼의 날)
 ├── docs/
 │   └── index.html             # 웹 스튜디오 (GitHub Pages /docs)
+├── assets/
+│   └── bgm_calm.mp3           # 기본 잔잔한 배경음악 (30초, 96kbps MP3, 약 360KB)
 ├── outputs/
 │   ├── 2026-12-18/{preview.png, shorts.mp4, metadata.txt}   # 실제 실행 산출물 (mp4는 .gitignore)
 │   └── 2026-12-19/...
@@ -83,7 +86,12 @@ ffmpeg -version   # 설치 확인 (ffprobe 포함)
 python3 main.py preview  --date 2026-12-18
 
 # 영상 + 메타데이터 생성 (outputs/2026-12-18/{preview.png, shorts.mp4, metadata.txt})
+# 기본으로 assets/bgm_calm.mp3 잔잔한 BGM이 낮은 볼륨(0.18)으로 깔립니다
 python3 main.py generate --date 2026-12-18
+
+# 기본 BGM 끄기(무음) / 다른 BGM·효과음 지정
+python3 main.py generate --date 2026-12-18 --no-bgm
+python3 main.py generate --date 2026-12-18 --bgm assets/my_bgm.mp3 --sfx assets/pop.wav
 
 # 데이터가 없어도 오늘 일진·상성으로 자동 생성 → 렌더링 → MP4 한 번에
 python3 main.py generate --date 2026-12-19 --auto
@@ -211,9 +219,12 @@ class APIFortuneSource(FortuneSource):
 | `colors` | 배경 그라데이션 `bg_stops`, 금색, 제목 남색/금테, 배지, 카드, 배너, 아이콘 색 등 |
 | `content` | 제목, 배지 형식, `years_format`(short=`48·60…`/full), 참여 유도 문구·강조 부분, 안내 문구, 인트로/아웃트로 문구 |
 | `show_status_icon` | 카드 오른쪽 `○/△/!` 표시 여부 (기본 true, `--no-status-icon` 또는 웹 토글) |
+| `show_ganji_in_canvas` | 캔버스에 일진·상성 설명 표시 (기본 true). true면 날짜 배지에 `· 병인일(호랑이 날)`이 붙고, 하이라이트 중 하단 배너가 해당 띠의 상성 근거·한 줄 설명으로 바뀝니다. false면 배지가 날짜만(`• 12월 18일 금요일 •`)으로 돌아가고 배너는 항상 참여 유도 문구입니다. |
+| `content.date_badge_format` / `date_badge_format_plain` | 배지 문구 형식. 기본 `• {date_label} · {ganji_label} •` / `• {date_label} •` (`ganji_label` 예: `병인일(호랑이 날)`) |
+| `colors.hl_*` | 하이라이트 상성 배너 색 (`hl_good_*` 초록, `hl_neutral_*` 주황, `hl_caution_*` 빨강, `hl_text`) |
 | `background_image` | 배경 템플릿 이미지 경로 (`--template-image` 우선). **글자·카드가 없는 빈 배경**을 권장 — 9:16에 꽉 차게 잘라 배경으로만 쓰고 그 위에 날짜 배지·제목·카드·하단 배너를 다시 그립니다. 글자가 들어 있는 완성 레퍼런스 이미지를 넣으면 내용이 겹쳐 보입니다. |
 | `hashtags` | 메타데이터 해시태그 (`#12월18일운세`는 날짜로 자동 추가) |
-| `audio` | `bgm`, `bgm_volume` 0.18, `bgm_fade_in_sec` 0.4, `bgm_fade_out_sec` 1.2, `sfx`, `sfx_volume` 0.55 |
+| `audio` | `bgm` 기본 `assets/bgm_calm.mp3`, `bgm_volume` 0.18, `bgm_fade_in_sec` 0.4, `bgm_fade_out_sec` 1.2, `sfx`, `sfx_volume` 0.55 |
 
 ### 오디오 믹싱
 
@@ -245,7 +256,8 @@ python3 main.py generate --date 2026-12-18 --bgm assets/bgm.mp3 --sfx assets/pop
 <https://hancum12.github.io/fortune-shorts/>
 
 - **실시간 9:16 Canvas 미리보기** — Python과 같은 좌표·색·글꼴로 그립니다(1080×1920 내부 해상도, 화면 크기에 맞춰 반응형).
-- **상단 오늘의 일진 배지** — 예: `오늘의 일진: 병인(丙寅)일 · 호랑이의 날`. 접이식 **상성 기준 안내**에 8가지 상성의 쉬운 설명이 있습니다.
+- **상단 날짜 배지에 오늘의 일진** — 캔버스 배지가 `• 12월 18일 금요일 · 병인일(호랑이 날) •`처럼 일진을 함께 보여 줍니다(길이에 맞춰 글자 크기 자동 조절). 편집 화면 상단에도 `오늘의 일진: 병인(丙寅)일 · 호랑이의 날`이 있고, 접이식 **상성 기준 안내**에 8가지 상성의 쉬운 설명이 있습니다.
+- **하이라이트 상성 설명 배너** — 22초 재생 중 특정 띠가 하이라이트되는 동안 하단 배너가 `[원숭이띠 · 인신 상충(!)] 정반대 기운이 부딪히는 날이라 말실수·이동·성급한 결정을 피할 날`처럼 상성 근거 + 쉬운 한 줄 설명으로 바뀝니다(길○ 초록 / 보통△ 주황 / 주의! 빨강). 정지 화면에서는 참여 유도 배너가 그대로 보입니다. `🛡️ 안전 영역 · 테마` 설정의 **캔버스에 일진·상성 설명 표시** 체크박스(= `show_ganji_in_canvas`, 기본 켜짐)로 끌 수 있습니다.
 - **12띠 에디터** — 띠 이름 옆에 상성 뱃지(`삼합 · ○ 길`), 근거 라벨(`근거: 인오술 삼합`), 그리고 **쉬운 한 줄 설명**(`💡 세 기운이 한 방향으로 모여 추진력과 성취가 잘 붙는 날`)이 표시됩니다. 출생연도·두 줄 문구·아이콘(`○/△/!`)을 바꾸면 즉시 미리보기에 반영됩니다.
 - **🎲 오늘 운세 자동 채우기** — 선택한 날짜의 일진·상성을 계산해 등급·근거·두 줄 문구·출생연도를 새로 채웁니다. (기본은 내장 문구 뱅크, 아래 AI 설정에 Gemini/OpenAI 키를 넣으면 AI가 일진·상성을 근거로 문구를 작성하고 실패 시 내장 생성기로 폴백합니다.)
 - **▶ 하이라이트 미리 재생 (22초)** — 인트로 → 12띠 1.6초씩 하이라이트 → 아웃트로를 실제 영상과 같은 타임라인으로 시뮬레이션(일시정지/정지/진행 바, 현재 띠·상성 표시).

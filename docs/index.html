@@ -203,6 +203,7 @@
         <label class="checkline">하단 여백 <input type="number" id="safeBottom" min="0" max="45" step="1" style="width:64px" class="date-input"> %</label>
         <label class="checkline"><input type="checkbox" id="showGuide"> 미리보기에 가림 영역 표시</label>
         <label class="checkline"><input type="checkbox" id="showStatus"> 카드에 ○/△/! 아이콘 표시</label>
+        <label class="checkline"><input type="checkbox" id="showGanji"> 캔버스에 일진·상성 설명 표시</label>
       </div>
       <div class="hint">유튜브 쇼츠 UI(우측 좋아요·댓글 버튼, 하단 설명)에 가리지 않도록 우측 18%·하단 28%를 비워 두는 것이 기본값입니다. 끄거나 비율을 바꾸면 카드가 자동으로 커집니다.</div>
       <h2 style="margin-top:10px">테마 색상</h2>
@@ -310,6 +311,10 @@ function dateLabelOf(dateStr){
   const [y,m,d] = String(dateStr).split('-').map(Number);
   const wd = new Date(Date.UTC(y, m-1, d)).getUTCDay();
   return `${m}월 ${d}일 ${WEEKDAYS[wd]}요일`;
+}
+function ganjiLabelOf(dateStr){
+  const g = dayGanji(dateStr);
+  return `${g.name}일(${g.animal} 날)`;
 }
 function zodiacRelation(g, zi){
   const d = g.branchIdx, z = zi, k = pairKey(d, z);
@@ -487,6 +492,8 @@ const DEFAULT_COLORS = {
   ctaFillLeft:'#C4241B', ctaFillRight:'#E43B2B', ctaBorder:'#FFD98F', ctaText:'#FFFFFF', ctaTextEmphasis:'#FFE08A',
   iconGood:'#2E8B57', iconNeutral:'#D98A00', iconCaution:'#C62828',
   sparkle:'#FFE6A8', cloudFill:'#FFE9CC', cloudOutline:'#F4C869', pouchFill:'#D8352A', pouchDark:'#9E1F18',
+  hlGoodLeft:'#1F6B45', hlGoodRight:'#2F8B57', hlNeutralLeft:'#9A5A12', hlNeutralRight:'#C9821E',
+  hlCautionLeft:'#8F1D18', hlCautionRight:'#C4241B', hlText:'#FFFFFF',
 };
 const COLOR_FIELDS = [
   ['bgTop','배경 위'], ['bgMid','배경 중간'], ['bgBottom','배경 아래'], ['gold','금색'],
@@ -530,6 +537,7 @@ const state = {
   outroCta: '좋아요 · 구독 · 알림 설정',
   outroFooter: '내일 다시 만나요!',
   showStatusIcon: true,
+  showGanjiInCanvas: true,
   showSafeGuide: true,
   safeArea: { enabled: true, rightPct: 18, bottomPct: 28 },
   colors: Object.assign({}, DEFAULT_COLORS),
@@ -865,10 +873,15 @@ function drawBackground(c, L){
 
 /* ---------- 배지 · 제목 ---------- */
 function drawBadge(c, L, cy, height=54, fontSize=31){
-  const text = `• ${dateLabelOf(state.date)} •`;
-  c.save(); c.font = F(fontSize, 900);
+  const text = state.showGanjiInCanvas
+    ? `• ${dateLabelOf(state.date)} · ${ganjiLabelOf(state.date)} •`
+    : `• ${dateLabelOf(state.date)} •`;
+  const maxTextW = Math.max(200, (L.contentRight - L.contentLeft) - 4 - 52);
+  let size = fontSize;
+  c.save(); c.font = F(size, 900);
+  while (size > 14 && c.measureText(text).width > maxTextW){ size--; c.font = F(size, 900); }
   const tw = c.measureText(text).width;
-  const w = Math.round(tw + 52 + fontSize*0.09*2);
+  const w = Math.round(tw + 52 + size*0.09*2);
   const h = height, x0 = Math.round(L.cx - w/2), y0 = Math.round(cy - h/2);
   // 그림자
   c.save(); c.shadowColor = 'rgba(60,14,8,0.5)'; c.shadowBlur = 12; c.shadowOffsetY = 4;
@@ -1050,6 +1063,34 @@ function drawCtaBanner(c, L, top, height, left, right, text, emphasis, fontSize,
   if (pouch) drawPouch(c, right - 46, Math.round(cy));
   c.restore();
 }
+function drawRelationBanner(c, L, rel, zodiacName){
+  const col = state.colors;
+  const left = L.ctaLeft, right = L.ctaRight, top = L.ctaTop, height = L.ctaH, w = right - left, rad = 16;
+  const key = rel.grade === '○' ? 'Good' : (rel.grade === '!' ? 'Caution' : 'Neutral');
+  const c1 = col['hl'+key+'Left'] || col.ctaFillLeft, c2 = col['hl'+key+'Right'] || col.ctaFillRight;
+  c.save();
+  c.save(); c.shadowColor = 'rgba(40,10,6,0.47)'; c.shadowBlur = 12; c.shadowOffsetY = 4;
+  fillRR(c, left, top, w, height, rad, c2); c.restore();
+  const g = c.createLinearGradient(left, 0, right, 0);
+  g.addColorStop(0, c1); g.addColorStop(1, c2);
+  fillRR(c, left, top, w, height, rad, g, col.ctaBorder, 3);
+  fillRR(c, left+5, top+5, w-10, height-10, Math.max(4, rad-4), null, 'rgba(255,226,160,0.43)', 1);
+  const cx = L.cx, avail = w - 44;
+  const label = rel.label || '';
+  const gradeToken = label.endsWith(')') ? ` ${rel.grade}` : `(${rel.grade})`;
+  const segs = [[`[${zodiacName} · ${label}`, col.ctaText], [gradeToken, col.ctaTextEmphasis], [']', col.ctaText]];
+  let s1 = 26;
+  const titleW = (sz) => { c.font = F(sz, 900); return segs.reduce((a, s) => a + c.measureText(s[0]).width, 0); };
+  while (s1 > 15 && titleW(s1) > avail) s1--;
+  c.font = F(s1, 900); c.textAlign = 'left'; c.textBaseline = 'middle';
+  let x = cx - titleW(s1)/2;
+  for (const [t, color] of segs){ c.fillStyle = color; c.fillText(t, x, top + 25); x += c.measureText(t).width; }
+  let s2 = 22;
+  c.font = F(s2, 800);
+  while (s2 > 14 && c.measureText(rel.summary).width > avail){ s2--; c.font = F(s2, 800); }
+  drawText(c, rel.summary, cx, top + 55, { size: s2, weight: 800, color: col.hlText || '#FFFFFF', align: 'center', baseline: 'middle' });
+  c.restore();
+}
 function drawNotice(c, L, text){
   c.save();
   let size = 21;
@@ -1078,7 +1119,17 @@ function drawBoard(c, highlightIndex=null, intensity=0){
     const y0 = L.cardsY0 + highlightIndex*(L.cardH + L.cardGap);
     drawCard(c, L, state.fortunes[highlightIndex], y0, true, Math.min(1, intensity));
   }
-  drawCtaBanner(c, L, L.ctaTop, L.ctaH, L.ctaLeft, L.ctaRight, state.ctaText, state.ctaEmphasis, 30, true);
+  const showRel = state.showGanjiInCanvas && highlightIndex !== null && intensity > 0.004 && highlightIndex >= 0 && highlightIndex < state.fortunes.length;
+  if (showRel){
+    const inten = Math.min(1, intensity);
+    drawCtaBanner(c, L, L.ctaTop, L.ctaH, L.ctaLeft, L.ctaRight, state.ctaText, state.ctaEmphasis, 30, true);
+    const rel = allRelations(state.date)[highlightIndex];
+    c.save(); c.globalAlpha = inten;
+    drawRelationBanner(c, L, rel, ZODIAC[highlightIndex].name);
+    c.restore();
+  } else {
+    drawCtaBanner(c, L, L.ctaTop, L.ctaH, L.ctaLeft, L.ctaRight, state.ctaText, state.ctaEmphasis, 30, true);
+  }
   drawNotice(c, L, state.noticeText);
   return L;
 }
@@ -1209,7 +1260,7 @@ function renderPlaybackFrame(t){
     const remainBoard = boardDur - tb;
     if (remainBoard < xf){ ctx.save(); ctx.globalAlpha = smoothstep(1 - remainBoard/xf); drawOutro(ctx); ctx.restore(); }
     const rel = allRelations(state.date)[k];
-    return `${k+1}/12 · ${ZODIAC[k].name} — ${rel.label} (${rel.grade} ${ICON_LABEL[rel.grade]})`;
+    return `${k+1}/12 · ${ZODIAC[k].name} — ${rel.label} (${rel.grade} ${ICON_LABEL[rel.grade]}) · ${rel.summary}`;
   }
   drawOutro(ctx);
   return '아웃트로 · 좋아요·구독 유도';
@@ -1318,16 +1369,20 @@ function buildThemeJson(){
       cta_fill_left: col.ctaFillLeft, cta_fill_right: col.ctaFillRight, cta_border: col.ctaBorder, cta_text: col.ctaText, cta_text_emphasis: col.ctaTextEmphasis,
       icon_good: col.iconGood, icon_neutral: col.iconNeutral, icon_caution: col.iconCaution,
       sparkle: col.sparkle, cloud_fill: col.cloudFill, cloud_outline: col.cloudOutline, pouch_fill: col.pouchFill, pouch_dark: col.pouchDark,
+      hl_good_left: col.hlGoodLeft, hl_good_right: col.hlGoodRight, hl_neutral_left: col.hlNeutralLeft, hl_neutral_right: col.hlNeutralRight,
+      hl_caution_left: col.hlCautionLeft, hl_caution_right: col.hlCautionRight, hl_text: col.hlText,
     },
     content: {
       title: state.title,
-      date_badge_format: '• {date_label} •',
+      date_badge_format: '• {date_label} · {ganji_label} •',
+      date_badge_format_plain: '• {date_label} •',
       years_format: 'short', year_suffix: '년생',
       cta_text: state.ctaText, cta_emphasis: state.ctaEmphasis, notice_text: state.noticeText,
       intro_title: state.introTitle, intro_subtitle: state.introSubtitle, intro_hint: state.introHint,
       outro_line1: state.outroLine1, outro_line2: state.outroLine2, outro_cta: state.outroCta, outro_footer: state.outroFooter,
     },
     show_status_icon: state.showStatusIcon,
+    show_ganji_in_canvas: state.showGanjiInCanvas,
     background_image: '',
     hashtags: ['#오늘의운세', '#띠별운세', '#운세', '#쇼츠', '#shorts'],
     audio: { bgm: '', bgm_volume: 0.18, bgm_fade_in_sec: 0.4, bgm_fade_out_sec: 1.2, sfx: '', sfx_volume: 0.55 },
@@ -1632,6 +1687,7 @@ function syncTopInputs(){
   document.getElementById('safeBottom').value = state.safeArea.bottomPct;
   document.getElementById('showGuide').checked = state.showSafeGuide;
   document.getElementById('showStatus').checked = state.showStatusIcon;
+  document.getElementById('showGanji').checked = state.showGanjiInCanvas;
   document.querySelectorAll('#colorGrid input[type=color]').forEach(inp => { inp.value = state.colors[inp.dataset.color]; });
 }
 function syncAllInputsFromState(){ syncRowInputs(); }
@@ -1705,6 +1761,7 @@ function bindEvents(){
   document.getElementById('safeBottom').addEventListener('input', e => { state.safeArea.bottomPct = Math.max(0, Math.min(45, Number(e.target.value) || 0)); renderPreview(); });
   document.getElementById('showGuide').addEventListener('change', e => { state.showSafeGuide = e.target.checked; renderPreview(); });
   document.getElementById('showStatus').addEventListener('change', e => { state.showStatusIcon = e.target.checked; renderPreview(); });
+  document.getElementById('showGanji').addEventListener('change', e => { state.showGanjiInCanvas = e.target.checked; renderPreview(); });
   document.getElementById('btnResetColors').addEventListener('click', () => {
     state.colors = Object.assign({}, DEFAULT_COLORS); _cloudCache.clear(); syncTopInputs(); renderPreview(); toast('기본 색상으로 되돌렸어요');
   });

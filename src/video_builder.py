@@ -242,7 +242,7 @@ def build_video(
     theme: Theme,
     out_dir: str | Path,
     renderer: SceneRenderer | None = None,
-    bgm: str | Path | None = None,
+    bgm: str | Path | None | bool = None,
     sfx: str | Path | None = None,
     metadata: VideoMetadata | None = None,
     cli_font: str | None = None,
@@ -268,9 +268,14 @@ def build_video(
     metadata_path = write_metadata(meta, out_dir / "metadata.txt")
     log.info("메타데이터 저장: %s", metadata_path)
 
-    # 오디오 경로 결정: CLI 인자 > 테마 audio 설정
+    # 오디오 경로 결정: CLI 인자 > 테마 audio 설정 (bgm=False 면 기본 BGM도 끔)
     audio_cfg = theme.get("audio", {}) or {}
-    bgm_path: Path | None = Path(bgm) if bgm else theme.resolve_path(str(audio_cfg.get("bgm", "") or "") if audio_cfg.get("bgm") else None)
+    if bgm is False:
+        bgm_path: Path | None = None
+    elif bgm:
+        bgm_path = Path(bgm)
+    else:
+        bgm_path = theme.resolve_path(str(audio_cfg.get("bgm", "") or "") if audio_cfg.get("bgm") else None)
     sfx_path: Path | None = Path(sfx) if sfx else theme.resolve_path(str(audio_cfg.get("sfx", "") or "") if audio_cfg.get("sfx") else None)
     if bgm_path is not None and not bgm_path.exists():
         raise VideoBuildError(f"BGM 파일을 찾을 수 없습니다: {bgm_path}")
