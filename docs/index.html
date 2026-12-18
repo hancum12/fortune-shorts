@@ -727,10 +727,14 @@ function computeLayout(){
   const titleBlockH = Math.round(titleSize * 1.16) + 8;
   const cardsTop = titleTop + titleBlockH + 14;
   const ctaH = 62;
+  const legendH = 44;
+  // 하단 순서: 12띠 카드 → ○△! 범례(확대) → 붉은 배너 → 입춘 안내문
   const noticeCy = frameBottom - 12 - Math.round(21 * 0.72);
-  const legendCy = noticeCy - 36;
-  const ctaTop = legendCy - Math.round(20 * 0.72) - 4 - 10 - ctaH;
-  const cardsAvail = (ctaTop - 14) - cardsTop;
+  const ctaTop = noticeCy - Math.round(21 * 0.72) - 8 - ctaH;
+  const legendCy = ctaTop - 12 - Math.round(legendH / 2);
+  const legendTop = legendCy - Math.round(legendH / 2);
+  // 마지막 카드의 금색 하이라이트 글로우(약 17px)까지 범례와 겹치지 않게 20px 여유
+  const cardsAvail = (legendTop - 20) - cardsTop;
   const gap = 5;
   const cardH = Math.max(48, Math.floor((cardsAvail - gap * 11) / 12));
   const used = cardH * 12 + gap * 11;
@@ -1072,23 +1076,27 @@ function drawLegend(c, L){
     ['△', col.iconNeutral || '#D98A00', '보통(평·파)'],
     ['!', col.iconCaution || '#C62828', '주의(충·형·해)'],
   ];
-  const iconSize = 20, textSize = 20, gapIcon = 4, gapGroup = 26, padX = 20, pillH = 34;
+  const iconSize = 27, textSize = 22, gapIcon = 5, gapGroup = 24, padX = 26, pillH = 44;
   c.save();
   const items = groups.map(([icon, color, desc]) => {
     c.font = F(iconSize, 900); const wIcon = c.measureText(icon).width;
-    c.font = F(textSize, 500); const wDesc = c.measureText(desc).width;
+    c.font = F(textSize, 700); const wDesc = c.measureText(desc).width;
     return { icon, color, desc, wIcon, wDesc };
   });
   const total = items.reduce((a, it) => a + it.wIcon + gapIcon + it.wDesc, 0) + gapGroup * (items.length - 1);
   const pillW = Math.round(total + padX * 2);
   const x0 = Math.round(L.cx - pillW / 2), y0 = Math.round(L.legendCy - pillH / 2);
-  fillRR(c, x0, y0, pillW, pillH, pillH / 2, 'rgba(255,246,228,0.77)', col.cardBorder, 2);
+  // 부드러운 그림자 + 밝은 크림색 알약 + 진한 금테 (대비 강화)
+  c.save(); c.shadowColor = 'rgba(90,36,10,0.35)'; c.shadowBlur = 8; c.shadowOffsetY = 4;
+  fillRR(c, x0, y0, pillW, pillH, pillH / 2, 'rgba(255,248,232,0.94)'); c.restore();
+  fillRR(c, x0, y0, pillW, pillH, pillH / 2, 'rgba(255,248,232,0.94)', col.cardBorder, 3);
+  fillRR(c, x0 + 4, y0 + 4, pillW - 8, pillH - 8, (pillH - 8) / 2, null, 'rgba(255,255,255,0.67)', 1);
   let x = x0 + padX;
   const cy = y0 + pillH / 2;
   for (const it of items){
-    drawText(c, it.icon, x, cy, { size: iconSize, weight: 900, color: it.color, align: 'left', baseline: 'middle' });
+    drawText(c, it.icon, x, cy - 1, { size: iconSize, weight: 900, color: it.color, align: 'left', baseline: 'middle' });
     x += it.wIcon + gapIcon;
-    drawText(c, it.desc, x, cy, { size: textSize, weight: 500, color: col.textNotice, align: 'left', baseline: 'middle' });
+    drawText(c, it.desc, x, cy - 1, { size: textSize, weight: 700, color: col.textNotice, align: 'left', baseline: 'middle' });
     x += it.wDesc + gapGroup;
   }
   c.restore();

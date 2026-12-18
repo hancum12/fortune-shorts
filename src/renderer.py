@@ -381,11 +381,14 @@ class SceneRenderer:
 
         cta_h = 78
         notice_font = 21
-        legend_font = 20
+        legend_h = self._LEGEND_PILL_H
+        # 하단 순서: 12띠 카드 → ○△! 범례(확대) → 붉은 배너 → 입춘 안내문
         notice_cy = frame_bottom - 12 - int(notice_font * 0.72)
-        legend_cy = notice_cy - 36
-        cta_top = legend_cy - int(legend_font * 0.72) - 4 - 10 - cta_h
-        cards_avail = (cta_top - 14) - cards_top
+        cta_top = notice_cy - int(notice_font * 0.72) - 8 - cta_h
+        legend_cy = cta_top - 12 - legend_h // 2
+        legend_top = legend_cy - legend_h // 2
+        # 마지막 카드의 금색 하이라이트 글로우(약 17px)까지 범례와 겹치지 않게 20px 여유
+        cards_avail = (legend_top - 20) - cards_top
         gap = 5
         card_h = max(48, (cards_avail - gap * (12 - 1)) // 12)
         used = card_h * 12 + gap * 11
@@ -707,42 +710,67 @@ class SceneRenderer:
         ("!", "icon_caution", "#C62828", "주의(충·형·해)"),
     )
 
+    # 범례 알약 크기(레이아웃 계산과 그리기가 같은 값을 쓰도록 상수로 둔다)
+    _LEGEND_PILL_H = 44
+    _LEGEND_ICON_SIZE = 27
+    _LEGEND_TEXT_SIZE = 22
+
     def _draw_legend(self, canvas: Image.Image) -> None:
-        """하단 안내 문구 위에 ○/△/! 의미를 고정 범례로 그린다."""
+        """12띠 카드와 붉은 배너 사이에 ○/△/! 의미를 큰 고정 범례로 그린다."""
         if not self.show_status_icon:
             return
         L = self.layout
-        icon_size = 20
-        text_size = 20
-        gap_icon = 4
-        gap_group = 26
-        pad_x = 20
-        pill_h = 34
+        icon_size = self._LEGEND_ICON_SIZE
+        text_size = self._LEGEND_TEXT_SIZE
+        gap_icon = 5
+        gap_group = 24
+        pad_x = 26
+        pill_h = self._LEGEND_PILL_H
 
         parts: list[tuple[str, RGBA, str, str, float, float]] = []
         total = 0.0
         for icon, color_key, default_hex, desc in self._LEGEND_GROUPS:
             col = hex_rgba(self.theme.color(color_key, default_hex))
             w_icon = self.fonts.text_width(icon, icon_size, bold=True)
-            w_desc = self.fonts.text_width(desc, text_size, bold=False)
+            w_desc = self.fonts.text_width(desc, text_size, bold=True)
             parts.append((icon, col, desc, w_icon, w_desc))
             total += w_icon + gap_icon + w_desc
         total += gap_group * (len(parts) - 1)
 
+        max_w = (L.content_right - L.content_left)
+        while text_size > 16 and total + pad_x * 2 > max_w:
+            text_size -= 1
+            parts = []
+            total = 0.0
+            for icon, color_key, default_hex, desc in self._LEGEND_GROUPS:
+                col = hex_rgba(self.theme.color(color_key, default_hex))
+                w_icon = self.fonts.text_width(icon, icon_size, bold=True)
+                w_desc = self.fonts.text_width(desc, text_size, bold=True)
+                parts.append((icon, col, desc, w_icon, w_desc))
+                total += w_icon + gap_icon + w_desc
+            total += gap_group * (len(parts) - 1)
+
         pill_w = int(round(total + pad_x * 2))
-        pill = Image.new("RGBA", (pill_w, pill_h), (0, 0, 0, 0))
+        pill = Image.new("RGBA", (pill_w, pill_h + 8), (0, 0, 0, 0))
         pd = ImageDraw.Draw(pill)
+        # 부드러운 그림자
+        pd.rounded_rectangle((4, 8, pill_w - 5, pill_h + 4), radius=(pill_h + 8) // 2, fill=(90, 36, 10, 70))
+        # 밝은 크림색 알약 + 진한 금테 (대비 강화)
         pd.rounded_rectangle(
             (0, 0, pill_w - 1, pill_h - 1), radius=pill_h // 2,
-            fill=(255, 246, 228, 196), outline=hex_rgba(self.theme.color("card_border", "#EAD2A2")), width=2,
+            fill=(255, 248, 232, 240), outline=hex_rgba(self.theme.color("card_border", "#EAD2A2")), width=3,
+        )
+        pd.rounded_rectangle(
+            (4, 4, pill_w - 5, pill_h - 5), radius=(pill_h - 8) // 2,
+            outline=(255, 255, 255, 170), width=1,
         )
         text_col = hex_rgba(self.theme.color("text_notice", "#5A2414"))
         x = float(pad_x)
         cy = pill_h / 2.0
         for icon, col, desc, w_icon, w_desc in parts:
-            self.fonts.draw(pd, (x, cy), icon, icon_size, col, bold=True, anchor="lm")
+            self.fonts.draw(pd, (x, cy - 1), icon, icon_size, col, bold=True, anchor="lm")
             x += w_icon + gap_icon
-            self.fonts.draw(pd, (x, cy), desc, text_size, text_col, bold=False, anchor="lm")
+            self.fonts.draw(pd, (x, cy - 1), desc, text_size, text_col, bold=True, anchor="lm")
             x += w_desc + gap_group
         canvas.alpha_composite(pill, (int(round(L.cx - pill_w / 2)), int(round(L.legend_cy - pill_h / 2))))
 
