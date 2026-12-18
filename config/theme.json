@@ -11,7 +11,7 @@
     "intro_fade_in_sec": 0.30
   },
   "safe_area": {
-    "enabled": true,
+    "enabled": false,
     "right_pct": 18,
     "bottom_pct": 28,
     "top_pct": 0,

@@ -211,7 +211,7 @@
         <label class="checkline"><input type="checkbox" id="showStatus"> 카드에 ○/△/! 아이콘 표시</label>
         <label class="checkline"><input type="checkbox" id="showGanji"> 캔버스에 일진·상성 설명 표시</label>
       </div>
-      <div class="hint">유튜브 쇼츠 UI(우측 좋아요·댓글 버튼, 하단 설명)에 가리지 않도록 우측 18%·하단 28%를 비워 두는 것이 기본값입니다. 끄거나 비율을 바꾸면 카드가 자동으로 커집니다.</div>
+      <div class="hint">기본값은 <b>꺼짐</b>이라 9:16 전체 화면에 꽉 차게 그려집니다. 체크하면 유튜브 쇼츠 UI(우측 좋아요·댓글 버튼, 하단 설명)에 가리지 않도록 우측 18%·하단 28%를 비워 두고, 비율을 바꾸면 카드가 자동으로 커집니다.</div>
       <h2 style="margin-top:10px">테마 색상</h2>
       <div class="grid" id="colorGrid"></div>
       <div class="controls-row">
@@ -559,7 +559,7 @@ const state = {
   showStatusIcon: true,
   showGanjiInCanvas: true,
   showSafeGuide: true,
-  safeArea: { enabled: true, rightPct: 18, bottomPct: 28 },
+  safeArea: { enabled: false, rightPct: 18, bottomPct: 28 },
   colors: Object.assign({}, DEFAULT_COLORS),
   templateImage: null,
   fortunes: sampleFortunes(),
@@ -1526,11 +1526,12 @@ function scheduleVideoAudio(audio, t0){
   }
 }
 const videoState = {
-  recording:false, finishing:false, cancelled:false, error:false, session:0,
+  recording:false, finishing:false, cancelled:false, error:false, pendingRetry:false, session:0,
   rafId:0, intervalId:0, timerId:0,
   recorder:null, stream:null, audio:null, wakeLock:null, canvas:null, ctx:null,
   chunks:[], mimeUsed:'', startPerf:0, lastFrameT:-1, lastUiTenth:-1,
   blobUrl:'', lastFilename:'', lastBytes:0, lastError:'',
+  mimeSkip: new Set(),
 };
 function stopVideoResources(){
   if (videoState.rafId){ cancelAnimationFrame(videoState.rafId); videoState.rafId = 0; }
@@ -1577,6 +1578,7 @@ async function startVideoRecording(){
   videoState.recorder = null; videoState.stream = null;
   videoState.canvas = null; videoState.ctx = null;
   videoState.chunks = []; videoState.mimeUsed = ''; videoState.lastError = '';
+  videoState.pendingRetry = false;
   videoState.startPerf = 0; videoState.lastFrameT = -1; videoState.lastUiTenth = -1;
 
   // AudioContext는 클릭(사용자 제스처) 시점에 바로 생성한다(자동재생 정책 대응)
@@ -1644,12 +1646,18 @@ async function startVideoRecording(){
   if (mySession !== videoState.session){ try { stream.getTracks().forEach(t => t.stop()); } catch(e){} return; }
   videoState.stream = stream;
 
-  // 코덱 자동 선택 (MP4 우선 → WebM 폴백)
+  // 코덱 자동 선택 (MP4 우선 → WebM 폴백). 런타임 인코딩 오류가 냈던 MIME은 건너뛴다.
   const hasAudio = stream.getAudioTracks().length > 0;
+  const skip = videoState.mimeSkip;
+  const fullCandidates = hasAudio
+    ? VIDEO_MIME_CANDIDATES
+    : ['video/mp4;codecs=avc1.42E01E', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
   const tryMimes = [];
-  if (mimeSupported) tryMimes.push(mimeSupported);
-  if (!hasAudio) tryMimes.push('video/mp4;codecs=avc1.42E01E', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm');
-  else tryMimes.push(...VIDEO_MIME_CANDIDATES);
+  for (const mt of fullCandidates){
+    if (skip.has(mt)) continue;
+    try { if (MediaRecorder.isTypeSupported(mt)) tryMimes.push(mt); } catch(e){}
+  }
+  if (!tryMimes.length && mimeSupported && !skip.has(mimeSupported)) tryMimes.push(mimeSupported);
   tryMimes.push('');
   let rec = null;
   for (const mt of tryMimes){
@@ -1667,8 +1675,20 @@ async function startVideoRecording(){
   rec.onerror = e => {
     const err = e && (e.error || e);
     videoState.lastError = (err && (err.name || err.message)) ? `${err.name || 'MediaRecorderError'}: ${err.message || err}` : String(err);
-    console.warn('MediaRecorder 오류:', videoState.lastError);
+    console.warn('MediaRecorder 오류:', videoState.lastError, '/ mime:', videoState.mimeUsed);
     videoState.error = true;
+    // 런타임 인코더 오류(예: EncodingError)면 문제 코덱 계열을 건너뛰고 다음 코덱으로 자동 재시도
+    const used = videoState.mimeUsed || '';
+    if (!videoState.cancelled && used){
+      if (/^video\/mp4/i.test(used)){
+        for (const m of VIDEO_MIME_CANDIDATES) if (/^video\/mp4/i.test(m)) videoState.mimeSkip.add(m);
+      } else {
+        videoState.mimeSkip.add(used);
+        for (const m of VIDEO_MIME_CANDIDATES) if (m.split(';')[0] === used.split(';')[0] && used.includes('vp9') && m.includes('vp9')) videoState.mimeSkip.add(m);
+      }
+      const nextAvailable = VIDEO_MIME_CANDIDATES.some(m => !videoState.mimeSkip.has(m) && (() => { try { return MediaRecorder.isTypeSupported(m); } catch(err2){ return false; } })());
+      if (nextAvailable) videoState.pendingRetry = true;
+    }
     finishVideoRecording();
   };
   rec.onstop = handleVideoRecorderStop;
@@ -1756,11 +1776,12 @@ function cancelVideoRecording(){
 function handleVideoRecorderStop(){
   const wasCancelled = videoState.cancelled;
   const hadError = videoState.error;
+  const shouldRetry = videoState.pendingRetry;
   const chunks = videoState.chunks.slice();
   const mime = videoState.mimeUsed || 'video/webm';
   const lastError = videoState.lastError;
   stopVideoResources();
-  videoState.cancelled = false; videoState.error = false;
+  videoState.cancelled = false; videoState.error = false; videoState.pendingRetry = false;
   const statusEl = document.getElementById('videoStatus');
   if (wasCancelled){
     document.getElementById('videoProgress').style.width = '0%';
@@ -1770,6 +1791,14 @@ function handleVideoRecorderStop(){
     return;
   }
   if (hadError || !chunks.length){
+    if (shouldRetry){
+      document.getElementById('videoProgress').style.width = '0%';
+      document.getElementById('videoRemain').textContent = `${TOTAL_DUR().toFixed(1)}초 남음`;
+      statusEl.textContent = '이 브라우저에서 MP4 인코더가 동작하지 않아 WebM으로 자동 전환해 다시 녹화합니다…';
+      toast('MP4 인코더 오류 → WebM(WebP) 코덱으로 자동 전환해 다시 녹화합니다');
+      setTimeout(() => { startVideoRecording(); }, 80);
+      return;
+    }
     statusEl.textContent = `영상 저장에 실패했어요${lastError ? ` (${lastError})` : ''}. 다시 시도해 주세요.`;
     toast('영상 저장에 실패했어요 — 다시 시도해 주세요');
     return;
