@@ -60,7 +60,7 @@ def add_common_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--auto", action="store_true", help="데이터가 없어도 12띠 운세를 자동 생성해 진행 (키 있으면 LLM, 없으면 내장 생성기)")
     p.add_argument("--provider", default="auto", choices=["auto", "gemini", "openai", "local"], help="자동 생성 방식 (기본 auto)")
     p.add_argument("--api-key", default=None, help="LLM API 키 (기본: 환경변수 GEMINI_API_KEY / OPENAI_API_KEY)")
-    p.add_argument("--model", default=None, help="LLM 모델명 (기본: gemini-2.0-flash / gpt-4o-mini)")
+    p.add_argument("--model", default=None, help="LLM 모델명 (기본: gemini-3.8-flash / gpt-4o-mini)")
     p.add_argument("--no-save", action="store_true", help="--auto 생성 결과를 data/fortunes_YYYY-MM-DD.json에 저장하지 않음")
     p.add_argument("--theme", default=None, help="테마 JSON 경로 (기본: config/theme.json)")
     p.add_argument("--font", default=None, help="한글 폰트 경로 (기본: theme.json 또는 FORTUNE_FONT_PATH)")

@@ -165,7 +165,7 @@
             </select>
           </label>
           <label>모델 (비우면 기본값)
-            <input type="text" id="aiModel" placeholder="gemini-2.0-flash / gpt-4o-mini">
+            <input type="text" id="aiModel" placeholder="gemini-3.8-flash / gpt-4o-mini">
           </label>
           <label>API 키 (이 브라우저에만 저장)
             <input type="password" id="aiKey" placeholder="AIza… / sk-…" autocomplete="off">
@@ -1478,7 +1478,7 @@ async function aiGenerateTexts(cfg){
   const system = '당신은 한국 전통 명리(60갑자 일진과 12띠 상성)에 밝은 운세 콘텐츠 작가입니다. 따뜻하고 현실적인 구어체로 12띠 생활 운세를 씁니다. 반드시 JSON 객체만 출력하세요.';
   let raw;
   if (cfg.provider === 'gemini'){
-    const model = (cfg.model || '').trim() || 'gemini-2.0-flash';
+    const model = (cfg.model || '').trim() || 'gemini-3.8-flash';
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cfg.key)}`;
     const res = await fetch(url, {
       method:'POST', headers:{ 'Content-Type':'application/json' },

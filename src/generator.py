@@ -14,6 +14,7 @@ import logging
 import os
 import random
 import re
+import time
 import urllib.error
 import urllib.request
 from dataclasses import replace
@@ -229,6 +230,21 @@ class TemplateFortuneSource(FortuneSource):
 # --------------------------------------------------------------------------- #
 # LLM 생성기 (Gemini / OpenAI REST, urllib만 사용)
 # --------------------------------------------------------------------------- #
+# 2026-12 기준: gemini-2.0-flash는 API에서 종료(404)됐고, Gemini 3.8 Flash를 권장한다.
+DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
+DEFAULT_OPENAI_MODEL = "gpt-4o-mini"
+
+# HTTP 429(할당량·과부하) / 5xx 일시 오류 / 연결 실패는 잠시 후 재시도
+_TRANSIENT_HINTS = (
+    "HTTP 429", "HTTP 500", "HTTP 502", "HTTP 503", "HTTP 504", "UNAVAILABLE", "high demand",
+    "연결 실패", "응답 시간 초과", "timed out",
+)
+
+
+def _is_transient_error(message: str) -> bool:
+    return any(h in message for h in _TRANSIENT_HINTS)
+
+
 _SYSTEM_PROMPT = (
     "당신은 한국 전통 명리(60갑자 일진과 12띠 상성)에 밝은 운세 콘텐츠 작가입니다. "
     "따뜻하고 현실적인 구어체로 12띠 생활 운세를 씁니다. 반드시 JSON 객체만 출력하세요."
@@ -270,7 +286,9 @@ class LLMFortuneSource(FortuneSource):
         api_key: str | None = None,
         model: str | None = None,
         fallback: FortuneSource | None = None,
-        timeout: int = 60,
+        timeout: int = 120,
+        max_retries: int = 3,
+        retry_backoff_sec: float = 1.5,
         logger_: logging.Logger | None = None,
     ) -> None:
         self.provider = provider.lower().strip()
@@ -284,14 +302,16 @@ class LLMFortuneSource(FortuneSource):
         self.api_key = (api_key or "").strip() or None
         if self.provider == "gemini":
             self.api_key = self.api_key or os.environ.get("GEMINI_API_KEY", "").strip() or None
-            self.model = model or os.environ.get("GEMINI_MODEL", "").strip() or "gemini-2.0-flash"
+            self.model = model or os.environ.get("GEMINI_MODEL", "").strip() or DEFAULT_GEMINI_MODEL
         elif self.provider == "openai":
             self.api_key = self.api_key or os.environ.get("OPENAI_API_KEY", "").strip() or None
-            self.model = model or os.environ.get("OPENAI_MODEL", "").strip() or "gpt-4o-mini"
+            self.model = model or os.environ.get("OPENAI_MODEL", "").strip() or DEFAULT_OPENAI_MODEL
         else:
             self.model = model or ""
         self.fallback = fallback
         self.timeout = timeout
+        self.max_retries = max(1, int(max_retries))
+        self.retry_backoff_sec = max(0.0, float(retry_backoff_sec))
         self.logger = logger_ or logger
         self.last_provider_used = self.provider
 
@@ -315,7 +335,11 @@ class LLMFortuneSource(FortuneSource):
             except Exception:  # noqa: BLE001
                 pass
             raise FortuneShortsError(f"{self.provider} API 오류 HTTP {exc.code}: {detail or exc.reason}") from exc
+        except TimeoutError as exc:
+            raise FortuneShortsError(f"{self.provider} API 응답 시간 초과 ({self.timeout}초): {exc}") from exc
         except urllib.error.URLError as exc:
+            if isinstance(exc.reason, TimeoutError) or "timed out" in str(exc.reason).lower():
+                raise FortuneShortsError(f"{self.provider} API 응답 시간 초과 ({self.timeout}초): {exc.reason}") from exc
             raise FortuneShortsError(f"{self.provider} API 연결 실패: {exc.reason}") from exc
         try:
             return json.loads(body)
@@ -327,10 +351,19 @@ class LLMFortuneSource(FortuneSource):
             f"https://generativelanguage.googleapis.com/v1beta/models/"
             f"{self.model}:generateContent?key={self.api_key}"
         )
+        # Gemini 3.x Flash는 기본 thinking에 수십 초 이상 걸릴 수 있어, 문구 생성에는 thinking을 끈다(빠르고 저렴).
+        try:
+            thinking_budget = int(os.environ.get("GEMINI_THINKING_BUDGET", "0"))
+        except ValueError:
+            thinking_budget = 0
         payload = {
             "system_instruction": {"parts": [{"text": _SYSTEM_PROMPT}]},
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {"temperature": 0.95, "responseMimeType": "application/json"},
+            "generationConfig": {
+                "temperature": 0.95,
+                "responseMimeType": "application/json",
+                "thinkingConfig": {"thinkingBudget": thinking_budget},
+            },
         }
         res = self._http_post_json(url, payload, {})
         try:
@@ -431,12 +464,28 @@ class LLMFortuneSource(FortuneSource):
             )
         prompt = _build_prompt(target, g, all_relations(g))
         try:
-            if self.provider == "gemini":
-                raw = self._call_gemini(prompt)
-            elif self.provider == "openai":
-                raw = self._call_openai(prompt)
-            else:
-                raise FortuneDataError(f"지원하지 않는 provider입니다: {self.provider} (gemini | openai | local | auto)")
+            raw = ""
+            for attempt in range(1, self.max_retries + 1):
+                try:
+                    if self.provider == "gemini":
+                        raw = self._call_gemini(prompt)
+                    elif self.provider == "openai":
+                        raw = self._call_openai(prompt)
+                    else:
+                        raise FortuneDataError(f"지원하지 않는 provider입니다: {self.provider} (gemini | openai | local | auto)")
+                    break
+                except FortuneShortsError as call_exc:
+                    transient = _is_transient_error(str(call_exc))
+                    if not transient or attempt >= self.max_retries:
+                        raise
+                    wait = self.retry_backoff_sec * attempt
+                    self.logger.warning(
+                        "%s API 일시 오류(%s) → %.1f초 후 재시도 (%d/%d)",
+                        self.provider, str(call_exc).splitlines()[0][:140], wait, attempt, self.max_retries - 1,
+                    )
+                    time.sleep(wait)
+            if not raw:
+                raise FortuneShortsError(f"{self.provider} API가 빈 응답을 반환했습니다.")
             entries = self._entries_from_response(raw, target, g)
             day = validate_fortunes(
                 entries, target, f"{self.provider} LLM 생성 ({target.isoformat()})",
@@ -461,6 +510,7 @@ def day_to_payload(day: FortuneDay) -> dict[str, Any]:
     payload: dict[str, Any] = {
         "date": day.iso_date,
         "date_label": day.date_label,
+        "source": day.source,
         "day_ganji": g.to_dict(),
         "fortunes": [
             {

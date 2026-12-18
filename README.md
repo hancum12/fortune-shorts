@@ -125,6 +125,7 @@ OPENAI_API_KEY=... python3 main.py generate --date 2026-12-19 --auto --provider 
 - 생성 결과는 `data/fortunes_YYYY-MM-DD.json`에 저장되며(`--no-save`로 끄기), `day_ganji`와 각 띠의 `basis`·`relation`·`basis_summary`가 기록됩니다.
 - LLM은 프롬프트에 **오늘의 일진 + 12띠별 상성 판정·쉬운 설명**을 함께 받아 문구만 작성하고, 등급(`icon`)·근거(`basis`)·출생연도는 전통 상성 엔진 결과로 확정합니다. API 호출 실패 시 내장 생성기로 자동 폴백합니다.
 - 추가 패키지 없이 `urllib.request`만으로 Gemini/OpenAI REST API를 호출합니다.
+- 기본 Gemini 모델은 `gemini-3.8-flash`입니다(`gemini-2.0-flash`는 API에서 종료되어 404). `--model` 또는 `GEMINI_MODEL` 환경변수로 바꿀 수 있고, HTTP 429·5xx(`UNAVAILABLE`/high demand)·연결 실패 같은 일시 오류는 1.5초·3초 간격으로 최대 3회까지 자동 재시도한 뒤 폴백합니다.
 
 ---
 
@@ -184,7 +185,7 @@ idx = (54 + delta_days) % 60
 - `years`: 출생연도 목록. `출생연도 % 12` 가 해당 띠와 맞는지도 검증합니다 (입춘 이후 출생 기준).
 - `text`: 1~2줄. 줄 구분은 `\n`, ` / `, `|` 모두 허용. 한 줄 24자 이하.
 - `icon`: `○`(길) / `△`(보통) / `!`(주의) 만 허용.
-- `basis`, `relation`, `basis_summary`, `day_ganji`는 선택 메타(없으면 날짜로 일진만 자동 계산).
+- `basis`, `relation`, `basis_summary`, `day_ganji`, `source`는 선택 메타(없으면 날짜로 일진만 자동 계산; `source`는 생성 원천 기록 예: `gemini LLM 생성 (2026-12-20)`).
 
 ### CSV (`data/fortunes_sample.csv`)
 
@@ -314,11 +315,14 @@ $ python3 main.py generate --date 2026-12-19 --auto     # 일진·상성 기반 
 - BGM+SFX 믹싱 테스트(임시 톤 파일): `오디오=bgm+sfx`, 22.00초 정상 인코딩
 - CSV 로드(`--data data/fortunes_sample.csv`)·‘12월 18일 금요일’ 날짜 파싱·검증 오류 메시지(중복/누락/아이콘/줄 수) 확인
 - `--provider gemini` 키 없음 → 안내 오류, 가짜 키 → API 실패 후 내장 생성기 자동 폴백 확인
+- **실제 Gemini API 생성 테스트(2026-12-20, `--auto --provider gemini`)**: 기본 모델 `gemini-3.8-flash`로 12/12띠 두 줄 문구 생성 성공 (`provider=gemini`, `LLM 문구 사용: 12/12`, 내장 문구 뱅크와 다른 새 문구), `data/fortunes_2026-12-20.json` 저장, `outputs/2026-12-20/{preview.png, shorts.mp4, metadata.txt}` 생성 및 `verify` PASS(1080×1920, h264/aac, 22.00초). `gemini-2.0-flash`는 API에서 종료(404)되어 기본 모델을 `gemini-3.8-flash`로 갱신, `thinkingConfig.thinkingBudget=0`·120초 타임아웃·일시 오류(429/5xx/타임아웃) 3회 재시도 적용
+- **오디오 검증(2026-12-20 포함)**: `오디오=bgm+narration`, BGM 구간 평균 약 -35dB / 나레이션 구간(17.95~21.50초) 평균 약 -22dB·최대 -5.9dB로 나레이션이 묻히지 않고 끝말까지 잘리지 않음 확인. `--no-bgm` / `--no-narration` / `--no-bgm --no-narration`(무음) 동작 확인
 - `--upload` 미설치 패키지/인증 파일 없음 → 설치·준비 안내 `UploadError` 확인
 
 ### 웹 스튜디오 실제 브라우저 검증 (GitHub Pages 배포 후)
 
 - https://hancum12.github.io/fortune-shorts/ → **HTTP 200**, Pages `built` (`main` / `/docs`)
+- 캔버스 배지 `• 12월 18일 금요일 · 병인일(호랑이 날) •` 표시 확인, `▶ 하이라이트 미리 재생 (22초)` 중 하단 배너가 `[원숭이띠 · 인신 상충(!)] 정반대 기운이 부딪히는 날이라 말실수·이동·성급한 결정을 피할 날`(주의=빨강)로 바뀌고 `22.0 / 22.0초`까지 정상 완료 확인. 22초 타임라인·`show_ganji_in_canvas` 체크박스(`#showGanji`, 기본 켜짐) 확인
 - 상단 일진 배지 `오늘의 일진: 병인(丙寅)일 · 호랑이의 날`, 12띠 에디터의 상성 뱃지(`평 · ○ 길`, `본명일 · ○ 길`, `삼합 · ○ 길`…)·근거 라벨·쉬운 한 줄 설명 표시 확인
 - `상성 기준 안내` 접이식 목록에서 8가지 상성의 쉬운 설명 표시 확인
 - `🎲 오늘 운세 자동 채우기` 클릭 → 상성별 문구·등급·출생연도로 즉시 갱신 확인
