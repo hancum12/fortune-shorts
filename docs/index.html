@@ -1530,7 +1530,7 @@ const videoState = {
   rafId:0, intervalId:0, timerId:0,
   recorder:null, stream:null, audio:null, wakeLock:null, canvas:null, ctx:null,
   chunks:[], mimeUsed:'', startPerf:0, lastFrameT:-1, lastUiTenth:-1,
-  blobUrl:'', lastFilename:'', lastBytes:0,
+  blobUrl:'', lastFilename:'', lastBytes:0, lastError:'',
 };
 function stopVideoResources(){
   if (videoState.rafId){ cancelAnimationFrame(videoState.rafId); videoState.rafId = 0; }
@@ -1554,6 +1554,7 @@ function failVideoStart(session, msg){
   const rec = videoState.recorder;
   if (rec){ rec.onstop = null; rec.onerror = null; rec.ondataavailable = null; try { if (rec.state !== 'inactive') rec.stop(); } catch(e){} }
   stopVideoResources();
+  videoState.lastError = msg;
   console.warn('영상 녹화 시작 실패:', msg);
   document.getElementById('videoProgress').style.width = '0%';
   document.getElementById('videoStatus').textContent = `영상 녹화를 시작하지 못했어요: ${msg}`;
@@ -1575,7 +1576,7 @@ async function startVideoRecording(){
   videoState.error = false;
   videoState.recorder = null; videoState.stream = null;
   videoState.canvas = null; videoState.ctx = null;
-  videoState.chunks = []; videoState.mimeUsed = '';
+  videoState.chunks = []; videoState.mimeUsed = ''; videoState.lastError = '';
   videoState.startPerf = 0; videoState.lastFrameT = -1; videoState.lastUiTenth = -1;
 
   // AudioContext는 클릭(사용자 제스처) 시점에 바로 생성한다(자동재생 정책 대응)
@@ -1664,7 +1665,9 @@ async function startVideoRecording(){
   videoState.recorder = rec;
   rec.ondataavailable = e => { if (e.data && e.data.size > 0) videoState.chunks.push(e.data); };
   rec.onerror = e => {
-    console.warn('MediaRecorder 오류:', e && (e.error || e));
+    const err = e && (e.error || e);
+    videoState.lastError = (err && (err.name || err.message)) ? `${err.name || 'MediaRecorderError'}: ${err.message || err}` : String(err);
+    console.warn('MediaRecorder 오류:', videoState.lastError);
     videoState.error = true;
     finishVideoRecording();
   };
@@ -1755,6 +1758,7 @@ function handleVideoRecorderStop(){
   const hadError = videoState.error;
   const chunks = videoState.chunks.slice();
   const mime = videoState.mimeUsed || 'video/webm';
+  const lastError = videoState.lastError;
   stopVideoResources();
   videoState.cancelled = false; videoState.error = false;
   const statusEl = document.getElementById('videoStatus');
@@ -1766,7 +1770,7 @@ function handleVideoRecorderStop(){
     return;
   }
   if (hadError || !chunks.length){
-    statusEl.textContent = '영상 저장에 실패했어요. 다시 시도해 주세요.';
+    statusEl.textContent = `영상 저장에 실패했어요${lastError ? ` (${lastError})` : ''}. 다시 시도해 주세요.`;
     toast('영상 저장에 실패했어요 — 다시 시도해 주세요');
     return;
   }
