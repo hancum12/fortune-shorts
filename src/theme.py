@@ -147,4 +147,14 @@ def load_theme(theme_path: str | Path | None, project_root: Path) -> Theme:
     if not isinstance(user_data, dict):
         raise ThemeError(f"테마 파일은 JSON 객체여야 합니다: {path}")
     merged = deep_merge(DEFAULT_THEME, user_data)
+    # 구버전 timing 키(intro_sec/row_sec/outro_sec)만 지정한 테마도 새 키로 이어 받는다.
+    user_timing = user_data.get("timing")
+    if isinstance(user_timing, dict):
+        for old_key, new_key in (
+            ("intro_sec", "intro_duration"),
+            ("row_sec", "per_zodiac_duration"),
+            ("outro_sec", "outro_duration"),
+        ):
+            if old_key in user_timing and new_key not in user_timing:
+                merged["timing"][new_key] = user_timing[old_key]
     return Theme(merged, project_root=project_root, path=path)
