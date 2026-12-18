@@ -1307,7 +1307,39 @@ function renderPreview(){
 const playState = { playing:false, paused:false, startTs:0, offset:0, rafId:0 };
 const TOTAL_DUR = () => TIMING.intro + TIMING.row * 12 + TIMING.outro;
 
+// MP4 인코더 오류가 난 뒤에는 같은 페이지의 캔버스 캡처에서 drawImage 결과가 누락되는 경우가 있어
+// (직접 벡터 드로잉은 정상 캡처됨) 재시도부터는 캐시 drawImage 대신 매 프레임 직접 그리기로 폴백한다.
+let videoDirectRender = false;
+function renderFrameDirect(c, t){
+  const intro = TIMING.intro, row = TIMING.row, outro = TIMING.outro, xf = TIMING.xf;
+  const boardDur = row * 12;
+  if (t < intro){
+    drawIntro(c);
+    if (t < TIMING.fadeIn){ c.save(); c.fillStyle = `rgba(40,14,4,${(1 - t/TIMING.fadeIn)*0.65})`; c.fillRect(0,0,W,H); c.restore(); }
+    const remain = intro - t;
+    if (remain < xf){ c.save(); c.globalAlpha = smoothstep(1 - remain/xf); drawBoard(c, null, 0); c.restore(); }
+    return '인트로';
+  }
+  if (t < intro + boardDur){
+    const tb = t - intro;
+    const k = Math.min(11, Math.floor(tb / row));
+    const local = tb - k*row;
+    let inten;
+    if (local < TIMING.up) inten = smoothstep(local / TIMING.up);
+    else if (row - local < TIMING.down) inten = smoothstep((row - local) / TIMING.down);
+    else inten = 1;
+    drawBoard(c, k, inten);
+    const remainBoard = boardDur - tb;
+    if (remainBoard < xf){ c.save(); c.globalAlpha = smoothstep(1 - remainBoard/xf); drawOutro(c); c.restore(); }
+    const rel = allRelations(state.date)[k];
+    return `${k+1}/12 · ${ZODIAC[k].name} — ${rel.label} (${rel.grade} ${ICON_LABEL[rel.grade]}) · ${rel.summary}`;
+  }
+  drawOutro(c);
+  return '아웃트로 · 좋아요·구독 유도';
+}
+
 function renderFrameTo(c, t){
+  if (videoDirectRender) return renderFrameDirect(c, t);
   const intro = TIMING.intro, row = TIMING.row, outro = TIMING.outro, xf = TIMING.xf;
   const boardDur = row * 12;
   if (t < intro){
@@ -1703,7 +1735,7 @@ async function startVideoRecording(){
   // 전용 오프스크린 1080×1920 캔버스 (안전영역 가이드 없음 — 출력 전용)
   try {
     // 장면 캔버스 캐싱: 녹화 시작 시 인트로·메인 보드·아웃트로를 1번만 그려 캐싱
-    prewarmSceneCache();
+    if (!videoDirectRender) prewarmSceneCache();
     const vc = document.createElement('canvas');
     vc.width = W; vc.height = H;
     vc.setAttribute('aria-hidden', 'true');
@@ -1765,6 +1797,7 @@ async function startVideoRecording(){
       if (isMp4Mime(used)){
         for (const m of [...VIDEO_MP4_MIMES_A, ...VIDEO_MP4_MIMES_V]) videoState.mimeSkip.add(m);
         if (fmtEl) fmtEl.value = 'webm';
+        videoDirectRender = true; // MP4 인코더 오류 뒤에는 캐시 drawImage 캡처가 깨질 수 있어 직접 그리기로 폴백
       } else {
         videoState.mimeSkip.add(used);
       }
@@ -1788,7 +1821,7 @@ async function startVideoRecording(){
   videoState.startPerf = performance.now() + lead * 1000;
   const ext = videoExtForMime(videoState.mimeUsed);
   const audioNote = (audio && (audio.bgmBuf || audio.narBuf)) ? 'BGM·나레이션 포함' : '무음';
-  const codecNote = ext === 'mp4' ? 'MP4' : (format === 'mp4' ? 'WebM 자동 폴백' : 'WebM 안정');
+  const codecNote = ext === 'mp4' ? 'MP4' : (format === 'mp4' ? 'WebM 자동 폴백' : 'WebM 안정') + (videoDirectRender ? ' · 호환 렌더' : '');
   document.getElementById('videoStatus').textContent = `● 녹화 중 (${ext.toUpperCase()} · ${codecNote} · ${audioNote}) — 55초 동안 이 화면을 그대로 유지해 주세요`;
   startVideoTicker(mySession);
 }
@@ -1897,12 +1930,13 @@ function handleVideoRecorderStop(){
     if (isMp4Mime(mime) && videoState.retryCount < 3){
       // MP4 시도 중 조기 종료 → 안정 코덱(WebM)으로 자동 전환해 다시 녹화
       videoState.retryCount++;
+      videoDirectRender = true; // 같은 페이지에서의 재녹화는 직접 그리기(호환 모드)로
       videoState.mimeSkip.add(mime);
       for (const m of [...VIDEO_MP4_MIMES_A, ...VIDEO_MP4_MIMES_V]) videoState.mimeSkip.add(m);
       if (fmtEl) fmtEl.value = 'webm';
       document.getElementById('videoProgress').style.width = '0%';
       document.getElementById('videoRemain').textContent = `${total.toFixed(1)}초 남음`;
-      statusEl.textContent = `⚠ ${msg} — 안정 코덱(WebM)으로 자동 전환해 처음부터 다시 녹화합니다…`;
+      statusEl.textContent = `⚠ ${msg} — 안정 코덱(WebM · 호환 렌더)으로 자동 전환해 처음부터 다시 녹화합니다…`;
       toast('⚠ MP4 인코더가 중간에 멈춰 WebM(안정 코덱)으로 자동 전환해 다시 녹화합니다');
       setTimeout(() => { startVideoRecording(); }, 120);
       return;
@@ -1916,7 +1950,7 @@ function handleVideoRecorderStop(){
   if (hadError || !chunks.length){
     if (shouldRetry && videoState.retryCount < 3){
       videoState.retryCount++;
-      if (isMp4Mime(mime) && fmtEl) fmtEl.value = 'webm';
+      if (isMp4Mime(mime)){ videoDirectRender = true; if (fmtEl) fmtEl.value = 'webm'; }
       document.getElementById('videoProgress').style.width = '0%';
       document.getElementById('videoRemain').textContent = `${total.toFixed(1)}초 남음`;
       statusEl.textContent = '이 브라우저에서 MP4 인코더가 동작하지 않아 WebM으로 자동 전환해 다시 녹화합니다…';
