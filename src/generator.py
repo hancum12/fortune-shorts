@@ -43,13 +43,13 @@ def compute_birth_years(info: Any, target_year: int) -> list[int]:
     """레퍼런스 표기 규칙으로 출생연도 목록을 만든다.
 
     - target_year 기준 만 27세 이상(성인이 된 세대)의 가장 최근 해당 띠 해를 구한다.
-    - 그 해가 1996년 이상이면 5개, 아니면 4개를 12년 간격으로 나열한다.
-      (2026년 기준 쥐띠: 1948·60·72·84·96 / 말띠: 1954·66·78·90)
+    - 그 해가 1994년 이상이면 5개, 아니면 4개를 12년 간격으로 나열한다.
+      (2026년 기준 쥐띠: 1948·60·72·84·96 / 개띠: 1946·58·70·82·94 / 말띠: 1954·66·78·90 — 레퍼런스 이미지와 동일)
     """
     latest = target_year - 27
     while latest % 12 != info.year_mod:
         latest -= 1
-    count = 5 if latest >= 1996 else 4
+    count = 5 if latest >= 1994 else 4
     return [latest - 12 * i for i in range(count - 1, -1, -1)]
 
 

@@ -63,7 +63,7 @@ def add_common_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--theme", default=None, help="테마 JSON 경로 (기본: config/theme.json)")
     p.add_argument("--font", default=None, help="한글 폰트 경로 (기본: theme.json 또는 FORTUNE_FONT_PATH)")
     p.add_argument("--font-bold", default=None, help="굵은 한글 폰트 경로 (기본: theme.json 또는 FORTUNE_FONT_BOLD_PATH)")
-    p.add_argument("--template-image", default=None, help="배경 템플릿 이미지 경로 (예: 레퍼런스 배경 PNG/JPG)")
+    p.add_argument("--template-image", default=None, help="배경 템플릿 이미지 경로 (글자·카드가 없는 빈 배경 권장 — 그 위에 내용을 다시 그립니다)")
     p.add_argument("--no-status-icon", action="store_true", help="카드의 ○/△/! 상태 아이콘 숨기기")
     p.add_argument("--show-status-icon", action="store_true", help="카드의 ○/△/! 상태 아이콘 표시 (기본)")
     p.add_argument("--out-dir", default=None, help="출력 폴더 (기본: outputs/YYYY-MM-DD)")

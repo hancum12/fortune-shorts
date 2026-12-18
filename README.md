@@ -211,7 +211,7 @@ class APIFortuneSource(FortuneSource):
 | `colors` | 배경 그라데이션 `bg_stops`, 금색, 제목 남색/금테, 배지, 카드, 배너, 아이콘 색 등 |
 | `content` | 제목, 배지 형식, `years_format`(short=`48·60…`/full), 참여 유도 문구·강조 부분, 안내 문구, 인트로/아웃트로 문구 |
 | `show_status_icon` | 카드 오른쪽 `○/△/!` 표시 여부 (기본 true, `--no-status-icon` 또는 웹 토글) |
-| `background_image` | 배경 템플릿 이미지 경로 (`--template-image` 우선). 9:16에 꽉 차게 잘라 배경으로만 사용 |
+| `background_image` | 배경 템플릿 이미지 경로 (`--template-image` 우선). **글자·카드가 없는 빈 배경**을 권장 — 9:16에 꽉 차게 잘라 배경으로만 쓰고 그 위에 날짜 배지·제목·카드·하단 배너를 다시 그립니다. 글자가 들어 있는 완성 레퍼런스 이미지를 넣으면 내용이 겹쳐 보입니다. |
 | `hashtags` | 메타데이터 해시태그 (`#12월18일운세`는 날짜로 자동 추가) |
 | `audio` | `bgm`, `bgm_volume` 0.18, `bgm_fade_in_sec` 0.4, `bgm_fade_out_sec` 1.2, `sfx`, `sfx_volume` 0.55 |
 
