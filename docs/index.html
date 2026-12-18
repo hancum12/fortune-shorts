@@ -2190,11 +2190,11 @@ async function pickFastVideoEncoderConfig(){
    'Encoding error' 또는 flush 무응답), 몇 프레임을 실제로 인코딩해 보고 통과한 코덱만 채택한다. */
 function smokeTestAudioEncoder(cand){
   return new Promise(resolve => {
-    let done = false, timerId = 0;
+    let done = false, timerId = 0, enc = null;
     const finish = ok => { if (!done){ done = true; clearTimeout(timerId); resolve(ok); } };
-    timerId = setTimeout(() => finish(false), 1500);
+    timerId = setTimeout(() => { try { if (enc && enc.state !== 'closed') enc.close(); } catch(e){} finish(false); }, 1500);
     try {
-      const enc = new AudioEncoder({ output: () => {}, error: () => finish(false) });
+      enc = new AudioEncoder({ output: () => {}, error: () => finish(false) });
       enc.configure(cand.config);
       const n = 1024, data = new Float32Array(n * 2);
       for (let i = 0; i < n; i++){ const v = 0.05 * Math.sin(i * 2 * Math.PI * 440 / FAST_SAMPLE_RATE); data[i] = v; data[n + i] = v; }
