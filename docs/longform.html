@@ -1264,6 +1264,8 @@ async function startChapterRecording(i) {
         const buf = await decodeAudioBuffer(dctx, await blob.arrayBuffer());
         ch.recordedBuffer = buf; ch.recordedDuration = buf.duration; ch.audioMode = 'record';
         ch.duration = clamp(Math.round((buf.duration + 0.6) * 10) / 10, 2, 120);
+        const rtEl = chapterRole(ci, 'recTime');
+        if (rtEl) rtEl.textContent = LC.fmtSec(buf.duration);
         toast(`🎤 ${ci + 1}장 녹음 완료 (${buf.duration.toFixed(1)}초) — 영상 길이를 녹음에 맞춰 ${ch.duration}초로 맞췄어요`);
       } catch (e) {
         console.warn('녹음 디코드 실패:', e);
@@ -1418,7 +1420,7 @@ async function geminiExpand() {
       body: JSON.stringify({
         system_instruction: { parts: [{ text: system }] },
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.95, responseMimeType: 'application/json', maxOutputTokens: 4096 },
+        generationConfig: { temperature: 0.95, responseMimeType: 'application/json' },
       }),
     });
     if (!res.ok) throw new Error(`Gemini API 오류 HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
@@ -1905,6 +1907,11 @@ function onChapterInput(e) {
     ch.narration = e.target.value; refreshChapterCard(i);
   } else if (f === 'prompt') {
     ch.prompt = e.target.value;
+  } else if (f === 'duration') {
+    const v = Number(e.target.value);
+    if (!isFinite(v) || v <= 0) return;
+    ch.duration = clamp(Math.round(v * 10) / 10, 2, 120);
+    refreshChapterCard(i); refreshMetaPreview(); requestPreviewRender();
   }
 }
 function loadChapterImage(i, file) {
@@ -1978,8 +1985,9 @@ function bindEvents() {
   });
   document.getElementById('dateInput').addEventListener('change', e => {
     const v = String(e.target.value || '').trim();
+    if (!v) return;   // 지우는 중간 상태는 그대로 둔다 (이 날짜로 새로 만들기로 다시 적용)
     if (LC.isValidDateStr(v)) applyDate(v, { fromUser: true });
-    else { e.target.value = state.pack.date; toast('날짜를 다시 선택해 주세요'); }
+    else toast('날짜 형식이 올바르지 않아요 (YYYY-MM-DD)');
   });
   document.getElementById('btnApplyDate').addEventListener('click', () => {
     const v = document.getElementById('dateInput').value;
