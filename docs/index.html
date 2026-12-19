@@ -163,12 +163,12 @@
       </div>
       <div class="playbar">
         <div class="playrow">
-          <button class="btn primary" id="btnPlay">▶ 하이라이트 미리 재생 (55초)</button>
+          <button class="btn primary" id="btnPlay">▶ 하이라이트 미리 재생 (56.5초)</button>
           <button class="btn" id="btnStop" title="정지">■</button>
         </div>
         <div class="playrow">
           <div class="progress"><i id="progressBar"></i></div>
-          <span class="playinfo" id="playTime" style="min-width:78px;text-align:right">0.0 / 55.0초</span>
+          <span class="playinfo" id="playTime" style="min-width:78px;text-align:right">0.0 / 56.5초</span>
         </div>
         <div class="playinfo" id="playInfo">정지 표 미리보기 — 띠별 순서대로 4.0초씩 하이라이트가 넘어갑니다.</div>
       </div>
@@ -282,9 +282,9 @@
     <div class="panel video-panel" id="videoPanel" hidden aria-live="polite">
       <div class="playrow">
         <div class="progress"><i id="videoProgress"></i></div>
-        <span class="playinfo" id="videoRemain" style="min-width:96px;text-align:right">55.0초 남음</span>
+        <span class="playinfo" id="videoRemain" style="min-width:96px;text-align:right">56.5초 남음</span>
       </div>
-      <div class="video-hint" id="videoHint">기본 '자동(고속 MP4)'은 실시간 녹화 없이 한 번에 55초 영상을 인코딩해 저장합니다. 끝나면 파일이 자동으로 저장되고, 📤 파일 공유로 유튜브 앱에 바로 넘길 수 있어요.</div>
+      <div class="video-hint" id="videoHint">기본 '자동(고속 MP4)'은 실시간 녹화 없이 한 번에 56.5초 영상을 인코딩해 저장합니다. 끝나면 파일이 자동으로 저장되고, 📤 파일 공유로 유튜브 앱에 바로 넘길 수 있어요.</div>
       <div class="playinfo" id="videoStatus" style="margin-top:4px">녹화 준비 중…</div>
       <div class="video-download" id="videoDownloadWrap" hidden>
         <div class="playrow">
@@ -335,7 +335,7 @@
       <button class="btn primary" id="btnPng">⬇ preview.png (1080×1920)</button>
       <button class="btn" id="btnJson">⬇ fortunes_YYYY-MM-DD.json</button>
       <button class="btn" id="btnTheme">⬇ theme.json</button>
-      <button class="btn primary" id="btnVideo" title="브라우저에서 55초(1080×1920, 30fps) 쇼츠 영상을 고속 MP4(WebCodecs H.264/AAC)로 만들어 바로 저장합니다 (미지원 브라우저는 호환 녹화 WebM)">🎬 영상 만들기 (55초)</button>
+      <button class="btn primary" id="btnVideo" title="브라우저에서 56.5초(1080×1920, 30fps) 쇼츠 영상을 고속 MP4(WebCodecs H.264/AAC)로 만들어 바로 저장합니다 (미지원 브라우저는 호환 녹화 WebM)">🎬 영상 만들기 (56.5초)</button>
       <label class="video-format" title="자동(고속 MP4): WebCodecs로 실시간 녹화 없이 H.264/AAC MP4를 한 번에 생성합니다(미지원 환경은 자동으로 호환 녹화 WebM 폴백). 호환 녹화(WebM): 실시간 MediaRecorder 녹화.">형식
         <select id="videoFormat" aria-label="영상 생성 형식">
           <option value="auto">자동(고속 MP4)</option>
@@ -370,7 +370,7 @@
 </main>
 
 <footer class="footer">
-  <p>🐍 Python CLI로 같은 디자인을 1080×1920 MP4(55초, H.264/AAC)로 만들 수 있어요 — <a href="https://github.com/hancum12/fortune-shorts" target="_blank" rel="noopener">github.com/hancum12/fortune-shorts</a> · <code>python3 main.py generate --date YYYY-MM-DD --auto</code></p>
+  <p>🐍 Python CLI로 같은 디자인을 1080×1920 MP4(56.5초, H.264/AAC)로 만들 수 있어요 — <a href="https://github.com/hancum12/fortune-shorts" target="_blank" rel="noopener">github.com/hancum12/fortune-shorts</a> · <code>python3 main.py generate --date YYYY-MM-DD --auto</code></p>
   <p>운세 등급·근거는 60갑자 일진과 12띠 전통 상성(본명일·육합·삼합·상충·형·해·파·평) 계산 결과이며, 재미와 참고용 콘텐츠입니다.</p>
 </footer>
 
@@ -1929,7 +1929,7 @@ function pausePlayback(){
 function stopPlayback(finished=false){
   playState.playing = false; playState.paused = false;
   cancelAnimationFrame(playState.rafId);
-  document.getElementById('btnPlay').textContent = '▶ 하이라이트 미리 재생 (55초)';
+  document.getElementById('btnPlay').textContent = `▶ 하이라이트 미리 재생 (${TOTAL_DUR().toFixed(1)}초)`;
   if (!finished){
     document.getElementById('progressBar').style.width = '0%';
     document.getElementById('playTime').textContent = `0.0 / ${TOTAL_DUR().toFixed(1)}초`;
@@ -2210,7 +2210,7 @@ function stopVideoResources(){
   videoState.audio = null; videoState.stream = null; videoState.recorder = null; videoState.canvas = null; videoState.ctx = null;
   videoState.recording = false; videoState.finishing = false; videoState.mode = '';
   const btn = document.getElementById('btnVideo');
-  if (btn) btn.textContent = '🎬 영상 만들기 (55초)';
+  if (btn) btn.textContent = `🎬 영상 만들기 (${TOTAL_DUR().toFixed(1)}초)`;
 }
 function failVideoStart(session, msg){
   if (session !== videoState.session) return;
@@ -2288,7 +2288,7 @@ async function startMediaRecorderRecording(reason){
   document.getElementById('videoRemain').textContent = `${TOTAL_DUR().toFixed(1)}초 남음`;
   document.getElementById('videoStatus').textContent = '준비 중… (글꼴·오디오를 불러오는 중)';
   const compatHint = document.getElementById('videoHint');
-  if (compatHint) compatHint.textContent = '호환 녹화(WebM) 모드 — 화면이 꺼지지 않게 55초만 유지해 주세요. 녹화가 끝나면 영상 파일이 자동으로 저장되고, 📤 파일 공유로 유튜브 앱에 바로 넘길 수 있어요.';
+  if (compatHint) compatHint.textContent = `호환 녹화(WebM) 모드 — 화면이 꺼지지 않게 ${TOTAL_DUR().toFixed(1)}초만 유지해 주세요. 녹화가 끝나면 영상 파일이 자동으로 저장되고, 📤 파일 공유로 유튜브 앱에 바로 넘길 수 있어요.`;
 
   // 화면 꺼짐 방지 (가능한 경우)
   if (navigator.wakeLock && typeof navigator.wakeLock.request === 'function'){
@@ -2407,7 +2407,7 @@ async function startMediaRecorderRecording(reason){
   const ext = videoExtForMime(videoState.mimeUsed);
   const audioNote = (audio && (audio.bgmBuf || audio.narBuf)) ? 'BGM·나레이션 포함' : '무음';
   const codecNote = ext === 'mp4' ? 'MP4' : (reason === 'auto-fallback' ? 'WebM 폴백 (고속 MP4 미지원)' : 'WebM 호환 녹화') + (videoDirectRender ? ' · 호환 렌더' : '');
-  document.getElementById('videoStatus').textContent = `● 녹화 중 (${ext.toUpperCase()} · ${codecNote} · ${audioNote}) — 55초 동안 이 화면을 그대로 유지해 주세요`;
+  document.getElementById('videoStatus').textContent = `● 녹화 중 (${ext.toUpperCase()} · ${codecNote} · ${audioNote}) — ${TOTAL_DUR().toFixed(1)}초 동안 이 화면을 그대로 유지해 주세요`;
   startVideoTicker(mySession);
 }
 function startVideoTicker(session){
@@ -2539,7 +2539,7 @@ function handleVideoRecorderStop(){
     }
     document.getElementById('videoProgress').style.width = `${Math.min(100, elapsed / total * 100).toFixed(1)}%`;
     document.getElementById('videoRemain').textContent = `${Math.max(0, total - elapsed).toFixed(1)}초 남음`;
-    statusEl.textContent = `⚠ ${msg}.${lastError ? ` (${lastError})` : ''} 영상이 55초까지 완성되지 않았어요. 형식을 '모바일 안정(WebM)'으로 두고 화면을 켠 채 다시 시도해 주세요.`;
+    statusEl.textContent = `⚠ ${msg}.${lastError ? ` (${lastError})` : ''} 영상이 ${TOTAL_DUR().toFixed(1)}초까지 완성되지 않았어요. 형식을 '모바일 안정(WebM)'으로 두고 화면을 켠 채 다시 시도해 주세요.`;
     toast(`⚠ ${msg} — 다시 시도해 주세요`);
     return;
   }
@@ -2584,7 +2584,7 @@ function handleVideoRecorderStop(){
   document.getElementById('videoProgress').style.width = '100%';
   document.getElementById('videoRemain').textContent = '0.0초 남음';
   statusEl.textContent = `✓ 완료 — ${filename} (${mb}MB, ${ext.toUpperCase()})를 저장했어요. 유튜브에 바로 올리거나 📤 파일 공유로 넘겨 보세요!`;
-  toast(`🎬 ${filename} 저장 완료! (55초 · ${ext.toUpperCase()} · ${mb}MB)`);
+  toast(`🎬 ${filename} 저장 완료! (${TOTAL_DUR().toFixed(1)}초 · ${ext.toUpperCase()} · ${mb}MB)`);
 }
 
 /* =========================================================================
@@ -2756,7 +2756,7 @@ async function startFastMp4Encoding(videoPick, audioPick){
   document.getElementById('videoProgress').style.width = '0%';
   document.getElementById('videoRemain').textContent = '준비 중…';
   const hintEl = document.getElementById('videoHint');
-  if (hintEl) hintEl.textContent = '고속 MP4 모드 — 55초 영상을 실시간 녹화 없이 한 번에 인코딩해 저장합니다. 화면을 켠 채 잠시만 기다려 주세요.';
+  if (hintEl) hintEl.textContent = `고속 MP4 모드 — ${TOTAL_DUR().toFixed(1)}초 영상을 실시간 녹화 없이 한 번에 인코딩해 저장합니다. 화면을 켠 채 잠시만 기다려 주세요.`;
   const setStatus = txt => { document.getElementById('videoStatus').textContent = txt; };
 
   const totalSec = TOTAL_DUR();
@@ -2780,7 +2780,7 @@ async function startFastMp4Encoding(videoPick, audioPick){
     }
 
     // ---- 1) 오프라인 오디오 믹싱 (OfflineAudioContext) ----
-    setStatus('🎧 오프라인 오디오 믹싱 중… (BGM·나레이션 55초)');
+    setStatus(`🎧 오프라인 오디오 믹싱 중… (BGM·나레이션 ${TOTAL_DUR().toFixed(1)}초)`);
     const mixStart = performance.now();
     const mix = await renderOfflineAudioMix(totalSec);
     if (!alive()) return;
@@ -2927,7 +2927,7 @@ async function startFastMp4Encoding(videoPick, audioPick){
     document.getElementById('videoProgress').style.width = '100%';
     document.getElementById('videoRemain').textContent = '완료';
     document.getElementById('videoStatus').textContent = `✓ 완료 — ${filename} (${mb}MB · 고속 MP4 · H.264/${audioLabel} · 1080×1920 · ${VIDEO_FPS}fps ${totalFrames}프레임)를 저장했어요. 유튜브에 바로 올리거나 📤 파일 공유로 넘겨 보세요!`;
-    toast(`🎬 ${filename} 저장 완료! (55초 · 고속 MP4 · ${mb}MB)`);
+    toast(`🎬 ${filename} 저장 완료! (${TOTAL_DUR().toFixed(1)}초 · 고속 MP4 · ${mb}MB)`);
     console.log(`[고속 MP4] 완료: ${totalFrames}프레임, ${blob.size}B, 인코딩 ${encSec}초, 총 ${Math.round((performance.now() - encStart) / 10) / 100}초`);
   } catch(err){
     if (mySession !== videoState.session || videoState.cancelled) return;   // 취소로 인한 중단은 조용히 종료
