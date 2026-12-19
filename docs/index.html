@@ -346,6 +346,8 @@
       <button class="btn primary" id="btnCopyTitle" type="button" title="유튜브 제목만 클립보드에 복사합니다 (날짜 자동 반영)">📌 제목 복사</button>
       <button class="btn primary" id="btnCopyDesc" type="button" title="유튜브 설명·해시태그만 클립보드에 복사합니다 (날짜·월 자동 반영)">📝 설명·해시태그 복사</button>
       <button class="btn primary" id="btnCopyComment" type="button" title="유튜브 고정 댓글만 클립보드에 복사합니다">💬 고정 댓글 복사</button>
+      <button class="btn primary" id="btnLongformCopy" type="button" title="현재 날짜·일진·오행·조심/대길 띠를 바탕으로 한 스토리텔링 롱폼(4장) 대본과 장면 이미지 프롬프트를 클립보드에 바로 복사합니다">📜 롱폼 대본·프롬프트 복사</button>
+      <button class="btn primary" id="btnLongformOpen" type="button" title="현재 날짜·일진·오행·12띠 운세·한 줄 팁을 저장한 뒤 16:9 스토리텔링 롱폼 스튜디오로 이동합니다">🎬 롱폼 스튜디오 열기 →</button>
     </div>
 
     <details class="panel meta-preview" id="metaPreviewPanel" open>
@@ -377,6 +379,8 @@
 
 <div class="toast" id="toast"></div>
 
+<!-- 롱폼 스튜디오와 공유하는 코어 (일진·상성·롱폼 대본 빌더) -->
+<script src="./longform-core.js"></script>
 <!-- mp4-muxer 5.1.3 (로컬 번들 — 외부 CDN 장애 없이 GitHub Pages에서 직접 로드) -->
 <script src="./vendor/mp4-muxer.min.js"></script>
 <script>
@@ -3070,6 +3074,56 @@ async function copyMetadata(){
 }
 
 /* =========================================================================
+   7-B. 스토리텔링 롱폼 스튜디오 연동 (longform.html)
+   - 📜 롱폼 대본·프롬프트 복사: 현재 날짜·일진·오행·12띠 운세·한 줄 팁으로 4장 대본+장면 프롬프트
+   - 🎬 롱폼 스튜디오 열기 →: localStorage(fortune_longform_handoff_v1)에 핸드오프 저장 후 이동
+   ========================================================================= */
+const LONGFORM_HANDOFF_KEY = 'fortune_longform_handoff_v1';
+function buildLongformHandoffObj(){
+  const g = dayGanji(state.date);
+  const rels = allRelations(state.date);
+  return {
+    version: 1,
+    date: state.date,
+    savedAt: new Date().toISOString(),
+    ganji: {
+      idx: g.idx, name: g.name, hanja: g.hanja, stem: g.stem, branch: g.branch,
+      animal: g.animal, element: g.element, elementLabel: g.elementLabel,
+      elementName: g.elementName, dayLabel: g.dayLabel, animalLabel: g.animalLabel, fullLabel: g.fullLabel,
+    },
+    daily_tip: state.dailyTip || '',
+    rows: state.fortunes.map((f, i) => ({
+      zodiacIndex: i, name: ZODIAC[i].name,
+      yearsText: f.yearsText || '', line1: f.line1 || '', line2: f.line2 || '', icon: f.icon || '△',
+      grade: ICON_LABEL[f.icon] || '무난',
+      relation: rels[i].relation, category: rels[i].category, basis: rels[i].label, summary: rels[i].summary,
+    })),
+  };
+}
+function buildLongformCopyText(){
+  const LFC = window.LongformCore;
+  if (!LFC) return '';
+  const pack = LFC.normalizePack(buildLongformHandoffObj(), state.date);
+  const chapters = LFC.buildChapters(pack);
+  return LFC.buildFullScriptText(pack, chapters, chapters.map(() => 15));
+}
+async function copyLongformScript(){
+  if (!window.LongformCore){ toast('롱폼 코어를 불러오지 못했어요 — 새로고침 후 다시 시도해 주세요'); return; }
+  const text = buildLongformCopyText();
+  if (!text){ toast('롱폼 대본을 만들지 못했어요 — 새로고침 후 다시 시도해 주세요'); return; }
+  await copyTextToClipboard(text, '📜 롱폼 스토리텔링 대본·장면 프롬프트를 복사했어요');
+}
+function openLongformStudio(){
+  const handoff = buildLongformHandoffObj();
+  let saved = false;
+  try { localStorage.setItem(LONGFORM_HANDOFF_KEY, JSON.stringify(handoff)); saved = true; }
+  catch(e){ console.warn('롱폼 핸드오프 저장 실패:', e); }
+  const url = `./longform.html?date=${encodeURIComponent(state.date)}`;
+  if (!saved) toast('브라우저 저장소를 쓸 수 없어 날짜만 전달합니다 — 날짜별 기본 운세로 열려요');
+  window.location.href = url;
+}
+
+/* =========================================================================
    8. 자동 채우기 (일진·상성 기반 로컬 + 선택적 AI)
    ========================================================================= */
 function localAutoFill(){
@@ -3858,6 +3912,8 @@ function bindEvents(){
   document.getElementById('btnCopyTitle').addEventListener('click', () => copyMetadataPart('title'));
   document.getElementById('btnCopyDesc').addEventListener('click', () => copyMetadataPart('desc'));
   document.getElementById('btnCopyComment').addEventListener('click', () => copyMetadataPart('comment'));
+  document.getElementById('btnLongformCopy').addEventListener('click', copyLongformScript);
+  document.getElementById('btnLongformOpen').addEventListener('click', openLongformStudio);
 
   // 제목/문구 설정
   const bindText = (id, key) => {
