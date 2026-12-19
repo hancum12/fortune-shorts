@@ -3357,49 +3357,75 @@ async function geminiTtsBuffer(text, cfg){
   for (let i = 0; i < samples.length; i++) ch[i] = samples[i] / 32768;
   return buf;
 }
-/* 오늘 날짜의 일진 해설 음성: ① 미리 만든 docs/assets/daily/{date}.mp3 ② Gemini TTS ③ 기본 CTA */
+/* 오늘 날짜의 일진 해설 음성: ① 미리 만든 docs/assets/daily/{date}.mp3 ② Gemini TTS ③ 기본 CTA
+   - 요청이 겹쳐도 마지막 요청만 반영한다(seq 토큰) + 20초 워치독으로 '준비 중'에 멈추지 않게 한다. */
+let narLoadSeq = 0;
+async function fetchAudioBufferTimeout(actx, url, ms=15000){
+  const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const timer = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch(e){} }, ms);
+  try {
+    const res = await fetch(url, { cache: 'no-cache', signal: ctrl ? ctrl.signal : undefined });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await decodeAudioBuffer(actx, await res.arrayBuffer());
+  } finally { clearTimeout(timer); }
+}
 async function loadDailyNarration(dateStr, opts={}){
-  if (narState.pending && narState.date === dateStr && !opts.force) return;
+  const seq = ++narLoadSeq;
+  const isLatest = () => seq === narLoadSeq;
+  if (narState.pending && narState.date === dateStr && narState.dailyBuffer && !opts.force) return;
   narState.date = dateStr;
   narState.status = 'loading';
   narState.dailyBuffer = null; narState.dailyDuration = 0; narState.source = '';
-  refreshNarrationStatus();
-  const ctx = ensureAudioCtx();
-  if (!ctx){ narState.status = 'fallback'; narState.message = '이 브라우저에서 오디오를 준비할 수 없습니다'; refreshNarrationStatus(); return; }
   narState.pending = true;
+  refreshNarrationStatus();
+  const watchdog = setTimeout(() => {
+    if (!isLatest() || narState.status !== 'loading') return;
+    narState.status = 'fallback';
+    narState.message = '일진 해설 음성을 시간 안에 받지 못했습니다 — 기본 안내 멘트로 대신합니다. (🔄 음성 다시 받기로 재시도)';
+    narState.pending = false;
+    refreshNarrationStatus();
+  }, 20000);
   try {
+    const ctx = ensureAudioCtx();
+    if (!ctx) throw new Error('AudioContext 미지원');
     // ① 미리 생성된 mp3
     try {
-      const res = await fetch(`./assets/daily/${dateStr}.mp3`, { cache: 'no-cache' });
-      if (res.ok){
-        const buf = await decodeAudioBuffer(ctx, await res.arrayBuffer());
-        narState.dailyBuffer = buf; narState.dailyDuration = buf.duration; narState.source = 'file';
-        narState.status = 'ready';
-        narState.message = `오늘의 일진 해설 음성 준비 완료 (${fmtSec(buf.duration)} · 미리 생성된 파일)`;
-        narState.pending = false; refreshNarrationStatus();
-        return;
-      }
-    } catch(e){ console.warn('[나레이션] 미리 생성된 mp3 로드 실패:', e); }
+      const buf = await fetchAudioBufferTimeout(ctx, `./assets/daily/${dateStr}.mp3`, 15000);
+      if (!isLatest()) return;
+      narState.dailyBuffer = buf; narState.dailyDuration = buf.duration; narState.source = 'file';
+      narState.status = 'ready';
+      narState.message = `오늘의 일진 해설 음성 준비 완료 (${fmtSec(buf.duration)} · 미리 생성된 파일)`;
+      return;
+    } catch(e){ console.warn('[나레이션] 미리 생성된 mp3 로드 실패:', e && e.message ? e.message : e); }
+    if (!isLatest()) return;
     // ② Gemini TTS (키가 있을 때)
     const cfg = loadAiConfig();
     if (cfg && cfg.provider === 'gemini' && cfg.key){
       try {
         setNarrationStatus('🔊 Gemini TTS로 오늘의 일진 해설을 만드는 중… (10~20초)');
         const buf = await geminiTtsBuffer(state.narrationScript, cfg);
+        if (!isLatest()) return;
         narState.dailyBuffer = buf; narState.dailyDuration = buf.duration; narState.source = 'gemini';
         narState.status = 'ready';
         narState.message = `오늘의 일진 해설 음성 준비 완료 (${fmtSec(buf.duration)} · Gemini TTS)`;
-        narState.pending = false; refreshNarrationStatus();
         return;
-      } catch(e){ console.warn('[나레이션] Gemini TTS 실패:', e); }
+      } catch(e){ console.warn('[나레이션] Gemini TTS 실패:', e && e.message ? e.message : e); }
     }
+    if (!isLatest()) return;
     // ③ CTA 폴백
     narState.status = 'fallback';
     narState.message = '이 날짜의 일진 해설 음성이 아직 없습니다 — 기본 안내 멘트로 대신합니다. (Gemini API 키를 넣으면 이 자리에서 바로 생성합니다)';
+  } catch(e){
+    if (!isLatest()) return;
+    narState.status = 'fallback';
+    narState.message = '오늘의 일진 해설 음성을 준비하지 못했습니다 — 기본 안내 멘트로 대신합니다.';
   } finally {
-    narState.pending = false;
+    clearTimeout(watchdog);
+    if (isLatest()){
+      narState.pending = false;
+      refreshNarrationStatus();
+    }
   }
-  refreshNarrationStatus();
 }
 function playNarrationPreview(){
   if (!narState.dailyBuffer){
