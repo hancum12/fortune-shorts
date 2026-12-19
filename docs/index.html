@@ -804,8 +804,8 @@ const state = {
   recordedBuffer: null,        // 디코드된 녹음 AudioBuffer (영상 합성용)
   recordedDuration: 0,
   title: '오늘의 띠별 운세',
-  ctaText: '내 띠 찾으면 두 번 눌러 복 받아 가세요 ♥',
-  ctaEmphasis: '두 번 눌러 복 받아 가세요',
+  ctaText: '내 띠 찾으면 두 번 톡톡! 복 받아 가세요 ♥',
+  ctaEmphasis: '두 번 톡톡! 복 받아 가세요',
   noticeText: '오늘과 내 띠의 전통 풀이 · 출생년도는 입춘 이후 기준',
   introTitle: '오늘의 일진',
   introTipTitle: '오늘의 한 줄 팁',
@@ -1479,6 +1479,160 @@ function drawCtaBanner(c, L, top, height, left, right, text, emphasis, fontSize,
   if (pouch) drawPouch(c, right - 46, Math.round(cy));
   c.restore();
 }
+
+/* ---------- 하단 CTA 배너 애니메이션 (Python renderer.py 와 같은 수식·계수) ----------
+   영상 내내 하단에 고정으로 깔리고, ① 맥박(밝기·금테·광채) ② 대각선 빛 스윕
+   ③ 왼쪽 ‘톡! 톡!’ 손가락+하트 버튼+파동 링 ④ 오른쪽 복주머니 까닥 모션이 모두 t(초)만의 함수다. */
+const CTA_ANIM = {
+  pulseSec: 1.3,            // 맥박·톡톡 2박자 주기(초)
+  shimmerPeriodSec: 2.6,    // 빛 스윕 주기(초)
+  shimmerDurSec: 1.2,       // 빛 스윕이 배너를 가로지르는 시간(초)
+  beats: [[0.10, 0.24], [0.40, 0.54]], // 톡! 톡! 구간(주기 비율 0~1)
+  ringStart: [0.10, 0.40],  // 파동 링이 퍼지기 시작하는 주기 비율
+  ringDur: 0.42,            // 파동 링이 퍼져 사라지는 시간(주기 비율)
+  band: 74, streak: 26, streakOffset: 26, shear: 0.6,
+  previewT: 5.4,            // PNG(preview.png)의 대표 시각(초) — Python _CTA_PREVIEW_T
+};
+function ctaAnimState(t){
+  const period = CTA_ANIM.pulseSec;
+  const b = (((t % period) + period) % period) / period;
+  const pulse = 0.5 - 0.5 * Math.cos(2 * Math.PI * b);
+  let press = 0;
+  for (const [b0, b1] of CTA_ANIM.beats){
+    if (b >= b0 && b < b1){ press = Math.sin(Math.PI * (b - b0) / (b1 - b0)); break; }
+  }
+  const rings = [];
+  for (const b0 of CTA_ANIM.ringStart){
+    const rp = (b - b0) / CTA_ANIM.ringDur;
+    if (b >= b0 && rp < 1) rings.push({ rp, alpha: (1 - rp) * 0.95, width: Math.max(1, 4.5 - 3.5 * rp) });
+  }
+  const sc = ((t % CTA_ANIM.shimmerPeriodSec) + CTA_ANIM.shimmerPeriodSec) % CTA_ANIM.shimmerPeriodSec;
+  const sweep = sc < CTA_ANIM.shimmerDurSec ? sc / CTA_ANIM.shimmerDurSec : null;
+  const wobble = 12 * Math.sin(2 * Math.PI * b);
+  return { b, pulse, press, rings, sweep, wobble };
+}
+function lerpColorHex(hexA, hexB, k){
+  const a = hexToRgb(hexA), b = hexToRgb(hexB);
+  return `rgb(${Math.round(a[0]+(b[0]-a[0])*k)},${Math.round(a[1]+(b[1]-a[1])*k)},${Math.round(a[2]+(b[2]-a[2])*k)})`;
+}
+function drawCtaTapGadget(c, cx, cy, s, anim){
+  const col = state.colors;
+  const u = s, press = anim.press;
+  const cream = '#FFFAEE', edge = col.goldDark || '#A56E26';
+  const gold = col.ctaBorder || '#FFD98F', ringCol = col.goldLight || '#FFE9B4';
+  c.save();
+  // 1) 파동 링 — 톡! 톡! 누를 때마다 퍼져 나간다
+  for (const ring of anim.rings){
+    const r = (12 + 28 * ring.rp) * u;
+    c.beginPath(); c.ellipse(cx, cy + 6*u, r, r, 0, 0, Math.PI*2);
+    c.strokeStyle = rgba(ringCol, ring.alpha.toFixed(3)); c.lineWidth = Math.max(1, ring.width * u); c.stroke();
+  }
+  // 2) 하트(좋아요) 버튼 — 누르면 하트가 톡톡 커진다
+  const by = cy + 13*u, br = 18*u;
+  c.beginPath(); c.ellipse(cx, by, br, br, 0, 0, Math.PI*2); c.fillStyle = '#FFF8E8'; c.fill();
+  c.strokeStyle = gold; c.lineWidth = Math.max(2, 2.6*u); c.stroke();
+  c.beginPath(); c.ellipse(cx, by, br*0.78, br*0.78, 0, 0, Math.PI*2);
+  c.strokeStyle = 'rgba(244,200,105,0.59)'; c.lineWidth = Math.max(1, 1.0*u); c.stroke();
+  if (press > 0.05){
+    c.strokeStyle = rgba(ringCol, Math.min(1, press*1.25).toFixed(3)); c.lineWidth = Math.max(2, 2.4*u); c.lineCap = 'round';
+    for (const angDeg of [-150, -30, 150, 30]){
+      const ang = angDeg * Math.PI / 180, r0 = br*1.28, r1 = br*1.62;
+      c.beginPath(); c.moveTo(cx + Math.cos(ang)*r0, by + Math.sin(ang)*r0);
+      c.lineTo(cx + Math.cos(ang)*r1, by + Math.sin(ang)*r1); c.stroke();
+    }
+    c.lineCap = 'butt';
+  }
+  drawHeart(c, cx, by, 10*u*(1 + 0.24*press), 'rgba(224,54,42,1)');
+  // 3) 손가락 — 엄지(뒤) → 검지 → 손등(앞) 순서로 겹쳐 손 모양
+  const tipY = cy + (-8 + 10*press)*u, lw = Math.max(2, 2.0*u);
+  c.beginPath(); c.ellipse(cx + 14.5*u, tipY - 22.5*u, 6.5*u, 7.5*u, 0, 0, Math.PI*2);
+  c.fillStyle = cream; c.fill(); c.strokeStyle = edge; c.lineWidth = lw; c.stroke();
+  rrPath(c, cx - 6.5*u, tipY - 26*u, 13*u, 26*u, 6.5*u); c.fillStyle = cream; c.fill(); c.strokeStyle = edge; c.lineWidth = lw; c.stroke();
+  rrPath(c, cx - 15*u, tipY - 34*u, 26*u, 15*u, 8*u); c.fillStyle = cream; c.fill(); c.strokeStyle = edge; c.lineWidth = lw; c.stroke();
+  c.restore();
+}
+function drawCtaBannerAnimated(c, L, t){
+  const col = state.colors;
+  const top = L.ctaTop, height = L.ctaH, left = L.ctaLeft, right = L.ctaRight;
+  const w = right - left, radius = Math.min(16, height/2), cy = top + height/2;
+  const s = height / 78;
+  const textLeftZone = Math.round(96 * s), textRightZone = Math.round(92 * s);
+  const anim = ctaAnimState(t);
+  const text = String(state.ctaText || ''), emph = String(state.ctaEmphasis || '').trim();
+  c.save();
+  // 1) 바깥 금빛 글로우 — 맥박에 따라 강해진다
+  c.save();
+  c.shadowColor = `rgba(255,206,110,${(0.30 + 0.55 * anim.pulse).toFixed(3)})`;
+  c.shadowBlur = 12 + 9 * anim.pulse;
+  fillRR(c, left, top, w, height, radius, col.ctaFillRight);
+  c.restore();
+  // 2) 몸통 그라데이션 + 맥박 밝기
+  const g = c.createLinearGradient(left, 0, right, 0);
+  g.addColorStop(0, col.ctaFillLeft); g.addColorStop(1, col.ctaFillRight);
+  fillRR(c, left, top, w, height, radius, g);
+  rrPath(c, left, top, w, height, radius); c.save(); c.clip();
+  if (anim.pulse > 0.001){ c.fillStyle = `rgba(255,226,170,${(0.16 * anim.pulse).toFixed(3)})`; c.fillRect(left, top, w, height); }
+  // 3) 대각선 빛 스윕 — Python과 같은 좌표(x + shear*(y-cy))의 띠 + 밝은 줄기
+  if (anim.sweep !== null){
+    const u = anim.sweep;
+    const env = smoothstep(Math.min(1, u / 0.10)) * smoothstep(Math.min(1, (1 - u) / 0.10));
+    if (env > 0.001){
+      const shear = CTA_ANIM.shear, norm = Math.sqrt(1 + shear*shear);
+      const bw = CTA_ANIM.band, sPos = -bw + u * (w + 2*bw);
+      const drawBand = (centerX, halfW, peakAlpha) => {
+        const reach = w/2 + Math.abs(shear)*height/2 + halfW + 8;
+        const nx = 1/norm, ny = shear/norm;
+        const grd = c.createLinearGradient(left + centerX - nx*reach, cy - ny*reach, left + centerX + nx*reach, cy + ny*reach);
+        const q = halfW / (reach * norm);
+        const a = (pv) => Math.max(0, Math.min(1, peakAlpha * pv * env)).toFixed(4);
+        grd.addColorStop(0.5 - q, 'rgba(255,247,218,0)');
+        grd.addColorStop(0.5 - 0.75*q, `rgba(255,247,218,${a(0.191)})`);
+        grd.addColorStop(0.5 - 0.5*q, `rgba(255,247,218,${a(0.5625)})`);
+        grd.addColorStop(0.5 - 0.25*q, `rgba(255,247,218,${a(0.879)})`);
+        grd.addColorStop(0.5, `rgba(255,247,218,${a(1.0)})`);
+        grd.addColorStop(0.5 + 0.25*q, `rgba(255,247,218,${a(0.879)})`);
+        grd.addColorStop(0.5 + 0.5*q, `rgba(255,247,218,${a(0.5625)})`);
+        grd.addColorStop(0.5 + 0.75*q, `rgba(255,247,218,${a(0.191)})`);
+        grd.addColorStop(0.5 + q, 'rgba(255,247,218,0)');
+        c.fillStyle = grd; c.fillRect(left, top, w, height);
+      };
+      drawBand(sPos, bw, 0.62 * 0.62);
+      drawBand(sPos + CTA_ANIM.streakOffset, CTA_ANIM.streak, 0.42 * 0.62);
+    }
+  }
+  c.restore();
+  // 4) 금테 — 맥박에 따라 두께·광채가 커진다
+  const k = anim.pulse;
+  const bcol = lerpColorHex(col.ctaBorder, col.goldLight, 0.65 * k);
+  fillRR(c, left, top, w, height, radius, null, bcol, 3 + 1.2 * k);
+  fillRR(c, left + 5, top + 5, w - 10, height - 10, Math.max(2, radius - 4), null, `rgba(255,236,186,${(0.27 + 0.59*k).toFixed(3)})`, 1);
+  // 5) 문구 — 굵은 흰색 + 금색 강조(맥박에 따라 금빛이 밝아진다)
+  const segs = [];
+  if (emph && text.includes(emph)){
+    const idx = text.indexOf(emph);
+    const before = text.slice(0, idx), after = text.slice(idx + emph.length);
+    if (before) segs.push([before, col.ctaText]);
+    segs.push([emph, lerpColorHex(col.ctaTextEmphasis, '#FFF9E0', 0.75 * k)]);
+    if (after) segs.push([after, col.ctaText]);
+  } else segs.push([text, col.ctaText]);
+  let size = 30;
+  const textCx = left + (textLeftZone + (w - textRightZone)) / 2;
+  const avail = w - textLeftZone - textRightZone;
+  const totalW = (sz) => { c.font = F(sz, 900); return segs.reduce((a, sg) => a + c.measureText(sg[0]).width, 0); };
+  while (size > 16 && totalW(size) > avail) size--;
+  c.font = F(size, 900); c.textAlign = 'left'; c.textBaseline = 'middle';
+  const x0 = textCx - totalW(size) / 2;
+  let x = x0;
+  for (const [sg] of segs){ c.fillStyle = 'rgba(84,14,8,0.82)'; c.fillText(sg, x + 1, cy + 2); x += c.measureText(sg).width; }
+  x = x0;
+  for (const [sg, color] of segs){ c.fillStyle = color; c.fillText(sg, x, cy); x += c.measureText(sg).width; }
+  // 6) 왼쪽 톡! 톡! 손가락 + 하트 버튼, 오른쪽 까닥까닥 복주머니
+  drawCtaTapGadget(c, left + Math.round(50 * s), cy, s, anim);
+  c.save(); c.translate(right - 46, cy); c.rotate(anim.wobble * Math.PI / 180); c.translate(-(right - 46), -cy);
+  drawPouch(c, right - 46, Math.round(cy));
+  c.restore();
+  c.restore();
+}
 function drawLegend(c, L){
   if (!state.showStatusIcon) return;
   const col = state.colors;
@@ -1540,8 +1694,7 @@ function drawBoard(c, highlightIndex=null, intensity=0){
     const y0 = L.cardsY0 + highlightIndex*(L.cardH + L.cardGap);
     drawCard(c, L, state.fortunes[highlightIndex], y0, true, Math.min(1, intensity));
   }
-  // 하단 붉은 참여 유도 배너는 하이라이트 중에도 바뀌지 않고 그대로 고정
-  drawCtaBanner(c, L, L.ctaTop, L.ctaH, L.ctaLeft, L.ctaRight, state.ctaText, state.ctaEmphasis, 30, true);
+  // 하단 참여 유도 배너는 매 프레임 renderFrameTo()·renderFrameDirect()가 애니메이션으로 그린다(영상 내내 고정).
   drawNotice(c, L, state.noticeText);
   return L;
 }
@@ -1766,11 +1919,13 @@ function drawSafeAreaGuide(c, L){
 let _rafPending = false;
 
 /* ---------- 장면 캔버스 캐싱 (모바일 30fps 유지 · 렌더링 부하 1/10) ----------
-   배경·금테·구름·노리개·12띠 기본 카드 12개·범례·고정 배너·안내문이 모두 들어 있는
+   배경·금테·구름·노리개·12띠 기본 카드 12개·범례·안내문이 모두 들어 있는
    인트로 / 메인 보드 / 아웃트로 장면을 1080×1920 오프스크린 캔버스에 1번만 그려 캐싱한다.
    매 프레임에는 캐싱된 이미지를 drawImage 로 통째로 복사한 뒤,
    현재 하이라이트된 카드 1개만 그 위에 덮어 그리고, 전환 페이드·페이드인은
-   캐싱 이미지 간 globalAlpha 합성과 단색 오버레이로 가볍게 처리한다. */
+   캐싱 이미지 간 globalAlpha 합성과 단색 오버레이로 가볍게 처리한다.
+   하단 CTA 배너는 캐시에 넣지 않고 프레임마다 drawCtaBannerAnimated(c, L, t)로
+   맥박·빛 스윕·톡톡 손가락·복주머니 흔들림을 입혀 그린다. */
 let stateVersion = 0;
 const sceneCache = { version:-1, intro:null, board:null, outro:null, layout:null };
 function buildSceneCanvas(drawFn){
@@ -1811,6 +1966,24 @@ function getSceneCanvas(which){
 }
 function prewarmSceneCache(){ getSceneCanvas('intro'); getSceneCanvas('board'); getSceneCanvas('outro'); }
 
+/* 미리보기 캔버스에서도 하단 배너가 살아 움직이도록 약 30fps로 배너만 다시 그린다(재생 중엔 멈춤). */
+let previewCtaRaf = 0;
+function startPreviewCtaLoop(L){
+  if (previewCtaRaf) cancelAnimationFrame(previewCtaRaf);
+  previewCtaRaf = 0;
+  let last = 0;
+  const step = (ts) => {
+    if (playState.playing || document.hidden){ previewCtaRaf = 0; return; }
+    if (ts - last >= 30){
+      last = ts;
+      ctx.drawImage(getSceneCanvas('board'), 0, 0);
+      drawCtaBannerAnimated(ctx, L, ts / 1000);
+      if (state.showSafeGuide) drawSafeAreaGuide(ctx, L);
+    }
+    previewCtaRaf = requestAnimationFrame(step);
+  };
+  previewCtaRaf = requestAnimationFrame(step);
+}
 function renderPreview(){
   stateVersion++; // 상태가 바뀌었으니 다음 캐시 요청 때 장면 캔버스를 새로 만든다
   if (_rafPending) return;
@@ -1820,7 +1993,9 @@ function renderPreview(){
     if (playState.playing) return;
     const L = computeLayout();
     ctx.drawImage(getSceneCanvas('board'), 0, 0);
+    drawCtaBannerAnimated(ctx, L, performance.now() / 1000);
     if (state.showSafeGuide) drawSafeAreaGuide(ctx, L);
+    startPreviewCtaLoop(L);
   });
 }
 
@@ -1833,14 +2008,14 @@ let videoDirectRender = false;
 function renderFrameDirect(c, t){
   const intro = TIMING.intro, row = TIMING.row, outro = TIMING.outro, xf = TIMING.xf;
   const boardDur = row * 12;
+  let label = '아웃트로 · 좋아요·구독 유도';
   if (t < intro){
     drawIntro(c);
     if (t < TIMING.fadeIn){ c.save(); c.fillStyle = `rgba(40,14,4,${(1 - t/TIMING.fadeIn)*0.65})`; c.fillRect(0,0,W,H); c.restore(); }
     const remain = intro - t;
     if (remain < xf){ c.save(); c.globalAlpha = smoothstep(1 - remain/xf); drawBoard(c, null, 0); c.restore(); }
-    return '인트로';
-  }
-  if (t < intro + boardDur){
+    label = '인트로';
+  } else if (t < intro + boardDur){
     const tb = t - intro;
     const k = Math.min(11, Math.floor(tb / row));
     const local = tb - k*row;
@@ -1852,25 +2027,27 @@ function renderFrameDirect(c, t){
     const remainBoard = boardDur - tb;
     if (remainBoard < xf){ c.save(); c.globalAlpha = smoothstep(1 - remainBoard/xf); drawOutro(c); c.restore(); }
     const rel = allRelations(state.date)[k];
-    return `${k+1}/12 · ${ZODIAC[k].name} — ${rel.label} (${rel.grade} ${ICON_LABEL[rel.grade]}) · ${rel.summary}`;
+    label = `${k+1}/12 · ${ZODIAC[k].name} — ${rel.label} (${rel.grade} ${ICON_LABEL[rel.grade]}) · ${rel.summary}`;
+  } else {
+    drawOutro(c);
   }
-  drawOutro(c);
-  return '아웃트로 · 좋아요·구독 유도';
+  drawCtaBannerAnimated(c, computeLayout(), t);   // 하단 CTA 배너 — 인트로·보드·아웃트로 내내 고정 + 애니메이션
+  return label;
 }
 
 function renderFrameTo(c, t){
   if (videoDirectRender) return renderFrameDirect(c, t);
   const intro = TIMING.intro, row = TIMING.row, outro = TIMING.outro, xf = TIMING.xf;
   const boardDur = row * 12;
+  let label = '아웃트로 · 좋아요·구독 유도';
   if (t < intro){
     // 페이드인: 캐싱된 인트로 이미지 + 단색 덮개, 보드 전환도 캐싱 이미지 globalAlpha 합성
     c.drawImage(getSceneCanvas('intro'), 0, 0);
     if (t < TIMING.fadeIn){ c.save(); c.fillStyle = `rgba(40,14,4,${(1 - t/TIMING.fadeIn)*0.65})`; c.fillRect(0,0,W,H); c.restore(); }
     const remain = intro - t;
     if (remain < xf){ c.save(); c.globalAlpha = smoothstep(1 - remain/xf); c.drawImage(getSceneCanvas('board'), 0, 0); c.restore(); }
-    return '인트로';
-  }
-  if (t < intro + boardDur){
+    label = '인트로';
+  } else if (t < intro + boardDur){
     const tb = t - intro;
     const k = Math.min(11, Math.floor(tb / row));
     const local = tb - k*row;
@@ -1888,10 +2065,12 @@ function renderFrameTo(c, t){
     const remainBoard = boardDur - tb;
     if (remainBoard < xf){ c.save(); c.globalAlpha = smoothstep(1 - remainBoard/xf); c.drawImage(getSceneCanvas('outro'), 0, 0); c.restore(); }
     const rel = allRelations(state.date)[k];
-    return `${k+1}/12 · ${ZODIAC[k].name} — ${rel.label} (${rel.grade} ${ICON_LABEL[rel.grade]}) · ${rel.summary}`;
+    label = `${k+1}/12 · ${ZODIAC[k].name} — ${rel.label} (${rel.grade} ${ICON_LABEL[rel.grade]}) · ${rel.summary}`;
+  } else {
+    c.drawImage(getSceneCanvas('outro'), 0, 0);
   }
-  c.drawImage(getSceneCanvas('outro'), 0, 0);
-  return '아웃트로 · 좋아요·구독 유도';
+  drawCtaBannerAnimated(c, computeLayout(), t);   // 하단 CTA 배너 — 인트로·보드·아웃트로 내내 고정 + 애니메이션
+  return label;
 }
 function renderPlaybackFrame(t){ return renderFrameTo(ctx, t); }
 
@@ -1917,6 +2096,7 @@ function tickPlayback(){
 }
 
 function startPlayback(){
+  if (previewCtaRaf){ cancelAnimationFrame(previewCtaRaf); previewCtaRaf = 0; }
   if (playState.playing && playState.paused){
     playState.paused = false; playState.startTs = performance.now();
     document.getElementById('btnPlay').textContent = '⏸ 일시정지';
@@ -1949,7 +2129,9 @@ function stopPlayback(finished=false){
 /* 내보내기용 오프스크린 렌더 (가이드 오버레이 없음) */
 function renderToOffscreen(){
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  cv.getContext('2d').drawImage(getSceneCanvas('board'), 0, 0);
+  const x = cv.getContext('2d');
+  x.drawImage(getSceneCanvas('board'), 0, 0);
+  drawCtaBannerAnimated(x, computeLayout(), CTA_ANIM.previewT);   // Python preview.png와 같은 대표 컷
   return cv;
 }
 

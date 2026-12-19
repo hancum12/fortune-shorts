@@ -698,6 +698,7 @@ class SceneRenderer:
         self._draw_title(d, L.cx, L.title_top, title, L.title_size, anchor="mt")
 
     def _draw_cta_banner(self, canvas: Image.Image, d: ImageDraw.ImageDraw, top: int, height: int, left: int, right: int, text: str, emphasis: str = "", font_size: int = 29, pouch: bool = True) -> None:
+        """정지 상태 CTA 배너(아웃트로 중앙 배너 등). 하단 고정 배너는 _cta_banner_overlay()가 애니메이션으로 그린다."""
         w = right - left
         c1 = self.theme.color("cta_fill_left", "#C4241B")
         c2 = self.theme.color("cta_fill_right", "#E43B2B")
@@ -740,33 +741,270 @@ class SceneRenderer:
         if pouch:
             self._draw_pouch(canvas, d, right - 46, int(cy))
 
-    def _draw_pouch(self, canvas: Image.Image, d: ImageDraw.ImageDraw, cx: int, cy: int) -> None:
+    def _draw_pouch(self, canvas: Image.Image, d: ImageDraw.ImageDraw, cx: int, cy: int, scale: float = 1.0) -> None:
+        s = float(scale)
         fill = hex_rgba(self.theme.color("pouch_fill", "#D8352A"))
         dark = hex_rgba(self.theme.color("pouch_dark", "#9E1F18"))
         gold = hex_rgba(self.theme.color("gold", "#F4C869"))
         light = hex_rgba(self.theme.color("gold_light", "#FFE9B4"))
+        lw2 = max(1, int(round(2 * s)))
+        lw4 = max(1, int(round(4 * s)))
         # 주머니 본체
-        d.ellipse((cx - 23, cy - 12, cx + 23, cy + 28), fill=fill, outline=dark, width=2)
-        d.ellipse((cx - 15, cy - 2, cx + 2, cy + 20), fill=(238, 92, 74, 255))
+        d.ellipse((cx - 23 * s, cy - 12 * s, cx + 23 * s, cy + 28 * s), fill=fill, outline=dark, width=lw2)
+        d.ellipse((cx - 15 * s, cy - 2 * s, cx + 2 * s, cy + 20 * s), fill=(238, 92, 74, 255))
         # 목 부분
-        d.polygon([(cx - 14, cy - 2), (cx - 11, cy - 22), (cx + 11, cy - 22), (cx + 14, cy - 2)], fill=fill, outline=dark)
-        d.rectangle((cx - 13, cy - 22, cx + 13, cy - 15), fill=dark)
+        d.polygon([(cx - 14 * s, cy - 2 * s), (cx - 11 * s, cy - 22 * s), (cx + 11 * s, cy - 22 * s), (cx + 14 * s, cy - 2 * s)], fill=fill, outline=dark)
+        d.rectangle((cx - 13 * s, cy - 22 * s, cx + 13 * s, cy - 15 * s), fill=dark)
         # 금색 끈
-        d.line([(cx - 15, cy - 8), (cx + 15, cy - 8)], fill=gold, width=4)
-        d.line([(cx - 15, cy - 8), (cx + 15, cy - 8)], fill=light, width=1)
+        d.line([(cx - 15 * s, cy - 8 * s), (cx + 15 * s, cy - 8 * s)], fill=gold, width=lw4)
+        d.line([(cx - 15 * s, cy - 8 * s), (cx + 15 * s, cy - 8 * s)], fill=light, width=max(1, int(round(s))))
         # 복(福) 글자
-        self.fonts.draw(d, (cx, cy + 8), "福", 22, light, bold=True, anchor="mm")
+        self.fonts.draw(d, (cx, cy + 8 * s), "福", max(8, int(round(22 * s))), light, bold=True, anchor="mm")
         # 작은 하트
-        self._draw_heart(d, cx + 26, cy - 20, 7, (255, 150, 170, 255))
-
+        self._draw_heart(d, cx + 26 * s, cy - 20 * s, 7 * s, (255, 150, 170, 255))
     @staticmethod
-    def _draw_heart(d: ImageDraw.ImageDraw, cx: int, cy: int, r: int, color: RGBA) -> None:
+    def _draw_heart(d: ImageDraw.ImageDraw, cx: float, cy: float, r: float, color: RGBA) -> None:
         d.ellipse((cx - r, cy - r * 0.7, cx, cy + r * 0.3), fill=color)
         d.ellipse((cx, cy - r * 0.7, cx + r, cy + r * 0.3), fill=color)
         d.polygon([(cx - r * 0.95, cy - r * 0.05), (cx + r * 0.95, cy - r * 0.05), (cx, cy + r * 1.15)], fill=color)
 
+    # ---- 하단 참여 유도 배너(애니메이션) --------------------------------- #
+    # 영상 내내 하단에 고정으로 깔리며 ① 맥박(밝기·금테·광채) ② 대각선 빛 스윕
+    # ③ 왼쪽 ‘톡! 톡!’ 두 번 누르는 손가락+하트 버튼+파동 링 ④ 오른쪽 복주머니 까닥 모션이
+    # 모두 t(초)만의 함수로 결정된다. 웹 스튜디오 docs/index.html Canvas와 같은 수식·계수.
+    _CTA_PULSE_SEC = 1.3            # 맥박·톡톡 2박자 주기(초)
+    _CTA_SHIMMER_PERIOD_SEC = 2.6    # 빛 스윕 주기(초)
+    _CTA_SHIMMER_DUR_SEC = 1.2       # 빛 스윕이 배너를 가로지르는 시간(초)
+    _CTA_BEATS = ((0.10, 0.24), (0.40, 0.54))  # 톡! 톡! 두 번 누르는 구간(주기 비율 0~1)
+    _CTA_RING_START = (0.10, 0.40)   # 파동 링이 퍼지기 시작하는 주기 비율
+    _CTA_RING_DUR = 0.42             # 파동 링이 퍼져 사라지는 시간(주기 비율)
+    _CTA_SHIMMER_BAND = 74.0         # 빛 스윕 넓은 띠의 반폭(px)
+    _CTA_SHIMMER_STREAK = 26.0       # 빛 스윕 밝은 줄기의 반폭(px)
+    _CTA_SHIMMER_OFFSET = 26.0       # 줄기가 띠보다 앞서가는 거리(px)
+    _CTA_SHEAR = 0.6                 # 빛 스윕 대각선 기울기
+    _CTA_GLOW_PAD = 26               # 글로우·손가락이 배너 밖으로 나가는 여백(px)
+    _CTA_LEVELS = 8                  # 맥박 단계(글로우·문구 색 프리셋 개수)
+    _CTA_PREVIEW_T = 5.4             # preview.png 정지 컷에 쓸 애니메이션 시각(초)
+    _CTA_GADGET_SS = 2.0             # 손가락·하트 버튼 2배 슈퍼샘플링
+
+    @classmethod
+    def cta_anim_state(cls, t: float) -> dict:
+        """시각 t(초) → 배너 애니메이션 상태(맥박·눌림·파동 링·스윕·복주머니 기울기)."""
+        period = cls._CTA_PULSE_SEC
+        b = (float(t) % period) / period
+        pulse = 0.5 - 0.5 * math.cos(2.0 * math.pi * b)
+        press = 0.0
+        for b0, b1 in cls._CTA_BEATS:
+            if b0 <= b < b1:
+                press = math.sin(math.pi * (b - b0) / (b1 - b0))
+                break
+        rings: list[tuple[float, float, float]] = []
+        for b0 in cls._CTA_RING_START:
+            rp = (b - b0) / cls._CTA_RING_DUR
+            if b >= b0 and rp < 1.0:
+                rings.append((rp, (1.0 - rp) * 0.95, max(1.0, 4.5 - 3.5 * rp)))
+        sc = float(t) % cls._CTA_SHIMMER_PERIOD_SEC
+        sweep = (sc / cls._CTA_SHIMMER_DUR_SEC) if sc < cls._CTA_SHIMMER_DUR_SEC else None
+        wobble = 12.0 * math.sin(2.0 * math.pi * b)
+        return {"b": b, "pulse": pulse, "press": press, "rings": rings, "sweep": sweep, "wobble": wobble}
+
+    def _cta_anim_assets(self, w: int, h: int, text: str, emphasis: str, font_size: int) -> dict:
+        """하단 배너 애니메이션에 필요한 정적 자산(마스크·그라데이션·문구·글로우·복주머니)을 캐시한다."""
+        cache = self.__dict__.setdefault("_cta_asset_cache", {})
+        key = (int(w), int(h), text, emphasis, int(font_size))
+        if key in cache:
+            return cache[key]
+        radius = min(16, h // 2)
+        pad = self._CTA_GLOW_PAD
+        s = h / 78.0
+        text_left = int(round(96 * s))
+        text_right = int(round(92 * s))
+        # 몸통: 좌→우 빨강 그라데이션(float32 원본 — 프레임마다 밝기·스윕만 입힌다)
+        c1 = np.array(hex_rgba(self.theme.color("cta_fill_left", "#C4241B"))[:3], dtype=np.float32)
+        c2 = np.array(hex_rgba(self.theme.color("cta_fill_right", "#E43B2B"))[:3], dtype=np.float32)
+        tx = np.linspace(0.0, 1.0, w, dtype=np.float32)[None, :, None]
+        base_rgb = np.repeat(c1[None, None, :] * (1 - tx) + c2[None, None, :] * tx, h, axis=0).astype(np.float32)
+        mask = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, w - 1, h - 1), radius=radius, fill=255)
+        # 빛 스윕 좌표: x + shear*(y-cy) 가 같은 대각선 띠. 웹 Canvas도 같은 방향 그라데이션
+        xs = np.arange(w, dtype=np.float32)[None, :]
+        ys = (np.arange(h, dtype=np.float32) - (h - 1) / 2.0)[:, None]
+        coords = (xs + self._CTA_SHEAR * ys).astype(np.float32)
+        # 바깥 금빛 글로우(맥박 단계별)
+        glow = Image.new("RGBA", (w + pad * 2, h + pad * 2), (0, 0, 0, 0))
+        gd = ImageDraw.Draw(glow)
+        gd.rounded_rectangle((pad - 1, pad - 1, pad + w, pad + h), radius=radius + 2, outline=(255, 214, 120, 235), width=6)
+        gd.rounded_rectangle((pad + 2, pad + 2, pad + w - 3, pad + h - 3), radius=radius, fill=(255, 206, 110, 140))
+        glow = glow.filter(ImageFilter.GaussianBlur(9))
+        glow_alpha = glow.getchannel("A")
+        glow_levels = []
+        for lvl in range(self._CTA_LEVELS + 1):
+            k = lvl / self._CTA_LEVELS
+            g = glow.copy()
+            g.putalpha(glow_alpha.point(lambda v, sc=0.20 + 0.80 * k: int(v * sc)))
+            glow_levels.append(g)
+        text_layers, fitted = self._build_cta_text_layers(w, h, text, emphasis, font_size, text_left, text_right)
+        pouch = self._build_pouch_sprite(96)
+        assets = {
+            "radius": radius, "gscale": s, "mask": mask, "base_rgb": base_rgb, "coords": coords,
+            "glow_levels": glow_levels, "text_layers": text_layers, "text_size": fitted,
+            "pouch": pouch, "pouch_off": 46,
+        }
+        cache[key] = assets
+        return assets
+
+    def _build_cta_text_layers(self, w: int, h: int, text: str, emphasis: str, font_size: int, text_left: int, text_right: int) -> tuple[list[Image.Image], int]:
+        """배너 문구를 맥박 단계별(강조 금색 밝기 변화) RGBA 레이어로 미리 렌더링한다."""
+        base_col = hex_rgba(self.theme.color("cta_text", "#FFFFFF"))
+        emph_col = hex_rgba(self.theme.color("cta_text_emphasis", "#FFE08A"))
+        bright = (255, 249, 224)
+        segments: list[tuple[str, str]] = []
+        if emphasis and emphasis in text:
+            before, _, after = text.partition(emphasis)
+            if before:
+                segments.append((before, "base"))
+            segments.append((emphasis, "emph"))
+            if after:
+                segments.append((after, "base"))
+        else:
+            segments = [(text, "base")]
+
+        def total_w(sz: int) -> float:
+            return sum(self.fonts.text_width(seg, sz, bold=True) for seg, _ in segments)
+
+        avail = w - text_left - text_right
+        size = int(font_size)
+        while size > 16 and total_w(size) > avail:
+            size -= 1
+        cx = (text_left + (w - text_right)) / 2.0
+        cy = h / 2.0
+        x0 = cx - total_w(size) / 2.0
+        layers: list[Image.Image] = []
+        for lvl in range(self._CTA_LEVELS + 1):
+            k = lvl / self._CTA_LEVELS
+            ec = tuple(int(round(emph_col[i] + (bright[i] - emph_col[i]) * 0.75 * k)) for i in range(3)) + (255,)
+            img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+            d = ImageDraw.Draw(img)
+            # 1) 진한 그림자 — 밝은 빛 스윕이 지나가도 글씨가 선명하게
+            x = x0
+            for seg, _kind in segments:
+                self.fonts.draw(d, (x + 1, cy + 2), seg, size, (84, 14, 8, 210), bold=True, anchor="lm")
+                x += self.fonts.text_width(seg, size, bold=True)
+            # 2) 본체(흰색 + 강조 금색)
+            x = x0
+            for seg, kind in segments:
+                self.fonts.draw(d, (x, cy), seg, size, ec if kind == "emph" else base_col, bold=True, anchor="lm")
+                x += self.fonts.text_width(seg, size, bold=True)
+            layers.append(img)
+        return layers, size
+
+    def _build_pouch_sprite(self, size: int = 96) -> Image.Image:
+        big = size * 2
+        img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+        self._draw_pouch(img, ImageDraw.Draw(img), big // 2, big // 2, scale=2.0)
+        return img.resize((size, size), Image.LANCZOS)
+
+    def _draw_cta_tap_gadget(self, target: Image.Image, cx: int, cy: int, s: float, st: dict) -> None:
+        """왼쪽 ‘톡! 톡!’ 손가락 + 하트 버튼 + 파동 링 (2배 슈퍼샘플 뒤 축소)."""
+        ss = self._CTA_GADGET_SS
+        u = s * ss
+        gw, gh = int(round(100 * u)), int(round(96 * u))
+        img = Image.new("RGBA", (gw, gh), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        ox, oy = gw / 2.0, gh / 2.0
+        press = float(st["press"])
+        cream = (255, 250, 238, 255)
+        edge = hex_rgba(self.theme.color("gold_dark", "#A56E26"))
+        gold = hex_rgba(self.theme.color("cta_border", "#FFD98F"))
+        ring_col = hex_rgba(self.theme.color("gold_light", "#FFE9B4"))
+        lw = max(2, int(round(2.0 * u)))
+        # 1) 파동 링 — 톡! 톡! 누를 때마다 퍼져 나간다
+        for rp, alpha, width in st["rings"]:
+            r = (12.0 + 28.0 * rp) * u
+            d.ellipse((ox - r, oy + 6 * u - r, ox + r, oy + 6 * u + r), outline=ring_col[:3] + (int(255 * alpha),), width=max(1, int(round(width * u))))
+        # 2) 하트(좋아요) 버튼 — 누르면 하트가 톡톡 커진다
+        by = oy + 13 * u
+        br = 18 * u
+        d.ellipse((ox - br, by - br, ox + br, by + br), fill=(255, 248, 232, 255), outline=gold, width=max(2, int(round(2.6 * u))))
+        d.ellipse((ox - br * 0.78, by - br * 0.78, ox + br * 0.78, by + br * 0.78), outline=(244, 200, 105, 150), width=max(1, int(round(1.0 * u))))
+        # 누를 때 버튼 옆으로 톡! 튀는 짧은 빛살
+        if press > 0.05:
+            ba = int(255 * min(1.0, press * 1.25))
+            for ang_deg in (-150.0, -30.0, 150.0, 30.0):
+                ang = math.radians(ang_deg)
+                r0, r1 = br * 1.28, br * 1.62
+                d.line((ox + math.cos(ang) * r0, by + math.sin(ang) * r0, ox + math.cos(ang) * r1, by + math.sin(ang) * r1),
+                       fill=ring_col[:3] + (ba,), width=max(2, int(round(2.4 * u))))
+        self._draw_heart(d, ox, by, 10.0 * u * (1.0 + 0.24 * press), (224, 54, 42, 255))
+        # 3) 손가락 — 위에서 아래로 톡! 톡!
+        tip_y = oy + (-8.0 + 10.0 * press) * u
+        # 엄지(뒤) → 검지 → 손등(앞) 순서로 겹쳐 손처럼 보이게
+        d.ellipse((ox + 8 * u, tip_y - 30 * u, ox + 21 * u, tip_y - 15 * u), fill=cream, outline=edge, width=lw)
+        d.rounded_rectangle((ox - 6.5 * u, tip_y - 26 * u, ox + 6.5 * u, tip_y), radius=int(round(6.5 * u)), fill=cream, outline=edge, width=lw)
+        d.rounded_rectangle((ox - 15 * u, tip_y - 34 * u, ox + 11 * u, tip_y - 19 * u), radius=int(round(8 * u)), fill=cream, outline=edge, width=lw)
+        small = img.resize((int(round(gw / ss)), int(round(gh / ss))), Image.LANCZOS)
+        target.alpha_composite(small, (int(round(cx - small.width / 2.0)), int(round(cy - small.height / 2.0))))
+
+    def _cta_banner_overlay(self, t: float) -> tuple[Image.Image, tuple[int, int]]:
+        """시각 t의 하단 CTA 배너 레이어(RGBA, 글로우 포함)와 붙일 좌표(좌상단)."""
+        L = self.layout
+        text, emphasis, _ = self._footer_texts()
+        w, h = L.cta_right - L.cta_left, L.cta_h
+        a = self._cta_anim_assets(w, h, text, emphasis, 38)
+        st = self.cta_anim_state(t)
+        pad = self._CTA_GLOW_PAD
+        lvl = max(0, min(self._CTA_LEVELS, int(round(st["pulse"] * self._CTA_LEVELS))))
+        overlay = Image.new("RGBA", (w + pad * 2, h + pad * 2), (0, 0, 0, 0))
+        # 1) 바깥 금빛 글로우
+        overlay.alpha_composite(a["glow_levels"][lvl], (0, 0))
+        # 2) 몸통 — 맥박 밝기 + 대각선 빛 스윕
+        lit = a["base_rgb"] * (1.0 + 0.16 * st["pulse"])
+        sweep = st["sweep"]
+        if sweep is not None:
+            u = float(sweep)
+            env = smoothstep(min(1.0, u / 0.10)) * smoothstep(min(1.0, (1.0 - u) / 0.10))
+            bw = self._CTA_SHIMMER_BAND
+            s_pos = -bw + u * (w + 2.0 * bw)
+            stops = [0.0, 0.25, 0.5, 0.75, 1.0]
+            prof = [1.0, 0.879, 0.5625, 0.191, 0.0]
+            q1 = np.clip(np.abs(a["coords"] - s_pos) / bw, 0.0, 1.0)
+            band = np.interp(q1.ravel(), stops, prof).reshape(q1.shape)
+            sb = self._CTA_SHIMMER_STREAK
+            q2 = np.clip(np.abs(a["coords"] - s_pos - self._CTA_SHIMMER_OFFSET) / sb, 0.0, 1.0)
+            streak = np.interp(q2.ravel(), stops, prof).reshape(q2.shape)
+            inten = (np.clip((0.62 * band + 0.42 * streak) * env, 0.0, 1.0) * 0.62)[..., None].astype(np.float32)
+            sh_col = np.array([255, 247, 218], dtype=np.float32)
+            lit = lit * (1.0 - inten) + sh_col * inten
+        body = Image.fromarray(np.clip(lit, 0.0, 255.0).astype(np.uint8), "RGB").convert("RGBA")
+        body.putalpha(a["mask"])
+        overlay.alpha_composite(body, (pad, pad))
+        # 3) 금테 — 맥박에 따라 두께·광채가 커진다
+        k = st["pulse"]
+        bcol = hex_rgba(self.theme.color("cta_border", "#FFD98F"))
+        lcol = hex_rgba(self.theme.color("gold_light", "#FFE9B4"))
+        mix = tuple(int(round(bcol[i] + (lcol[i] - bcol[i]) * (0.65 * k))) for i in range(3)) + (255,)
+        bwid = 3 + int(round(1.2 * k))
+        edge = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        ed = ImageDraw.Draw(edge)
+        ed.rounded_rectangle((0, 0, w - 1, h - 1), radius=a["radius"], outline=mix, width=bwid)
+        ed.rounded_rectangle((5, 5, w - 6, h - 6), radius=max(2, a["radius"] - 4), outline=(255, 236, 186, int(70 + 150 * k)), width=1)
+        overlay.alpha_composite(edge, (pad, pad))
+        # 4) 문구(흰색 + 금색 강조)
+        overlay.alpha_composite(a["text_layers"][lvl], (pad, pad))
+        # 5) 왼쪽 톡! 톡! 손가락 + 하트 버튼, 오른쪽 까닥까닥 복주머니
+        self._draw_cta_tap_gadget(overlay, pad + int(round(50 * a["gscale"])), pad + h // 2, a["gscale"], st)
+        pouch = a["pouch"]
+        rot = pouch.rotate(-st["wobble"], resample=Image.BICUBIC, center=(pouch.width // 2, pouch.height // 2))
+        overlay.alpha_composite(rot, (pad + w - a["pouch_off"] - pouch.width // 2, pad + h // 2 - pouch.height // 2))
+        return overlay, (L.cta_left - pad, L.cta_top - pad)
+
+    def _paste_cta_banner(self, frame: Image.Image, t: float) -> Image.Image:
+        """RGB 프레임 위에 시각 t의 하단 CTA 배너를 합성해 돌려준다."""
+        overlay, pos = self._cta_banner_overlay(t)
+        frame.paste(overlay, pos, overlay)
+        return frame
     def _footer_texts(self) -> tuple[str, str, str]:
-        cta_text = str(self.theme.get("content.cta_text", "내 띠 찾으면 두 번 눌러 복 받아 가세요 ♥"))
+        cta_text = str(self.theme.get("content.cta_text", "내 띠 찾으면 두 번 톡톡! 복 받아 가세요 ♥"))
         emphasis = str(self.theme.get("content.cta_emphasis", ""))
         notice = str(self.theme.get("content.notice_text", "오늘과 내 띠의 전통 풀이 · 출생년도는 입춘 이후 기준"))
         return cta_text, emphasis, notice
@@ -1006,8 +1244,7 @@ class SceneRenderer:
             d = ImageDraw.Draw(canvas)
         cta_text, emphasis, notice = self._footer_texts()
         self._draw_notice(canvas, d, notice)
-        # 하단 붉은 참여 유도 배너는 하이라이트 중에도 그대로 고정한다.
-        self._draw_cta_banner(canvas, d, L.cta_top, L.cta_h, L.cta_left, L.cta_right, cta_text, emphasis, font_size=30, pouch=True)
+        # 하단 참여 유도 배너는 매 프레임 frame_at()에서 애니메이션 레이어로 합성한다(항상 고정 표시).
         self.board_base = canvas.convert("RGB")
         return self.board_base
 
@@ -1289,8 +1526,8 @@ class SceneRenderer:
 
     # ---- 공개 렌더 메서드 --------------------------------------------------- #
     def render_base(self) -> Image.Image:
-        """정지 표 1장(하이라이트 없음)을 RGB 이미지로 반환."""
-        return self.board_base.copy()
+        """정지 표 1장(하이라이트 없음)을 RGB 이미지로 반환 — 하단 배너는 대표 시각 컷으로 합성."""
+        return self._paste_cta_banner(self.board_base.copy(), self._CTA_PREVIEW_T)
 
     def render_board_frame(self, row_index: int, intensity: float) -> Image.Image:
         im = self.board_base.copy()
@@ -1316,7 +1553,7 @@ class SceneRenderer:
             if xf > 0 and remain_in < xf:
                 a = smoothstep(1 - remain_in / xf)
                 frame = Image.blend(frame, self.board_base, a)
-            return frame
+            return self._paste_cta_banner(frame, t)
 
         if t < intro + board - 1e-9:
             tb = t - intro
@@ -1333,9 +1570,9 @@ class SceneRenderer:
             if xf > 0 and remain_board < xf:
                 a = smoothstep(1 - remain_board / xf)
                 frame = Image.blend(frame, self.outro_frame, a)
-            return frame
+            return self._paste_cta_banner(frame, t)
 
-        return self.outro_frame
+        return self._paste_cta_banner(self.outro_frame.copy(), t)
 
     def iter_frames(self) -> Iterator[Image.Image]:
         for i in range(self.total_frames):
