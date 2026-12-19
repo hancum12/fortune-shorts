@@ -146,7 +146,8 @@
   .dock-head{display:flex; align-items:center; gap:6px; font-size:11.5px; font-weight:800; color:var(--muted);}
   .dock-head .step-num{width:20px; height:20px; font-size:11px;}
   .dock-row{display:grid; grid-template-columns:1fr 1fr; gap:6px;}
-  .dock-row .btn{font-size:12.5px; padding:10px 6px; font-weight:800; white-space:normal; text-align:center;}
+  .dock-row .btn{font-size:12.5px; padding:10px 6px; font-weight:800; white-space:normal; text-align:center; word-break:keep-all;}
+  @media(max-width:420px){ .dock-row .btn{font-size:11px; padding:10px 4px; gap:3px;} }
   .video-panel{border:1px solid #6b4a3a; background:linear-gradient(160deg,#2f1e2c,#1f1a24); border-radius:12px; padding:8px 10px; max-height:42vh; overflow:auto;}
   .video-panel .progress{height:12px;}
   .video-hint{font-size:11.5px; color:var(--gold2); margin-top:4px; line-height:1.45;}
