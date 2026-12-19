@@ -3387,6 +3387,11 @@ async function loadDailyNarration(dateStr, opts={}){
   narState.dailyBuffer = null; narState.dailyDuration = 0; narState.source = '';
   narState.pending = true;
   refreshNarrationStatus();
+  // 브라우저가 첫 사용자 제스처 전에는 오디오 디코드를 미루는 경우가 있어, 2.5초 뒤에도 준비 중이면 안내를 바꾼다.
+  const slowHint = setTimeout(() => {
+    if (!isLatest() || narState.status !== 'loading') return;
+    setNarrationStatus('🔊 화면을 한 번 누르면 오늘의 일진 해설 음성을 준비합니다…');
+  }, 2500);
   const watchdog = setTimeout(() => {
     if (!isLatest() || narState.status !== 'loading') return;
     narState.status = 'fallback';
@@ -3430,12 +3435,24 @@ async function loadDailyNarration(dateStr, opts={}){
     narState.message = '오늘의 일진 해설 음성을 준비하지 못했습니다 — 기본 안내 멘트로 대신합니다.';
   } finally {
     clearTimeout(watchdog);
+    clearTimeout(slowHint);
     if (isLatest()){
       narState.pending = false;
       refreshNarrationStatus();
     }
   }
 }
+/* 첫 사용자 제스처에서 오디오를 깨우고, 아직 준비되지 않았으면 다시 받아온다. */
+function primeAudioOnGesture(){
+  const actx = ensureAudioCtx();
+  if (actx && actx.state === 'suspended'){ try { actx.resume(); } catch(e){} }
+  const dctx = ensureDecodeCtx();
+  if (dctx && dctx.state === 'suspended'){ try { dctx.resume(); } catch(e){} }
+  if (narState.status !== 'ready' && !narState.pending){
+    loadDailyNarration(state.date, { force: true });
+  }
+}
+['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, primeAudioOnGesture, { passive: true }));
 function playNarrationPreview(){
   if (!narState.dailyBuffer){
     toast('아직 미리 들을 일진 해설 음성이 없어요 — 🔄 음성 다시 받기를 눌러 보세요');
