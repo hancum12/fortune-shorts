@@ -3105,7 +3105,8 @@ function buildLongformCopyText(){
   if (!LFC) return '';
   const pack = LFC.normalizePack(buildLongformHandoffObj(), state.date);
   const chapters = LFC.buildChapters(pack);
-  return LFC.buildFullScriptText(pack, chapters, chapters.map(() => 15));
+  const durations = chapters.map(c => Math.max(15, Math.ceil(LFC.scriptReadSeconds(c.narration) + 1.5)));
+  return LFC.buildFullScriptText(pack, chapters, durations);
 }
 async function copyLongformScript(){
   if (!window.LongformCore){ toast('롱폼 코어를 불러오지 못했어요 — 새로고침 후 다시 시도해 주세요'); return; }
