@@ -271,10 +271,13 @@
       luckyFoods: ['나물 비빔밥', '시금치 된장국', '녹차', '키위'],
       foodEn: 'green tea and a bowl of herb rice',
       foodPhrase: '녹차 한 잔',
+      foodPhraseEn: 'green tea',
       luckyNumber: '3 · 8',
       avoidTalk: '"그건 절대 안 돼요"처럼 단정해서 자르는 말',
       avoidAction: '밤늦게까지 뒤척이며 큰 결정을 내리기',
       luckyItem: '작은 화분이나 초록색 손수건',
+      luckyColorEn: 'emerald green and fresh leaf green',
+      luckyItemEn: 'a small potted plant',
       oneLiner: '초록빛을 곁에 두고, 오늘 할 일 하나만 가볍게 새로 시작해 보세요.',
       artGlow: 'fresh emerald green',
     },
@@ -283,10 +286,13 @@
       luckyFoods: ['호박죽', '생강차', '구운 고구마', '대추차'],
       foodEn: 'warm ginger tea and pumpkin porridge',
       foodPhrase: '생강차 한 잔',
+      foodPhraseEn: 'warm ginger tea',
       luckyNumber: '2 · 7',
       avoidTalk: '"왜 이제야 말해?"처럼 감정을 그대로 쏟아내는 말',
       avoidAction: '충동적으로 지르는 결제나 늦은 밤 야식',
       luckyItem: '따뜻한 차 한 잔이나 작은 조명',
+      luckyColorEn: 'warm orange and soft peach',
+      luckyItemEn: 'a small warm lamp',
       oneLiner: '따뜻한 차 한 잔으로 마음의 온도를 먼저 올려 보세요.',
       artGlow: 'warm amber-orange',
     },
@@ -295,10 +301,13 @@
       luckyFoods: ['누룽지', '단호박죽', '찹쌀떡', '미역국'],
       foodEn: 'roasted rice tea and sweet pumpkin porridge',
       foodPhrase: '누룽지 한 그릇',
+      foodPhraseEn: 'roasted rice tea',
       luckyNumber: '5 · 0',
       avoidTalk: '"다 내가 알아서 할게"처럼 혼자 다 떠안는 말',
       avoidAction: '끼니를 거르거나 중요한 결정을 서두르기',
       luckyItem: '노란색 메모지나 작은 손수건',
+      luckyColorEn: 'golden yellow and warm ochre',
+      luckyItemEn: 'a yellow memo note',
       oneLiner: '따뜻한 밥 한 끼를 천천히 챙겨 먹고, 중심을 잡아 보세요.',
       artGlow: 'golden honey',
     },
@@ -307,10 +316,13 @@
       luckyFoods: ['배', '도라지 무침', '맑은 무국', '흰쌀밥'],
       foodEn: 'sliced Korean pear and clear radish soup',
       foodPhrase: '배 한 조각',
+      foodPhraseEn: 'sliced Korean pear',
       luckyNumber: '4 · 9',
       avoidTalk: '날카롭게 틀린 점을 짚고 따지는 말',
       avoidAction: '뒤죽박죽인 책상·서류를 그대로 두기',
       luckyItem: '깔끔한 흰 손수건이나 금속 시계',
+      luckyColorEn: 'clean white and soft silver',
+      luckyItemEn: 'a neat white handkerchief',
       oneLiner: '책상 위를 세 가지만 남기고 정리하면 머리가 맑아져요.',
       artGlow: 'cool silver-blue',
     },
@@ -319,10 +331,13 @@
       luckyFoods: ['미역국', '조개탕', '생선구이', '보리차'],
       foodEn: 'warm seaweed soup and barley tea',
       foodPhrase: '보리차 한 잔',
+      foodPhraseEn: 'barley tea',
       luckyNumber: '1 · 6',
       avoidTalk: '"어차피 안 될 거야" 같은 부정적인 말을 먼저 던지기',
       avoidAction: '밤새 생각만 쌓아 두고 잠들지 못하기',
       luckyItem: '파란 펜이나 작은 물병',
+      luckyColorEn: 'deep blue and calm navy',
+      luckyItemEn: 'a small blue water bottle',
       oneLiner: '물 한 잔을 천천히 마시며, 생각을 종이에 적어 흘려보내 보세요.',
       artGlow: 'deep calm blue',
     },
@@ -336,10 +351,13 @@
       luckyFoods: base.luckyFoods,
       foodEn: base.foodEn,
       foodPhrase: base.foodPhrase,
+      foodPhraseEn: base.foodPhraseEn || 'warm tea',
       luckyNumber: base.luckyNumber,
       avoidTalk: base.avoidTalk,
       avoidAction: base.avoidAction,
       luckyItem: base.luckyItem,
+      luckyColorEn: base.luckyColorEn || 'warm golden',
+      luckyItemEn: base.luckyItemEn || 'a small lucky charm',
       oneLiner: base.oneLiner,
       artGlow: base.artGlow,
       // 화면 표시용 요약
@@ -424,7 +442,12 @@
   }
 
   /* =====================================================================
-     5. 《심리를 부탁해》 스타일 4장 스토리텔링 대본 + 장면 프롬프트
+     5. 《심리를 부탁해》 스타일 8장(약 10분) 스토리텔링 대본 + 장면 프롬프트
+        1장 오프닝·일진/오행 총평 → 2장 조심 띠 ①(일상 실수·감정 다스리기)
+        → 3장 조심 띠 ②(피싱·충동 소비·음식으로 달래기) → 4장 개운 음식·색깔·행운 포인트
+        → 5장 대길 띠 ①(용기·만남) → 6장 대길 띠 ②(협업·성과)
+        → 7장 무난한 띠들 마음가짐 → 8장 12띠 핵심 요약 & 따뜻한 마무리
+     각 장면 프롬프트는 사람이 등장하는 2D 따뜻한 한국 애니메이션 스타일.
      ===================================================================== */
   const SCRIPT_READ_CPS = 7.8;
   function scriptReadSeconds(text) {
@@ -435,6 +458,25 @@
   const sentence = s => { const t = String(s || '').trim(); return t ? (/[.!?。]$/.test(t) ? t : t + '.') : ''; };
   const shortName = name => String(name || '').replace(/띠$/, '');
   const clampText = (s, max) => { s = String(s || ''); return s.length > max ? s.slice(0, max - 1) + '…' : s; };
+  const CART_STYLE = '2D warm Korean animated film style, expressive character storytelling, no text, no watermark, 16:9';
+  const storyPrompt = body => `${body}, ${CART_STYLE}`;
+
+  const ELEMENT_STORY = {
+    wood: '나무는 뿌리를 내리고 위로 쑥쑥 자라는 기운이에요. 작은 씨앗이 싹을 틔우듯, 오늘은 시작해 본 일이 조금씩 자리를 잡는 날입니다.',
+    fire: '불은 마음을 따뜻하게 데우고 사람과 사람 사이를 환하게 밝혀 주는 기운이에요. 가슴 한쪽이 데워지면 말투도 표정도 한결 부드러워지는 날이죠.',
+    earth: '흙은 모든 것을 품고 든든하게 받쳐 주는 기운이에요. 서두르지 않아도 중심이 단단하게 잡히고, 가까운 사람이 더 소중하게 느껴지는 날입니다.',
+    metal: '쇠는 단단하고 반듯하게 매듭지어 주는 기운이에요. 어지러운 것을 깔끔하게 정리하면 길이 반짝하고 드러나는 날입니다.',
+    water: '물은 낮은 곳으로 흐르며 막힌 곳을 부드럽게 뚫는 기운이에요. 생각이 맑게 흐르고 마음이 한결 가벼워지는 날입니다.',
+  };
+  function splitHalves(rows) {
+    if (!rows || !rows.length) return [[], []];
+    if (rows.length === 1) return [rows, []];
+    const mid = Math.ceil(rows.length / 2);
+    return [rows.slice(0, mid), rows.slice(mid)];
+  }
+  function rowsFortuneLines(rows) {
+    return rows.map(r => `${r.name}는 오늘 ${stripEnd(r.line1)}. ${sentence(r.line2)}`).join(' ');
+  }
 
   function buildChapters(pack) {
     const g = pack.ganji;
@@ -445,77 +487,161 @@
     const grp = groupRows(pack);
     const cautionNames = grp.caution.map(r => r.name);
     const greatNames = grp.great.map(r => r.name);
+    const neutralNames = grp.neutral.map(r => r.name);
     const cautionShort = grp.caution.map(r => shortName(r.name));
     const greatShort = grp.great.map(r => shortName(r.name));
     const spoken = ELEMENT_SPOKEN[g.element] || '좋은 기운이 도는';
     const tip = sentence(pack.daily_tip || buildDailyTip(pack.date));
+    const elementStory = ELEMENT_STORY[g.element] || ELEMENT_STORY.fire;
+    const [cautionA, cautionB] = splitHalves(grp.caution);
+    const [greatA, greatB] = splitHalves(grp.great);
 
     /* ── 1장: 오프닝 & 오늘의 일진·오행 총평 ── */
     const ch1 = {
-      id: 'ch1', index: 0, badge: '1장 · 오늘의 기운',
+      id: 'ch1', index: 0, badge: '1장 · 오프닝',
       title: `1장 · ${m}월 ${d}일 ${wd}요일, 오늘의 기운`,
       subtitle: `${dateLabel} · ${g.name}(${g.hanja})일\n${g.elementKo}(${g.elementHanja}) ${g.elementName} 기운 · ${g.animal}의 날`,
-      narration: `안녕하세요, 운세복주머니입니다. ${dateLabel}, 오늘은 ${g.name}일이에요. ${spoken} ${g.animal}의 날이죠. ${tip} 그럼 오늘의 열두 띠 이야기, 천천히 함께 시작해 볼게요.`,
-      prompt: `Cozy hanok window with soft winter morning sunlight, a steaming cup of tea on a warm wooden table, a small brass teapot and a folded letter, ${op.artGlow} tones in the gentle light, quiet storytelling atmosphere, 16:9 cinematic photography, photorealistic, shallow depth of field, no text, no watermark`,
+      narration: `안녕하세요, 운세복주머니입니다. 오늘도 따뜻한 이야기로 찾아왔어요. ${dateLabel}, 오늘은 ${g.name}(${g.hanja})일입니다. ${spoken} ${g.animal}의 날이죠. ${elementStory} 하루의 시작에 오늘의 기운을 살짝 얹어 보면, 평범한 일상도 조금 더 다정하게 느껴질 거예요. ${tip} 오늘은 열두 띠의 이야기를 여덟 편의 짧은 동화처럼 준비했어요. 먼저 오늘 조심해야 할 띠들의 이야기로 시작해서, 개운 음식과 색깔, 행운의 숫자까지 알려 드리고요. 그다음에는 기운이 활짝 열리는 대길의 띠들, 그리고 잔잔하게 흘러가는 무난한 띠들을 차례대로 만나 볼게요. 잠시 숨을 고르고, 편안한 마음으로 끝까지 함께해 주세요.`,
+      prompt: storyPrompt(`A warm Korean woman in her forties opening the curtains of a cozy apartment on a winter morning, smiling softly beside a wooden table with ${op.foodPhraseEn} and ${op.luckyItemEn}, ${op.luckyColorEn} accents in the room, floating soft ${op.artGlow} light motes`),
     };
 
-    /* ── 2장: 오늘 '조심' 띠 이야기 & 개운법 ── */
+    /* ── 2장: 조심할 띠 ① — 일상 실수·감정 다스리기 ── */
     let ch2;
     if (grp.caution.length) {
-      const first = grp.caution[0], second = grp.caution[1];
+      const names = cautionA.map(r => r.name);
+      const others = cautionB.length ? ` ${cautionB.map(r => r.name).join(', ')} 이야기는 다음 장에서 이어서 할게요.` : '';
       ch2 = {
-        id: 'ch2', index: 1, badge: '2장 · 조심 띠 & 개운법',
-        title: `2장 · 오늘 조심할 띠 — ${cautionNames.join('·')}`,
-        subtitle: `오늘 조심할 띠: ${cautionShort.join(' · ')}\n행운 색 ${op.luckyColor.name} · 추천 음식 ${op.luckyFoods[0]}`,
-        narration: `오늘은 ${cautionNames.join(', ')}가 한 박자 마음을 살펴야 해요. ${first.name}는 ${stripEnd(first.line1)}. ${first.line2}. ${second ? `또 ${second.name}는 ${stripEnd(second.line1)}. ` : ''}아침에 서둘러 나가다 약속 시간을 착각하거나, 짧은 문자 한 줄에 괜히 서운해질 수 있거든요. 이럴 땐 답장을 한 박자 늦게 보내고, ${op.foodPhrase}을 곁들여 마음을 데워 보세요. 오늘의 행운 색은 ${op.luckyColor.name}이에요.`,
-        prompt: `Quiet warm kitchen in the morning, a person pausing to enjoy ${op.foodEn} beside a sunlit window, smartphone face down on the wooden table, calm and reassuring mood, ${op.artGlow} accents, cozy Korean apartment, 16:9 cinematic photography, photorealistic, no text, no watermark`,
+        id: 'ch2', index: 1, badge: '2장 · 조심 띠 ①',
+        title: `2장 · 조심할 띠 ① — ${clampText(names.join('·'), 18)} · 일상 실수·마음 다스리기`,
+        subtitle: `오늘 조심할 띠: ${cautionNames.join(' · ')}\n${clampText(stripEnd(cautionA[0].line1), 22)} — 서두르면 실수가 생겨요`,
+        narration: `자, 그럼 오늘의 첫 번째 이야기부터 시작해 볼까요. 오늘은 ${cautionNames.join(', ')}가 한 박자 마음을 살펴야 하는 날이에요. 그중에서 먼저 ${names.join(', ')} 이야기를 해 볼게요. ${rowsFortuneLines(cautionA)} 그래서 오늘 이 띠들은 아침부터 조금 서두르다가 작은 실수를 할 수 있어요. 약속 시간을 착각해서 허둥지둥 나가거나, 손에 든 커피를 쏟거나, 우산을 두고 내리는 일이 생길 수 있거든요. 운전하다가 신호를 놓치거나, 급하게 먹다가 속이 불편해지거나, 하루 종일 누군가의 말 한마디에 마음이 무거워질 수도 있고요. 또 짧은 문자 한 줄이 차갑게 느껴져서 괜히 서운해지고, 그 서운함을 말로 잘못 꺼내다가 다툼이 되기도 해요. 그럴 때일수록 답장은 한 박자 늦게 보내고, 말끝에 미소를 한 번 붙여 주세요. 숨을 길게 쉬고, 나가기 전에 지갑과 휴대폰, 약속 시간을 한 번 더 확인하면 실수는 대부분 막을 수 있어요. 점심 뒤에는 십 분이라도 눈을 붙이고, 커피 대신 따뜻한 물을 자주 마셔 주세요. 오늘의 조심은 겁을 내라는 뜻이 아니라, 내 마음을 한 번 더 살피라는 다정한 신호니까요. 서두르지 않는 것만으로도 이 띠들의 하루는 충분히 반듯하게 흘러갈 거예요.${others}`,
+        prompt: storyPrompt(`A young Korean office worker hurrying across a busy city crosswalk on a morning, checking the time on a smartphone with a slightly worried brow, a takeaway cup of ${op.foodPhraseEn} wobbling in the other hand, a ${op.luckyColorEn} scarf fluttering in the breeze, soft ${op.artGlow} morning sunlight`),
       };
     } else {
       ch2 = {
         id: 'ch2', index: 1, badge: '2장 · 마음 다스리기',
-        title: '2장 · 오늘은 흔들림 없이 잔잔한 날',
+        title: '2장 · 오늘은 흔들림 없는 잔잔한 날',
         subtitle: `오늘은 조심 등급 띠가 없어요\n그래도 한 박자 여유는 챙겨요`,
-        narration: `오늘은 유독 조심해야 할 띠가 없을 만큼 잔잔한 기운이 흐르는 날이에요. 그래도 마음이 살짝 예민해질 수 있으니, 대답을 한 박자 늦추고 ${op.foodPhrase}을 곁들여 마음을 데워 보세요. 오늘의 행운 색은 ${op.luckyColor.name}이에요.`,
-        prompt: `Calm Korean kitchen at a quiet morning, ${op.foodEn} on a wooden table, soft sunlight through the window, peaceful and steady mood, ${op.artGlow} accents, 16:9 cinematic photography, photorealistic, no text, no watermark`,
+        narration: `자, 그럼 오늘의 첫 번째 이야기부터 시작해 볼까요. 오늘은 유독 조심해야 할 띠가 없을 만큼 잔잔한 기운이 흐르는 날이에요. 그래도 누구에게나 서두르다 작은 실수를 하는 날은 있지요. 약속 시간을 착각해서 허둥지둥 나가거나, 손에 든 커피를 쏟거나, 짧은 문자 한 줄에 괜히 서운해질 수 있어요. 운전하다가 신호를 놓치거나 급하게 먹다가 속이 불편해질 수도 있고요. 그럴 때일수록 답장은 한 박자 늦게 보내고, 말끝에 미소를 한 번 붙여 주세요. 숨을 길게 쉬고, 나가기 전에 지갑과 휴대폰, 약속 시간을 한 번 더 확인해 보세요. 점심 뒤에는 십 분이라도 눈을 붙이고, 따뜻한 물을 자주 마셔 주세요. 오늘의 잔잔한 기운은 내 마음을 한 번 더 살펴보라는 다정한 신호니까요.`,
+        prompt: storyPrompt(`A calm Korean woman breathing deeply by her apartment window on a sunny morning, smartphone face down on the table and a cup of ${op.foodEn} in her hands, wearing a ${op.luckyColorEn} cardigan, soft ${op.artGlow} light filling the room`),
       };
     }
 
-    /* ── 3장: 오늘 '대길' 띠 이야기 & 기회 잡는 법 ── */
+    /* ── 3장: 조심할 띠 ② — 피싱·충동 소비·음식으로 달래기 ── */
     let ch3;
-    if (grp.great.length) {
-      const gf = grp.great[0], gs = grp.great[1];
+    if (grp.caution.length) {
+      const rows = cautionB.length ? cautionB : cautionA;
+      const names = rows.map(r => r.name);
+      const lead = cautionB.length ? `이제 ${names.join(', ')} 이야기를 이어서 해 볼게요.` : `다시 한 번 ${names.join(', ')} 이야기를 더 해 볼게요.`;
       ch3 = {
-        id: 'ch3', index: 2, badge: '3장 · 대길 띠 & 기회',
-        title: `3장 · 오늘 대길 띠 — ${greatNames.join('·')}`,
-        subtitle: `오늘 대길: ${greatShort.join(' · ')}\n${clampText(stripEnd(gf.line2), 26)} — 작은 용기가 복을 불러요`,
-        narration: `반대로 오늘 기운이 활짝 열리는 띠도 있어요. 바로 ${greatNames.join(', ')}예요. ${gf.name}는 ${stripEnd(gf.line1)}. ${gf.line2}. ${gs ? `또 ${gs.name}는 ${stripEnd(gs.line1)}. ` : ''}미뤄 두었던 연락을 먼저 건네거나, 점심시간에 동료에게 따뜻한 한마디를 건네는 작은 용기가 오늘의 복을 키워 줘요. 기회가 보이면 한 박자만 더 앞으로 나서 보세요.`,
-        prompt: `Bright afternoon street in Seoul, two friends smiling and greeting each other with takeaway coffee cups, warm sunlight and ${op.artGlow} accents, tiny golden sparkles in the air, hopeful storytelling mood, 16:9 cinematic photography, photorealistic, no text, no watermark`,
+        id: 'ch3', index: 2, badge: '3장 · 조심 띠 ②',
+        title: `3장 · 조심할 띠 ② — ${clampText(names.join('·'), 18)} · 피싱·충동 소비와 달래기`,
+        subtitle: `오늘 조심할 띠: ${cautionNames.join(' · ')}\n낯선 연락·충동 결제 조심 — ${op.foodPhrase}으로 달래요`,
+        narration: `${lead} ${rowsFortuneLines(rows)} 오늘 이 띠들은 특히 낯선 연락이나 반짝이는 할인 문구에 마음이 흔들리기 쉬워요. 모르는 번호로 카드가 정지되었다거나 택배가 보류 중이라는 문자가 오면, 절대 링크를 누르지 말고 공식 앱이나 공식 번호로 직접 확인해 주세요. 요즘은 문자 속에 인터넷 주소가 길게 붙어 있는 경우가 많잖아요. 조금이라도 이상하면 누르지 말고, 가족이나 지인에게 이런 문자가 왔다고 물어보는 것만으로도 안전해요. 충동 결제를 막는 작은 습관도 알려 드릴게요. 결제 버튼을 누르기 전에 세 번 숨을 쉬고, 일단 장바구니나 위시리스트에만 넣어 두세요. 밤늦게 쇼핑몰을 들여다보다가 필요 없는 물건을 결제하고 싶어질 때도 있는데, 장바구니에 담아 두고 하루만 자고 결정해도 늦지 않아요. 마음이 어수선할 땐 핸드폰을 잠시 내려놓고, 오늘의 개운 음식인 ${op.foodPhrase}을 따뜻하게 데워 드셔 보세요. 한 모금, 한 모금 천천히 마시다 보면 흔들리던 마음이 조금씩 가라앉고, 괜한 지출과 괜한 걱정을 함께 막을 수 있어요. 오늘의 행운 색인 ${op.luckyColor.name} 소품을 손 닿는 곳에 두는 것도 좋아요. 행운의 숫자 ${op.luckyNumber}을 떠올리며 오늘만큼은 지갑을 천천히 열어 보세요.`,
+        prompt: storyPrompt(`A Korean woman in her thirties at a warm kitchen table at night, frowning at a suspicious phishing message on her smartphone and raising one hand to stop, a steaming cup of ${op.foodPhraseEn} and a ${op.luckyColorEn} kitchen towel beside her, warm amber lamp light in a cozy Korean home`),
       };
     } else {
       ch3 = {
-        id: 'ch3', index: 2, badge: '3장 · 작은 기회 잡기',
-        title: '3장 · 오늘의 작은 기회를 잡는 법',
-        subtitle: `오늘은 대길 띠가 따로 없어요\n평범한 하루 속 작은 기회를 봐요`,
-        narration: `오늘은 유독 대길 등급이 붙은 띠는 없지만, 평범한 하루 속에도 작은 기회는 숨어 있어요. 행운의 숫자 ${op.luckyNumber}을 떠올리거나 ${op.luckyItem}을 챙겨 보고, 미뤄 둔 연락 하나를 먼저 건네 보세요. 작은 용기가 복을 불러옵니다.`,
-        prompt: `Warm afternoon street in Seoul, a person smiling while sending a message on the phone outside a small cafe, ${op.artGlow} accents, subtle hopeful light, 16:9 cinematic photography, photorealistic, no text, no watermark`,
+        id: 'ch3', index: 2, badge: '3장 · 현명한 소비',
+        title: '3장 · 오늘은 낯선 연락과 충동 결제를 조심',
+        subtitle: `조심할 띠는 없지만 마음의 빈틈은 챙겨요\n${op.foodPhrase} 한 잔으로 마음을 달래요`,
+        narration: `오늘은 유독 조심해야 할 띠는 없지만, 누구에게나 낯선 연락이나 반짝이는 할인 문구에 마음이 흔들리는 순간은 있어요. 모르는 번호로 카드가 정지되었다거나 택배가 보류 중이라는 문자가 오면, 절대 링크를 누르지 말고 공식 앱이나 공식 번호로 직접 확인해 주세요. 밤늦게 쇼핑몰을 들여다보다가 필요 없는 물건을 결제하고 싶어질 때도 있는데, 장바구니에 담아 두고 하루만 자고 결정해도 늦지 않아요. 마음이 어수선할 땐 핸드폰을 잠시 내려놓고, 오늘의 개운 음식인 ${op.foodPhrase}을 따뜻하게 데워 드셔 보세요. 한 모금, 한 모금 천천히 마시다 보면 흔들리던 마음이 조금씩 가라앉아요. 오늘의 행운 색인 ${op.luckyColor.name} 소품을 손 닿는 곳에 두는 것도 좋아요. 행운의 숫자 ${op.luckyNumber}을 떠올리며 오늘만큼은 지갑을 천천히 열어 보세요.`,
+        prompt: storyPrompt(`A Korean woman in her thirties at a warm kitchen table at night, frowning at a suspicious phishing message on her smartphone and raising one hand to stop, a steaming cup of ${op.foodPhraseEn} and a ${op.luckyColorEn} kitchen towel beside her, warm amber lamp light in a cozy Korean home`),
       };
     }
 
-    /* ── 4장: 12띠 전체 핵심 요약 & 따뜻한 마무리 ── */
+    /* ── 4장: 오늘의 개운 음식·색깔·행운 포인트 ── */
+    const ch4 = {
+      id: 'ch4', index: 3, badge: '4장 · 개운 포인트',
+      title: '4장 · 오늘의 개운 음식·색깔·행운 포인트',
+      subtitle: `행운의 색 ${op.luckyColor.name} · 음식 ${op.luckyFoods.slice(0, 2).join('·')}\n행운의 숫자 ${op.luckyNumber} · 아이템 ${clampText(op.luckyItem, 16)}`,
+      narration: `오늘의 이야기 가운데에서 잠깐, 작은 행운을 챙겨 갈 수 있는 시간을 가져 볼게요. 오늘의 행운의 색은 ${op.luckyColor.name}이에요. ${sentence(op.luckyColor.desc)} 목도리나 손수건, 머그컵 같은 작은 소품 하나만 곁에 두어도 기분이 한결 환해져요. 오늘 추천하는 음식은 ${op.luckyFoods.join(', ')} 등이 있어요. 그중 ${op.luckyFoods[0]} 한 그릇이면 속도 마음도 포근해지는 날이죠. ${op.luckyFoods[1] ? op.luckyFoods[1] + ' 같은 따뜻한 차 한 잔을 곁들여도 좋아요. ' : ''}가족과 함께 나눠 먹으면 더 좋은 기운이 돌아요. 행운의 숫자는 ${op.luckyNumber}이에요. 전화번호나 시간, 사진 속 번호에서 우연히 눈에 들어오면 작은 미소를 지어 보세요. 오늘 작은 선택을 할 때 은근히 용기를 주는 숫자이기도 해요. 오늘 개운을 부르는 아이템은 ${op.luckyItem}이고요. 가방이나 책상 위에 두면 마음이 한결 든든해져요. 한 가지 더, 오늘은 피해야 할 말이 하나 있어요. ${sentence(op.avoidTalk)} 그리고 피해야 할 행동도 있어요. ${sentence(op.avoidAction)} 이 두 가지만 한 박자 참아 보세요. 정리하면, ${sentence(op.oneLiner)} 오늘 하루 작은 행운을 여러분 곁에 두고 가길 바랄게요.`,
+      prompt: storyPrompt(`A smiling Korean mother in her fifties in a bright kitchen, wearing a cardigan in ${op.luckyColorEn} and cooking ${op.foodEn}, fresh ingredients on a wooden counter and ${op.luckyItemEn} on the windowsill, sunlight with ${op.artGlow} tones`),
+    };
+
+    /* ── 5장: 대길 띠 ① — 용기·만남 에피소드 ── */
+    let ch5;
+    if (grp.great.length) {
+      const rows = greatA;
+      const names = rows.map(r => r.name);
+      const others = greatB.length ? ` 이어서 ${greatB.map(r => r.name).join(', ')} 이야기도 다음 장에서 만나요.` : '';
+      ch5 = {
+        id: 'ch5', index: 4, badge: '5장 · 대길 띠 ①',
+        title: `5장 · 대길 띠 ① — ${clampText(names.join('·'), 18)} · 용기와 만남`,
+        subtitle: `오늘 대길: ${greatNames.join(' · ')}\n${clampText(stripEnd(rows[0].line2), 22)} — 작은 용기가 복을 불러요`,
+        narration: `이번에는 기운이 활짝 열리는 띠들을 만나 볼게요. 오늘 대길의 기운을 받는 띠는 ${greatNames.join(', ')}예요. 그중에서 먼저 ${names.join(', ')} 이야기예요. ${rowsFortuneLines(rows)} 이 띠들은 오늘 한 번 더 용기를 내 보면 좋은 일이 생겨요. 오래 연락이 없었던 친구에게 잘 지내냐고 먼저 문자를 보내거나, 카페에서 마주친 동네 이웃에게 먼저 웃으며 인사를 건네 보세요. 회의 시간에 손을 들고 작은 의견을 한 줄 덧붙이는 것도 좋은 용기예요. 길에서 반가운 얼굴을 만나거나, 오랜만에 연락한 친구와 금방 예전처럼 이야기가 통해서 마음이 따뜻해질 수 있어요. 먼저 건넨 인사 한마디가 오늘의 귀인을 부르는 씨앗이 돼요. 오늘의 행운의 색인 ${op.luckyColor.name} 소품을 하나 챙기면 그 용기가 한결 부드럽게 나올 거예요. 반가운 만남은 어느새 귀인처럼 여러분 편으로 와 줄 거고요. 자신감이 살짝 올라오는 만큼 주변을 한 번 더 살핀다면 더 바람직해요. 먼저 건넨 만큼 돌아오는 기운이 좋으니 기대해 보세요. 작은 용기 하나가 오늘의 복을 살짝 키워 줍니다.${others}`,
+        prompt: storyPrompt(`Two old friends meeting on a bright Seoul street in the afternoon, a Korean man in his forties waving warmly with a ${op.luckyColorEn} scarf and offering a takeaway cup of ${op.foodEn}, golden sparkles floating in the air, happy reunion mood`),
+      };
+    } else {
+      ch5 = {
+        id: 'ch5', index: 4, badge: '5장 · 작은 용기',
+        title: '5장 · 오늘의 작은 용기를 내 보는 날',
+        subtitle: `오늘은 대길 띠가 따로 없어요\n평범한 하루 속 작은 용기를 봐요`,
+        narration: `오늘은 유독 대길 등급이 붙은 띠는 없지만, 평범한 하루 속에도 작은 용기가 필요한 순간은 있어요. 오래 연락이 없었던 친구에게 잘 지내냐고 먼저 문자를 보내거나, 카페에서 마주친 동네 이웃에게 먼저 웃으며 인사를 건네 보세요. 회의 시간에 손을 들고 작은 의견을 한 줄 덧붙이는 것도 좋은 용기예요. 오늘의 행운의 색인 ${op.luckyColor.name} 소품을 하나 챙기면 그 용기가 한결 부드럽게 나올 거예요. 행운의 숫자 ${op.luckyNumber}을 떠올리며 작은 기회를 한 번 잡아 보세요.`,
+        prompt: storyPrompt(`Two old friends meeting on a bright Seoul street in the afternoon, a Korean man in his forties waving warmly with a ${op.luckyColorEn} scarf and offering a takeaway cup of ${op.foodEn}, golden sparkles floating in the air, happy reunion mood`),
+      };
+    }
+
+    /* ── 6장: 대길 띠 ② — 협업·성과 에피소드 ── */
+    let ch6;
+    if (grp.great.length) {
+      const rows = greatB.length ? greatB : greatA;
+      const names = rows.map(r => r.name);
+      const lead = greatB.length ? `이어서 ${names.join(', ')} 이야기를 해 볼게요.` : `다시 한 번 ${names.join(', ')} 이야기를 해 볼게요.`;
+      ch6 = {
+        id: 'ch6', index: 5, badge: '6장 · 대길 띠 ②',
+        title: `6장 · 대길 띠 ② — ${clampText(names.join('·'), 18)} · 협업과 성과`,
+        subtitle: `오늘 대길: ${greatNames.join(' · ')}\n함께하면 배로 커지는 날 — 고마운 한마디를 건네요`,
+        narration: `${lead} ${rowsFortuneLines(rows)} 오늘 이 띠들은 함께 일할 때 빛을 발해요. 동료가 막힌 부분을 도와주거나, 내가 알던 작은 팁을 먼저 건네보세요. 팀 회의에서 아이디어를 낼 때도 저는 이렇게 해 보면 좋을 것 같다고 부드럽게 꺼내면 협력의 흐름이 잘 이어져요. 오전에는 동료에게 짧게 안부를 묻고, 점심시간에는 덕분이라는 한마디를 더해 보세요. 오전에 해야 할 일 중 가장 중요한 하나를 골라 오전 안에 끝내 보세요. 작은 성과 하나가 쌓이면 하루 종일 기분이 좋아지고, 주변의 칭찬도 따라오는 날이에요. 일이 잘 풀릴수록 고마운 마음을 표현하는 걸 잊지 마세요. 덕분에 잘 됐다는 한마디가 오늘의 좋은 기운을 더 오래 머물게 해 줍니다. 오늘 해낸 작은 성과 하나를 저녁에 일기처럼 한 줄 적어 보세요. 뿌듯함이 두 배가 되고, 내일의 용기도 함께 자라납니다.`,
+        prompt: storyPrompt(`A team of Korean coworkers gathered around a bright meeting table, a young woman in ${op.luckyColorEn} blouse presenting an idea while colleagues smile and nod, coffee cups and ${op.foodEn} on the table, warm golden light`),
+      };
+    } else {
+      ch6 = {
+        id: 'ch6', index: 5, badge: '6장 · 협업과 성과',
+        title: '6장 · 함께 일할 때 빛이 나는 날',
+        subtitle: `대길 띠는 없어도 협력운은 살아 있어요\n작은 성과 하나로 하루를 기분 좋게`,
+        narration: `오늘은 유독 대길 등급이 붙은 띠는 없지만, 함께 일할 때 빛이 나는 하루이기도 해요. 동료가 막힌 부분을 도와주거나, 내가 알던 작은 팁을 먼저 건네보세요. 팀 회의에서 아이디어를 낼 때도 저는 이렇게 해 보면 좋을 것 같다고 부드럽게 꺼내면 협력의 흐름이 잘 이어져요. 오전에 해야 할 일 중 가장 중요한 하나를 골라 오전 안에 끝내 보세요. 작은 성과 하나가 쌓이면 하루 종일 기분이 좋아지고, 주변의 칭찬도 따라오는 날이에요. 덕분에 잘 됐다는 한마디를 잊지 마세요.`,
+        prompt: storyPrompt(`A team of Korean coworkers gathered around a bright meeting table, a young woman in ${op.luckyColorEn} blouse presenting an idea while colleagues smile and nod, coffee cups and ${op.foodEn} on the table, warm golden light`),
+      };
+    }
+
+    /* ── 7장: 무난한 띠들 — 마음가짐 ── */
+    let ch7;
+    if (grp.neutral.length) {
+      const rows = grp.neutral;
+      ch7 = {
+        id: 'ch7', index: 6, badge: '7장 · 무난한 띠',
+        title: `7장 · 무난한 띠들의 마음가짐 — ${clampText(neutralNames.join('·'), 30)}`,
+        subtitle: `오늘 무난한 띠: ${clampText(neutralNames.join(' · '), 30)}\n차분히 하던 일을 정리하기 좋은 날`,
+        narration: `오늘은 잔잔하게 흘러가는 무난의 띠들도 이야기해 볼게요. ${neutralNames.join(', ')}가 오늘의 주인공이에요. 이 띠들은 크게 올라가거나 내려가는 일 없이 평소의 흐름을 차분히 이어 가기 좋은 날이에요. ${rowsFortuneLines(rows.slice(0, 2))} 무난한 날일수록 주변과 비교하기 쉬운데, 남의 속도가 아니라 내 걸음에 맞춰 가는 게 가장 좋아요. 하던 일을 순서대로 정리하고, 책상을 한 번 비우고, 따뜻한 차 한 잔의 여유를 챙겨 보세요. 오전에는 미지근한 물 한 잔으로 하루를 깨우고, 화면을 보는 사이사이 창밖을 한 번씩 바라보며 눈과 마음을 쉬게 해 주세요. 점심은 평소 좋아하던 메뉴로 든든하게 챙기고, 저녁에는 오늘 잘된 일 하나만 떠올려 적어 보세요. 루틴을 지키면 마음이 편해지고, 오늘의 평범한 하루가 씨앗처럼 차곡차곡 쌓입니다.`,
+        prompt: storyPrompt(`A calm Korean man in his thirties sitting at a tidy desk by a window in the afternoon, arranging a few notes and sipping ${op.foodEn}, a ${op.luckyColorEn} pen holder nearby, gentle everyday atmosphere`),
+      };
+    } else {
+      ch7 = {
+        id: 'ch7', index: 6, badge: '7장 · 마음가짐',
+        title: '7장 · 차분한 마음가짐으로 하루 보내기',
+        subtitle: `무난한 띠들이 오늘의 중심을 잡아요\n남의 속도 말고 내 걸음으로`,
+        narration: `오늘은 잔잔하게 흘러가는 무난의 띠들도 이야기해 볼게요. 크게 올라가거나 내려가는 일 없이 평소의 흐름을 차분히 이어 가기 좋은 날이에요. 무난한 날일수록 주변과 비교하기 쉬운데, 남의 속도가 아니라 내 걸음에 맞춰 가는 게 가장 좋아요. 하던 일을 순서대로 정리하고, 책상을 한 번 비우고, 따뜻한 차 한 잔의 여유를 챙겨 보세요. 오전에는 미지근한 물 한 잔으로 하루를 깨우고, 화면을 보는 사이사이 창밖을 한 번씩 바라보며 눈과 마음을 쉬게 해 주세요. 점심은 평소 좋아하던 메뉴로 든든하게 챙기고, 저녁에는 오늘 잘된 일 하나만 떠올려 적어 보세요. 루틴을 지키면 마음이 편해지고, 오늘의 평범한 하루가 씨앗처럼 차곡차곡 쌓입니다.`,
+        prompt: storyPrompt(`A calm Korean man in his thirties sitting at a tidy desk by a window in the afternoon, arranging a few notes and sipping ${op.foodEn}, a ${op.luckyColorEn} pen holder nearby, gentle everyday atmosphere`),
+      };
+    }
+
+    /* ── 8장: 12띠 핵심 요약 & 따뜻한 마무리 ── */
     const summary = pack.rows.map(r => `${r.name}는 ${stripEnd(r.line1)}.`).join(' ');
     const groupBits = [];
     if (greatNames.length) groupBits.push(`대길은 ${greatNames.join(', ')}`);
     if (cautionNames.length) groupBits.push(`조심은 ${cautionNames.join(', ')}`);
-    const groupLine = groupBits.length ? `정리하면 ${groupBits.join(', ')}예요.` : '';
-    const ch4 = {
-      id: 'ch4', index: 3, badge: '4장 · 12띠 요약 & 마무리',
-      title: '4장 · 12띠 전체 핵심 요약 & 따뜻한 마무리',
+    if (neutralNames.length) groupBits.push(`무난은 ${neutralNames.join(', ')}`);
+    const groupLine = groupBits.length ? `한눈에 정리하면 ${groupBits.join(', ')}예요.` : '';
+    const ch8 = {
+      id: 'ch8', index: 7, badge: '8장 · 12띠 요약 & 마무리',
+      title: '8장 · 12띠 핵심 요약 & 따뜻한 마무리',
       subtitle: `대길 ${greatShort.join('·') || '-'} · 조심 ${cautionShort.join('·') || '-'}\n오늘도 당신 편인 따뜻한 하루가 되길`,
-      narration: `마지막으로 오늘의 열두 띠를 한 줄씩 정리해 드릴게요. ${summary} ${groupLine} 오늘도 당신 편인 따뜻한 하루가 되길 바랄게요. 좋아요와 구독은 큰 힘이 됩니다.`,
-      prompt: `Cozy winter evening living room lit by a warm lamp, twelve small zodiac animal figurines arranged on a wooden table beside a cup of tea, peaceful and grateful storytelling mood, ${op.artGlow} tones, 16:9 cinematic photography, photorealistic, no text, no watermark`,
+      narration: `마지막으로 오늘의 열두 띠를 한 줄씩 정리해 드릴게요. ${summary} ${groupLine} 내 띠가 조심에 속해 있더라도 걱정하지 말고 한 박자 여유를 챙기면 충분해요. 대길에 속해 있더라도 기다리기만 하지 말고 작은 용기를 먼저 내 보세요. 무난에 속해 있더라도 오늘의 잔잔한 루틴이 내일의 큰 힘이 됩니다. 오늘 조심의 띠는 한 박자 여유를, 대길의 띠는 작은 용기를, 무난의 띠는 잔잔한 마음을 챙겨 보세요. 날씨가 차갑더라도 마음만은 따뜻한 하루가 되길 바랄게요. 오늘 이야기가 당신 편인 하루를 만들었다면, 좋아요와 구독, 그리고 가족이나 친구에게 공유로 복을 나눠 주세요. 가족이나 친구에게 오늘의 운세 이야기를 나눠 주는 것도 좋은 복 나누기예요. 운세복주머니는 내일도 새로운 일진과 따뜻한 이야기로 다시 찾아오겠습니다. 그럼 오늘도 건강하고 평안한 하루 보내세요.`,
+      prompt: storyPrompt(`A cozy winter evening living room lit by a warm lamp, a Korean family sitting together around a wooden table with ${op.foodEn} and twelve small zodiac animal figurines, a ${op.luckyColorEn} blanket and gentle smiles, grateful storytelling mood, ${op.artGlow} tones`),
     };
 
-    return [ch1, ch2, ch3, ch4];
+    return [ch1, ch2, ch3, ch4, ch5, ch6, ch7, ch8];
   }
 
   /* =====================================================================
@@ -534,7 +660,7 @@
     const grp = groupRows(pack);
     const dur = Array.isArray(durations) && durations.length === chapters.length ? durations : chapters.map(() => 15);
     const lines = [];
-    lines.push('🧧 운세복주머니 · 스토리텔링 롱폼 대본 & 장면 프롬프트');
+    lines.push('🧧 운세복주머니 · 10분 스토리텔링 롱폼 대본 & 장면 프롬프트');
     lines.push(`📅 ${dateLabelOf(pack.date)} · ${g.fullLabel} · ${g.elementLabel} ${g.elementName} 기운`);
     lines.push(`💡 오늘의 한 줄 팁: ${pack.daily_tip}`);
     lines.push('');
@@ -565,7 +691,7 @@
       lines.push('▶ 나레이션 대본');
       lines.push(String(ch.narration || '').trim());
       lines.push('');
-      lines.push('▶ 장면 이미지 / Pexels 프롬프트');
+      lines.push('▶ 장면 이미지·영상 클립 프롬프트 (2D 따뜻한 애니메이션)');
       lines.push(String(ch.prompt || '').trim());
       lines.push('');
       elapsed += d;
@@ -581,7 +707,7 @@
     const grp = groupRows(pack);
     const dateLabel = dateLabelOf(pack.date);
     const [, m] = pack.date.split('-').map(Number);
-    let title = `${dateLabel} 오늘의 띠별 운세 | ${g.name}일 ${g.animal}의 날 · 운세복주머니`;
+    let title = `${dateLabel} 오늘의 띠별 운세 | ${g.name}일 ${g.animal}의 날 · 10분 이야기 · 운세복주머니`;
     if (title.length > 100) title = title.slice(0, 99) + '…';
     let elapsed = 0;
     const stamps = chapters.map((ch, i) => {
@@ -593,7 +719,7 @@
     const greatNames = grp.great.map(r => r.name).join(', ') || '없음';
     const cautionNames = grp.caution.map(r => r.name).join(', ') || '없음';
     const descLines = [
-      `${dateLabel}, 운세복주머니가 오늘의 기운을 따뜻한 이야기로 풀어 드립니다.`,
+      `${dateLabel}, 운세복주머니가 오늘의 기운을 10분 따뜻한 이야기로 풀어 드립니다.`,
       '',
       `오늘은 ${g.fullLabel}, ${g.elementLabel} ${g.elementName} 기운이 도는 날이에요.`,
       pack.daily_tip,
@@ -631,7 +757,7 @@
     // pack
     makeDefaultRows, normalizePack, groupRows, buildDailyTip, openingPoints,
     // story
-    buildChapters, buildFullScriptText, buildYoutubeMeta,
+    buildChapters, buildFullScriptText, buildYoutubeMeta, CART_STYLE,
     scriptReadSeconds, fmtSec, fmtClock, shortName, stripEnd,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -346,7 +346,7 @@
       <button class="btn primary" id="btnCopyTitle" type="button" title="유튜브 제목만 클립보드에 복사합니다 (날짜 자동 반영)">📌 제목 복사</button>
       <button class="btn primary" id="btnCopyDesc" type="button" title="유튜브 설명·해시태그만 클립보드에 복사합니다 (날짜·월 자동 반영)">📝 설명·해시태그 복사</button>
       <button class="btn primary" id="btnCopyComment" type="button" title="유튜브 고정 댓글만 클립보드에 복사합니다">💬 고정 댓글 복사</button>
-      <button class="btn primary" id="btnLongformCopy" type="button" title="현재 날짜·일진·오행·조심/대길 띠를 바탕으로 한 스토리텔링 롱폼(4장) 대본과 장면 이미지 프롬프트를 클립보드에 바로 복사합니다">📜 롱폼 대본·프롬프트 복사</button>
+      <button class="btn primary" id="btnLongformCopy" type="button" title="현재 날짜·일진·오행·조심/대길 띠를 바탕으로 한 8장(약 10분) 스토리텔링 롱폼 대본과 2D 애니메이션 장면 프롬프트를 클립보드에 바로 복사합니다">📜 롱폼 대본·프롬프트 복사</button>
       <button class="btn primary" id="btnLongformOpen" type="button" title="현재 날짜·일진·오행·12띠 운세·한 줄 팁을 저장한 뒤 16:9 스토리텔링 롱폼 스튜디오로 이동합니다">🎬 롱폼 스튜디오 열기 →</button>
     </div>
 
@@ -380,7 +380,7 @@
 <div class="toast" id="toast"></div>
 
 <!-- 롱폼 스튜디오와 공유하는 코어 (일진·상성·롱폼 대본 빌더) -->
-<script src="./longform-core.js?v=2"></script>
+<script src="./longform-core.js?v=3"></script>
 <!-- mp4-muxer 5.1.3 (로컬 번들 — 외부 CDN 장애 없이 GitHub Pages에서 직접 로드) -->
 <script src="./vendor/mp4-muxer.min.js"></script>
 <script>
@@ -3257,7 +3257,7 @@ async function copyMetadata(){
 
 /* =========================================================================
    7-B. 스토리텔링 롱폼 스튜디오 연동 (longform.html)
-   - 📜 롱폼 대본·프롬프트 복사: 현재 날짜·일진·오행·12띠 운세·한 줄 팁으로 4장 대본+장면 프롬프트
+   - 📜 롱폼 대본·프롬프트 복사: 현재 날짜·일진·오행·12띠 운세·한 줄 팁으로 8장(약 10분) 대본+2D 애니메이션 프롬프트
    - 🎬 롱폼 스튜디오 열기 →: localStorage(fortune_longform_handoff_v1)에 핸드오프 저장 후 이동
    ========================================================================= */
 const LONGFORM_HANDOFF_KEY = 'fortune_longform_handoff_v1';
