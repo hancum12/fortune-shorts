@@ -580,7 +580,7 @@
     const dur = Array.isArray(durations) && durations.length === chapters.length ? durations : chapters.map(() => 15);
     const grp = groupRows(pack);
     const dateLabel = dateLabelOf(pack.date);
-    const [m] = pack.date.split('-').map(Number);
+    const [, m] = pack.date.split('-').map(Number);
     let title = `${dateLabel} 오늘의 띠별 운세 | ${g.name}일 ${g.animal}의 날 · 운세복주머니`;
     if (title.length > 100) title = title.slice(0, 99) + '…';
     let elapsed = 0;
