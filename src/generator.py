@@ -558,6 +558,7 @@ def day_to_payload(day: FortuneDay) -> dict[str, Any]:
         "day_ganji": g.to_dict(),
         "daily_tip": day.daily_tip or build_daily_tip(day.date, g),
         "narration_script": day.narration_script or build_narration_script(day.date, g, day.daily_tip),
+        "narration_script_short": build_narration_script(day.date, g, day.daily_tip, compact=True),
         "fortunes": [
             {
                 "zodiac": f.name,

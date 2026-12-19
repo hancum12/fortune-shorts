@@ -18,6 +18,8 @@ from .ganji import DayGanji, all_relations, day_ganji
 
 # 하루의 낭독 대본 마무리 문구(모든 날짜 공통 CTA)
 NARRATION_CTA = "내 띠를 찾으셨다면 화면을 두 번 눌러 복 받아 가세요!"
+# 5~8초 분량의 아주 짧은 대본용 마무리 멘트
+NARRATION_CTA_SHORT = "내 띠를 찾으면 두 번 눌러 주세요!"
 
 # 천간 오행별 낭독 표현
 ELEMENT_SPOKEN: dict[str, str] = {
@@ -350,9 +352,11 @@ def compose_narration_script(
     spoken = ELEMENT_SPOKEN.get(element_key, "좋은 기운이 도는")
     z = _join_zodiacs(best_names)
     if compact:
-        head = f"{date_label}, 오늘은 {spoken} {ganji_name}일이에요."
-        mid = f" {z}가 특히 좋아요." if z else ""
-        return f"{head}{mid} {NARRATION_CTA}"
+        # 5~8초 분량 — 띠 이름은 가운뎃점으로 줄여 읽는다.
+        zs = "·".join(str(n).replace("띠", "") for n in (best_names or [])[:4])
+        head = f"{date_label}, {ganji_name}일이에요."
+        mid = f" {zs}띠가 특히 좋아요." if zs else ""
+        return f"{head}{mid} {NARRATION_CTA_SHORT}"
     parts = [f"{date_label}, 오늘은 {ganji_name}일이에요."]
     if z:
         parts.append(f"{spoken} {animal}의 날이라 {z}가 특히 좋습니다.")
@@ -391,6 +395,7 @@ def is_usable_narration_script(text: str | None) -> bool:
 
 __all__ = [
     "NARRATION_CTA",
+    "NARRATION_CTA_SHORT",
     "ELEMENT_SPOKEN",
     "SEASON_BY_MONTH",
     "SEASON_KO",

@@ -20,6 +20,7 @@ from typing import Any
 from .errors import FortuneShortsError
 from .models import FortuneDay
 from .theme import Theme
+from .fortune_generator import build_narration_script
 from .tts import TtsError, synthesize_daily_audio
 
 logger = logging.getLogger(__name__)
@@ -125,6 +126,9 @@ def prepare_daily_narration(
                 "element_label": g.element_label,
                 "daily_tip": day.daily_tip,
                 "narration_script": script,
+                "narration_script_short": build_narration_script(
+                    day.date, day_ganji(day.date), day.daily_tip, compact=True
+                ),
                 "audio": f"./assets/daily/{day.iso_date}.mp3",
                 "voice": result.voice,
                 "provider": result.provider,
