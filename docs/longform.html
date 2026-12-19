@@ -156,6 +156,14 @@
   .toast{position:fixed; left:50%; bottom:180px; transform:translateX(-50%) translateY(16px); background:#3a2a16; color:#ffe9b4; border:1px solid var(--gold); padding:10px 16px; border-radius:12px; font-size:13px; font-weight:700; opacity:0; pointer-events:none; transition:.25s; z-index:99; max-width:92vw; text-align:center; box-shadow:0 8px 24px rgba(0,0,0,.5);}
   .toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
   @media(min-width:980px){ .toast{bottom:150px;} }
+  @media(min-width:720px){
+    .dock-inner{display:grid; grid-template-columns:1.35fr 1fr 1fr; gap:6px 8px; align-items:stretch;}
+    .dock-head{grid-column:1 / -1;}
+    .dock-row{display:contents;}
+    .video-panel{grid-column:1 / -1;}
+    .btn.make-video{padding:12px 14px; font-size:16px;}
+    .layout{padding-bottom:150px;}
+  }
 </style>
 </head>
 <body>
@@ -678,7 +686,7 @@ const WOOD_STALKS = [{ x: 76, w: 18 }, { x: 110, w: 12 }, { x: VW - 90, w: 17 },
 const artLayerCache = new Map();
 function getArtLayer(elementKey, chapterIndex) {
   const key = (elementKey || 'fire') + ':' + chapterIndex;
-  if (artLayerCache.has(key)) return artLayerCache.get(key);
+  if (artLayerCache.has(key)) { const cached = artLayerCache.get(key); ensureArtLayerCanvas(cached); return cached; }
   const layer = buildArtLayer(elementKey || 'fire', chapterIndex);
   artLayerCache.set(key, layer);
   return layer;
@@ -728,9 +736,8 @@ function drawWaterStatic(c, pal, rnd, idx) {
   c.fillStyle = wg; c.fillRect(0, topY, VW, VH - topY);
 }
 
-function buildArtLayer(elementKey, chapterIndex) {
+function paintArtBase(cv, elementKey, chapterIndex) {
   const pal = ART_PALETTES[elementKey] || ART_PALETTES.fire;
-  const cv = document.createElement('canvas'); cv.width = VW; cv.height = VH;
   const c = cv.getContext('2d');
   const rnd = mulberry32(1013 + chapterIndex * 977 + (LC.ELEMENT_ORDER.indexOf(elementKey) + 1) * 31);
   const sky = c.createLinearGradient(0, 0, 0, VH);
@@ -764,7 +771,23 @@ function buildArtLayer(elementKey, chapterIndex) {
   g = c.createRadialGradient(VW / 2, VH * 0.45, VH * 0.2, VW / 2, VH * 0.5, VW * 0.72);
   g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(5,3,8,0.52)');
   c.fillStyle = g; c.fillRect(0, 0, VW, VH);
-  return { canvas: cv, drawDynamic: makeArtDynamic(elementKey, pal, chapterIndex), element: elementKey };
+}
+function buildArtLayer(elementKey, chapterIndex) {
+  const pal = ART_PALETTES[elementKey] || ART_PALETTES.fire;
+  const cv = document.createElement('canvas'); cv.width = VW; cv.height = VH;
+  const layer = {
+    canvas: cv, element: elementKey, chapterIndex,
+    drawDynamic: makeArtDynamic(elementKey, pal, chapterIndex),
+    repaint: () => { try { paintArtBase(cv, elementKey, chapterIndex); } catch (e) {} },
+  };
+  layer.repaint();
+  return layer;
+}
+/* Chrome이 유휴 오프스크린 캔버스의 저장소를 회수해 투명해지는 현상 대응 — 1×1 알파로 감지해 다시 그린다 */
+function ensureArtLayerCanvas(layer) {
+  if (!layer) return null;
+  if (!canvasHasPixels(layer.canvas, 8, 8)) layer.repaint();
+  return layer.canvas;
 }
 
 /* 시간 t(초)에 따라 살아 움직이는 장면 레이어 반환 */
@@ -1025,9 +1048,14 @@ function canvasHasPixels(cv, x, y) {
   catch (e) { return false; }
 }
 function ensureBgCanvas(ch, idx) {
-  if (ch.bgCanvas && canvasHasPixels(ch.bgCanvas, 8, 8)) return ch.bgCanvas;
-  if (ch.mediaType === 'image' && ch.image) ch.bgCanvas = makeImageBgCanvas(ch.image);
-  else ch.bgCanvas = getArtLayer(state.pack.ganji.element, idx).canvas;
+  if (ch.mediaType === 'image' && ch.image) {
+    if (ch.bgCanvas && canvasHasPixels(ch.bgCanvas, 8, 8)) return ch.bgCanvas;
+    ch.bgCanvas = makeImageBgCanvas(ch.image);
+    return ch.bgCanvas;
+  }
+  const layer = getArtLayer(state.pack.ganji.element, idx);
+  ensureArtLayerCanvas(layer);
+  ch.bgCanvas = layer.canvas;
   return ch.bgCanvas;
 }
 
@@ -1214,7 +1242,7 @@ function drawChapterMedia(c, ch, idx, localT, dur, at, opts) {
     }
     if (ch.videoPoster) { c.drawImage(ch.videoPoster, -VW / 2, -VH / 2, VW, VH); return; }
     // 영상이 아직 준비되지 않았거나 브라우저가 막은 경우 — 기본 아트로 안전하게 폴백
-    c.drawImage(getArtLayer(state.pack.ganji.element, idx).canvas, -VW / 2, -VH / 2, VW, VH);
+    c.drawImage(ensureArtLayerCanvas(getArtLayer(state.pack.ganji.element, idx)), -VW / 2, -VH / 2, VW, VH);
     return;
   }
   // 2) 업로드한 이미지 (16:9 커버 크롭 + Ken Burns)
@@ -1224,7 +1252,7 @@ function drawChapterMedia(c, ch, idx, localT, dur, at, opts) {
   }
   // 3) 오행 기본 아트 배경 + 시간 t에 따라 살아 움직이는 레이어
   const layer = getArtLayer(state.pack.ganji.element, idx);
-  c.drawImage(layer.canvas, -VW / 2, -VH / 2, VW, VH);
+  c.drawImage(ensureArtLayerCanvas(layer), -VW / 2, -VH / 2, VW, VH);
   if (layer && layer.drawDynamic) {
     c.save(); c.translate(-VW / 2, -VH / 2);
     try { layer.drawDynamic(c, at); } catch (e) {}
