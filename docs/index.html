@@ -3323,12 +3323,21 @@ function ensureAudioCtx(){
   return narState.ctx;
 }
 const narState = {
-  ctx:null, status:'idle', message:'', source:'', dailyBuffer:null, dailyDuration:0,
+  ctx:null, decodeCtx:null, status:'idle', message:'', source:'', dailyBuffer:null, dailyDuration:0,
   ctaBuffer:null, bgmBuffer:null, date:'', pending:false, player:null,
 };
+/* 음원 디코딩 전용 OfflineAudioContext — 사용자 제스처 없이도 decodeAudioData가 끝난다.
+   (일반 AudioContext는 첫 제스처 전엔 suspended라 디코드 Promise가 멈출 수 있음) */
+function ensureDecodeCtx(){
+  if (narState.decodeCtx) return narState.decodeCtx;
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!OAC) return null;
+  try { narState.decodeCtx = new OAC(1, 1, 48000); } catch(e){ narState.decodeCtx = null; }
+  return narState.decodeCtx;
+}
 /* Gemini TTS(브라우저) — 24kHz 16bit PCM 응답을 AudioBuffer로 만든다 */
 async function geminiTtsBuffer(text, cfg){
-  const ctx = ensureAudioCtx();
+  const ctx = ensureDecodeCtx();
   if (!ctx) throw new Error('AudioContext 미지원');
   const key = (cfg && cfg.key || '').trim();
   if (!key) throw new Error('Gemini API 키 없음');
@@ -3386,7 +3395,7 @@ async function loadDailyNarration(dateStr, opts={}){
     refreshNarrationStatus();
   }, 20000);
   try {
-    const ctx = ensureAudioCtx();
+    const ctx = ensureDecodeCtx();
     if (!ctx) throw new Error('AudioContext 미지원');
     // ① 미리 생성된 mp3
     try {
