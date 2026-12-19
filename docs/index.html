@@ -3561,7 +3561,7 @@ function ensureAudioCtx(){
   if (!narState.ctx){
     try { narState.ctx = new AC(); } catch(e){ return null; }
   }
-  if (narState.ctx.state === 'suspended'){ try { narState.ctx.resume(); } catch(e){} }
+  if (narState.ctx.state === 'suspended'){ try { const p = narState.ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch(e){} }
   return narState.ctx;
 }
 const narState = {
@@ -3687,9 +3687,10 @@ async function loadDailyNarration(dateStr, opts={}){
 /* 첫 사용자 제스처에서 오디오를 깨우고, 아직 준비되지 않았으면 다시 받아온다. */
 function primeAudioOnGesture(){
   const actx = ensureAudioCtx();
-  if (actx && actx.state === 'suspended'){ try { actx.resume(); } catch(e){} }
+  if (actx && actx.state === 'suspended'){ try { const p = actx.resume(); if (p && p.catch) p.catch(() => {}); } catch(e){} }
   const dctx = ensureDecodeCtx();
-  if (dctx && dctx.state === 'suspended'){ try { dctx.resume(); } catch(e){} }
+  // 디코딩 전용 OfflineAudioContext는 start 전에 resume()하면 Promise가 거부되어 unhandled rejection이 된다 — 일반 AudioContext만 깨운다
+  if (dctx && typeof dctx.startRendering !== 'function' && dctx.state === 'suspended'){ try { const p = dctx.resume(); if (p && p.catch) p.catch(() => {}); } catch(e){} }
   if (narState.status !== 'ready' && !narState.pending){
     loadDailyNarration(state.date, { force: true });
   }
