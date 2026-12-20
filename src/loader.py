@@ -23,6 +23,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 
 from .errors import DateParseError, FortuneDataError, FortuneValidationError
+from . import langs
 from .models import (
     ALLOWED_ICONS,
     ICON_LABELS,
@@ -30,6 +31,9 @@ from .models import (
     ZODIAC_NAMES,
     FortuneDay,
     ZodiacFortune,
+    infos_for_lang,
+    names_for_lang,
+    resolve_item,
     resolve_zodiac,
     zodiac_order_index,
     parse_date_arg,
@@ -126,32 +130,44 @@ def validate_fortunes(
     day_ganji_index: int = -1,
     daily_tip: str = "",
     narration_script: str = "",
+    lang: str = "ko",
 ) -> FortuneDay:
-    """정규화된 띠별 항목들을 검증해 FortuneDay를 만든다."""
+    """정규화된 띠/별자리 항목들을 검증해 FortuneDay를 만든다."""
+    lang = langs.normalize_lang(lang)
+    infos = infos_for_lang(lang)
+    lang_names = names_for_lang(lang)
     issues: list[str] = []
     entries = list(entries)
     parsed: dict[str, ZodiacFortune] = {}
 
-    if len(entries) != len(ZODIAC_NAMES):
-        issues.append(f"12띠 데이터가 정확히 12개여야 합니다 (현재 {len(entries)}개).")
+    if len(entries) != len(infos):
+        if lang == "en":
+            issues.append(f"12별자리 데이터가 정확히 12개여야 합니다 (현재 {len(entries)}개).")
+        else:
+            issues.append(f"12띠 데이터가 정확히 12개여야 합니다 (현재 {len(entries)}개).")
 
     for idx, entry in enumerate(entries, start=1):
         raw_name = entry.get("zodiac")
-        info = resolve_zodiac(raw_name)
+        info = resolve_item(raw_name, lang)
         if info is None:
             issues.append(
-                f"{idx}번째 항목: 알 수 없는 띠 이름 '{raw_name}' "
-                f"(가능한 값: {', '.join(ZODIAC_NAMES)})"
+                f"{idx}번째 항목: 알 수 없는 이름 '{raw_name}' "
+                f"(가능한 값: {', '.join(lang_names)})"
             )
             continue
         label = f"{info.name}"
         if info.name in parsed:
-            issues.append(f"{label}: 띠가 중복되었습니다.")
+            issues.append(f"{label}: 항목이 중복되었습니다.")
             continue
 
-        years = _parse_years(entry.get("years"), label, issues)
+        if lang == "en":
+            raw_years = entry.get("years")
+            has_years = not (raw_years is None or (isinstance(raw_years, str) and not raw_years.strip()) or raw_years == [] or raw_years == ())
+            years = _parse_years(raw_years, label, issues) if has_years else ()
+        else:
+            years = _parse_years(entry.get("years"), label, issues)
         for y in years:
-            if y % 12 != info.year_mod:
+            if info.year_mod >= 0 and y % 12 != info.year_mod:
                 issues.append(
                     f"{label}: {y}년은 {info.name} 출생연도가 아닙니다 "
                     f"(출생연도는 입춘 이후 기준, {y % 12:02d} ≠ {info.year_mod:02d} mod 12)."
@@ -165,9 +181,10 @@ def validate_fortunes(
             if len(lines) > MAX_LINES:
                 issues.append(f"{label}: 운세 문구는 최대 {MAX_LINES}줄까지입니다 (현재 {len(lines)}줄).")
             for li, line in enumerate(lines, start=1):
-                if len(line) > MAX_LINE_CHARS:
+                max_chars = 46 if lang == "en" else MAX_LINE_CHARS
+                if len(line) > max_chars:
                     issues.append(
-                        f"{label}: {li}번째 줄이 너무 깁니다 ({len(line)}자 > {MAX_LINE_CHARS}자): '{line}'"
+                        f"{label}: {li}번째 줄이 너무 깁니다 ({len(line)}자 > {max_chars}자): '{line}'"
                     )
 
         icon_raw = entry.get("icon")
@@ -178,7 +195,7 @@ def validate_fortunes(
                 f"(허용: {' '.join(f'{k}({ICON_LABELS[k]})' for k in ALLOWED_ICONS)})."
             )
 
-        if info.name not in parsed and years and text and icon in ALLOWED_ICONS:
+        if info.name not in parsed and text and icon in ALLOWED_ICONS and (years or lang == "en"):
             parsed[info.name] = ZodiacFortune(
                 zodiac=info,
                 years=years,
@@ -187,16 +204,18 @@ def validate_fortunes(
                 basis=str(entry.get("basis") or "").strip(),
                 relation=str(entry.get("relation") or "").strip(),
                 basis_summary=str(entry.get("basis_summary") or entry.get("summary") or "").strip(),
+                sub_label=str(entry.get("range") or entry.get("sub_label") or info.date_range or "").strip(),
+                lang=lang,
             )
 
-    missing = [name for name in ZODIAC_NAMES if name not in parsed and not any(name in i for i in issues)]
+    missing = [name for name in lang_names if name not in parsed and not any(name in i for i in issues)]
     if missing:
-        issues.append(f"누락된 띠: {', '.join(missing)}")
+        issues.append(f"누락된 항목: {', '.join(missing)}")
 
     if issues:
         raise FortuneValidationError(source_label, issues)
 
-    ordered = tuple(sorted(parsed.values(), key=lambda f: zodiac_order_index(f.zodiac)))
+    ordered = tuple(sorted(parsed.values(), key=lambda f: zodiac_order_index(f.zodiac, lang)))
     tip = " ".join(str(daily_tip or "").split())
     script = " ".join(str(narration_script or "").split())
     if not tip or not script:
@@ -210,9 +229,9 @@ def validate_fortunes(
         else:
             g = _day_ganji(target)
         if not tip:
-            tip = build_daily_tip(target, g)
+            tip = build_daily_tip(target, g, lang)
         if not script:
-            script = build_narration_script(target, g, tip)
+            script = build_narration_script(target, g, tip, lang=lang)
     return FortuneDay(
         date=target,
         fortunes=ordered,
@@ -223,6 +242,7 @@ def validate_fortunes(
         day_ganji_index=day_ganji_index,
         daily_tip=tip,
         narration_script=script,
+        lang=lang,
     )
 
 
@@ -322,6 +342,7 @@ def _parse_json_days(payload: Any, path: Path) -> list[_RawDay]:
                     "basis": _pick_key(f, ("basis", "근거")),
                     "relation": _pick_key(f, ("relation", "상성")),
                     "basis_summary": _pick_key(f, ("basis_summary", "summary", "해설")),
+                    "range": _pick_key(f, ("range", "date_range", "sub_label")),
                 }
             )
         raw_tip = _pick_key(item, ("daily_tip", "dailytip", "오늘의팁", "한줄팁", "팁"))
@@ -433,17 +454,20 @@ class LocalFileFortuneSource(FortuneSource):
 
     - data_file을 지정하면 해당 파일 전체(여러 날짜 가능)에서 target 날짜를 뽑는다.
     - data_dir만 지정하면 fortunes_YYYY-MM-DD.json → .csv 순서로 찾는다.
+      (zh/en은 fortunes_YYYY-MM-DD_zh.json / _en.json 을 먼저 찾는다)
     """
 
-    def __init__(self, data_dir: Path | None = None, data_file: Path | None = None) -> None:
+    def __init__(self, data_dir: Path | None = None, data_file: Path | None = None, lang: str = "ko") -> None:
         self.data_dir = data_dir
         self.data_file = data_file
+        self.lang = langs.normalize_lang(lang)
         self._cache: dict[Path, list[_RawDay]] = {}
 
     def describe(self) -> str:
+        suffix = "" if self.lang == "ko" else f", lang={self.lang}"
         if self.data_file:
-            return f"LocalFileFortuneSource(file={self.data_file})"
-        return f"LocalFileFortuneSource(dir={self.data_dir})"
+            return f"LocalFileFortuneSource(file={self.data_file}{suffix})"
+        return f"LocalFileFortuneSource(dir={self.data_dir}{suffix})"
 
     def _read(self, path: Path) -> list[_RawDay]:
         if path not in self._cache:
@@ -458,10 +482,11 @@ class LocalFileFortuneSource(FortuneSource):
     def _candidate_files(self, target: date) -> list[Path]:
         assert self.data_dir is not None
         iso = target.isoformat()
-        return [
-            self.data_dir / f"fortunes_{iso}.json",
-            self.data_dir / f"fortunes_{iso}.csv",
-        ]
+        names: list[str] = []
+        if self.lang != "ko":
+            names += [f"fortunes_{iso}_{self.lang}.json", f"fortunes_{iso}_{self.lang}.csv"]
+        names += [f"fortunes_{iso}.json", f"fortunes_{iso}.csv"]
+        return [self.data_dir / n for n in names]
 
     def get_day(self, target: date) -> FortuneDay:
         if self.data_file is not None:
@@ -471,7 +496,7 @@ class LocalFileFortuneSource(FortuneSource):
                 if raw.date == target:
                     day = validate_fortunes(
                         raw.entries, target, f"{path.name} ({target.isoformat()})", **raw.ganji,
-                        daily_tip=raw.daily_tip, narration_script=raw.narration_script,
+                        daily_tip=raw.daily_tip, narration_script=raw.narration_script, lang=self.lang,
                     )
                     return _with_ganji(day)
             dates = ", ".join(sorted(d.date.isoformat() for d in days))
@@ -483,20 +508,24 @@ class LocalFileFortuneSource(FortuneSource):
         if self.data_dir is None:
             raise FortuneDataError("데이터 디렉토리(data_dir)가 지정되지 않았습니다.")
         candidates = self._candidate_files(target)
+        found_any = False
         for path in candidates:
-            if path.exists():
-                days = self._read(path)
-                for raw in days:
-                    if raw.date == target:
-                        day = validate_fortunes(
-                            raw.entries, target, f"{path.name} ({target.isoformat()})", **raw.ganji,
-                            daily_tip=raw.daily_tip, narration_script=raw.narration_script,
-                        )
-                        return _with_ganji(day)
-                raise FortuneDataError(
-                    f"'{path.name}' 파일은 존재하지만 안에 적힌 날짜가 요청한 {target.isoformat()}와 다릅니다. "
-                    f"(파일의 날짜: {', '.join(d.date.isoformat() for d in days)})"
-                )
+            if not path.exists():
+                continue
+            found_any = True
+            days = self._read(path)
+            for raw in days:
+                if raw.date == target:
+                    day = validate_fortunes(
+                        raw.entries, target, f"{path.name} ({target.isoformat()})", **raw.ganji,
+                        daily_tip=raw.daily_tip, narration_script=raw.narration_script, lang=self.lang,
+                    )
+                    return _with_ganji(day)
+        if found_any:
+            tried = "\n".join(f"  - {p}" for p in candidates if p.exists())
+            raise FortuneDataError(
+                f"데이터 파일은 있지만 안에 적힌 날짜가 요청한 {target.isoformat()}와 다릅니다.\n확인한 경로:\n{tried}"
+            )
         tried = "\n".join(f"  - {p}" for p in candidates)
         raise FortuneDataError(
             f"{target.isoformat()} ({target.month}월 {target.day}일) 운세 데이터 파일을 찾지 못했습니다.\n"
@@ -511,14 +540,15 @@ def create_source(
     target: date,
     data_file: str | Path | None = None,
     data_dir: str | Path | None = None,
+    lang: str = "ko",
 ) -> LocalFileFortuneSource:
     """CLI 인자/환경변수에서 LocalFileFortuneSource를 구성한다."""
     if data_file:
         p = Path(data_file).expanduser()
         if not p.is_absolute():
             p = (Path.cwd() / p).resolve() if (Path.cwd() / p).exists() else (project_root / p).resolve()
-        return LocalFileFortuneSource(data_file=p)
+        return LocalFileFortuneSource(data_file=p, lang=lang)
     d = Path(data_dir).expanduser() if data_dir else project_root / "data"
     if not d.is_absolute():
         d = (project_root / d).resolve()
-    return LocalFileFortuneSource(data_dir=d)
+    return LocalFileFortuneSource(data_dir=d, lang=lang)

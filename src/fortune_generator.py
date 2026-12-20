@@ -14,7 +14,9 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
-from .ganji import DayGanji, all_relations, day_ganji
+from . import langs
+from . import langs_banks as banks
+from .ganji import DayGanji, all_relations, day_ganji, western_relations
 
 # 하루의 낭독 대본 마무리 문구(모든 날짜 공통 CTA)
 NARRATION_CTA = "내 띠를 찾으셨다면 화면을 두 번 눌러 복 받아 가세요!"
@@ -285,10 +287,56 @@ def _clip_tip(text: str, g: DayGanji) -> str:
     return text[: TIP_MAX_CHARS].rstrip()
 
 
-def build_daily_tip(target: date, g: DayGanji | None = None) -> str:
-    """날짜의 60갑자 일진·천간 오행·계절에 맞는 오늘의 한 줄 팁을 만든다."""
+def build_daily_tip(target: date, g: DayGanji | None = None, lang: str = "ko") -> str:
+    """날짜의 60갑자 일진·천간 오행·계절에 맞는 오늘의 한 줄 팁을 만든다(ko/zh/en)."""
+    lang = langs.normalize_lang(lang)
     g = g or day_ganji(target)
+    if lang == "zh":
+        return _build_daily_tip_zh(target, g)
+    if lang == "en":
+        return _build_daily_tip_en(target, g)
     return _clip_tip(_pick_tip_candidate(target, g), g)
+
+
+def _build_daily_tip_zh(target: date, g: DayGanji) -> str:
+    """중국어 오늘의 팁 — 일진 천간 오행 × 계절 문구 뱅크(결정적)."""
+    season = season_key(target)
+    openers = banks.ZH_TIP_OPENERS[g.element][season]
+    actions = banks.ZH_TIP_ACTIONS[g.element]
+    yday = target.timetuple().tm_yday
+    seed1 = g.index * 37 + yday * 13 + target.year * 3
+    seed2 = g.index * 53 + yday * 17 + target.year * 7
+    opener = openers[seed1 % len(openers)]
+    action = actions[seed2 % len(actions)]
+    text = f"{g.hanja}日，{opener}。{action}"
+    if len(text) < 20:
+        text = f"{text}{banks.ZH_TIP_TAILS.get(g.element, '好运常伴。')}"
+    if len(text) > 70:
+        for opener2 in openers:
+            cand = f"{g.hanja}日，{opener2}。{action}"
+            if 18 <= len(cand) <= 70:
+                return cand
+        return text[:70].rstrip()
+    return text
+
+
+def _build_daily_tip_en(target: date, g: DayGanji) -> str:
+    """영어 오늘의 팁 — 웨스턴 4원소(일진 천간 오행 변환) × 계절 문구 뱅크(결정적)."""
+    season = season_key(target)
+    el = langs.STEM_TO_WESTERN.get(g.element, "earth")
+    openers = banks.EN_TIP_OPENERS[el][season]
+    actions = banks.EN_TIP_ACTIONS[el]
+    yday = target.timetuple().tm_yday
+    seed1 = g.index * 37 + yday * 13 + target.year * 3
+    seed2 = g.index * 53 + yday * 17 + target.year * 7
+    opener = openers[seed1 % len(openers)]
+    action = actions[seed2 % len(actions)]
+    text = f"{opener}. {action}"
+    if len(text) < 50:
+        text = f"{text} {banks.EN_TIP_TAILS.get(el, 'Good energy is with you today.')}"
+    if len(text) > 160:
+        return text[:157].rstrip() + "…"
+    return text
 
 
 def _join_zodiacs(names: list[str]) -> str:
@@ -370,26 +418,120 @@ def compose_narration_script(
 
 
 def build_narration_script(
-    target: date, g: DayGanji | None = None, daily_tip: str | None = None, compact: bool = False
+    target: date, g: DayGanji | None = None, daily_tip: str | None = None, compact: bool = False, lang: str = "ko"
 ) -> str:
-    """날짜와 일진으로 낭독용 나레이션 대본을 만든다(규칙 기반)."""
+    """날짜와 일진으로 낭독용 나레이션 대본을 만든다(규칙 기반 · ko/zh/en)."""
     from .models import format_date_label
 
+    lang = langs.normalize_lang(lang)
     g = g or day_ganji(target)
+    tip = daily_tip if (daily_tip is not None and str(daily_tip).strip()) else build_daily_tip(target, g, lang)
+    if lang == "zh":
+        return _build_narration_zh(target, g, tip, compact)
+    if lang == "en":
+        return _build_narration_en(target, g, tip, compact)
     rels = all_relations(g)
-    tip = daily_tip if (daily_tip is not None and str(daily_tip).strip()) else build_daily_tip(target, g)
     return compose_narration_script(
         format_date_label(target), g.name, g.element, g.animal, best_zodiac_names(rels), tip, compact=compact
     )
 
 
-def is_usable_daily_tip(text: str | None) -> bool:
+def _last_sentence(text: str, lang: str = "ko") -> str:
+    """오늘의 팁에서 실천 조언 문장(마지막 문장)을 꺼낸다."""
+    t = " ".join(str(text or "").split())
+    if not t:
+        return ""
+    if lang == "zh":
+        parts = [p.strip() for p in t.split("。") if p.strip()]
+        return (parts[-1] if len(parts) > 1 else t) + "。"
+    if lang == "en":
+        parts = [p.strip() for p in t.split(". ") if p.strip()]
+        out = parts[-1] if len(parts) > 1 else t
+        return out if out.endswith((".", "!", "?")) else out + "."
+    return _tip_action_clause(t)
+
+
+def _zh_animal_of(g: DayGanji) -> str:
+    return langs.ZH_ZODIAC_NAMES[g.branch_idx % 12]
+
+
+def _build_narration_zh(target: date, g: DayGanji, daily_tip: str, compact: bool = False) -> str:
+    label = langs.format_date_label(target, "zh")
+    rels = all_relations(g, "zh")
+    names = best_zodiac_names(rels)
+    if compact:
+        zs = "、".join(f"属{n}" for n in names[:4])
+        mid = f"{zs}运势最旺。" if zs else ""
+        return f"{label}，{g.hanja}日。{mid}{banks.ZH_NARRATION_CTA_SHORT}"
+    spoken = banks.ZH_ELEMENT_SPOKEN.get(g.element, "平和的气场")
+    animal = _zh_animal_of(g)
+    parts = [f"{label}，今天是{g.hanja}日，{spoken}环绕的{animal}日。"]
+    if names:
+        parts.append(f"{'、'.join('属' + n for n in names[:4])}的朋友运势最旺。")
+    action = _last_sentence(daily_tip, "zh")
+    if action:
+        parts.append(action)
+    parts.append(banks.ZH_NARRATION_CTA)
+    return "".join(parts)
+
+
+def _join_and_en(names: list[str]) -> str:
+    names = [n for n in names if n]
+    if not names:
+        return ""
+    if len(names) == 1:
+        return names[0]
+    if len(names) == 2:
+        return f"{names[0]} and {names[1]}"
+    return ", ".join(names[:-1]) + f", and {names[-1]}"
+
+
+def _build_narration_en(target: date, g: DayGanji, daily_tip: str, compact: bool = False) -> str:
+    label = langs.format_date_long(target, "en")
+    vibe = langs.day_vibe(target, g.element)
+    rels = western_relations(target)
+    trine = [r.zodiac.name for r in rels if r.category == "trine"]
+    boost = [r.zodiac.name for r in rels if r.category == "boost"]
+    if compact:
+        best = trine + boost
+        return (
+            f"{label} — a {vibe['spoken']} day. {_join_and_en(best[:4])} shine today. "
+            f"{banks.EN_NARRATION_CTA_SHORT}"
+        )
+    parts = [f"It's {label} — a {vibe['spoken']} day."]
+    el_day = langs.WESTERN_ELEMENT_EN[vibe["day_element"]]
+    el_week = langs.WESTERN_ELEMENT_EN[vibe["weekday_element"]]
+    if trine and boost:
+        parts.append(
+            f"{el_day} signs {_join_and_en(trine)} are in harmony, and {el_week} signs {_join_and_en(boost)} "
+            f"get a boost from the {vibe['planet_en']}."
+        )
+    elif trine:
+        parts.append(f"{el_day} signs {_join_and_en(trine)} are in harmony today.")
+    action = _last_sentence(daily_tip, "en")
+    if action:
+        parts.append(action)
+    parts.append(banks.EN_NARRATION_CTA)
+    return " ".join(parts)
+
+
+def is_usable_daily_tip(text: str | None, lang: str = "ko") -> bool:
     s = " ".join(str(text or "").split())
+    lang = langs.normalize_lang(lang)
+    if lang == "zh":
+        return 12 <= len(s) <= 120
+    if lang == "en":
+        return 20 <= len(s) <= 220
     return 20 <= len(s) <= 140
 
 
-def is_usable_narration_script(text: str | None) -> bool:
+def is_usable_narration_script(text: str | None, lang: str = "ko") -> bool:
     s = " ".join(str(text or "").split())
+    lang = langs.normalize_lang(lang)
+    if lang == "zh":
+        return len(s) >= 20
+    if lang == "en":
+        return len(s) >= 40
     return len(s) >= 30
 
 

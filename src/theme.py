@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from .errors import ThemeError
+from . import langs
 
 # --------------------------------------------------------------------------- #
 # 일진 천간 오행(목·화·토·금·수) 5색 전통 테마 팔레트
@@ -148,12 +149,40 @@ def apply_element_theme(theme: "Theme", element: str) -> "Theme":
 
 
 def resolve_theme_for_date(theme: "Theme", target: Any, mode: str | None = None) -> "Theme":
-    """날짜(또는 수동 theme_mode)에 맞는 오행 테마를 적용한 Theme를 반환한다."""
+    """날짜(또는 수동 theme_mode)에 맞는 오행 테마를 적용한 Theme을 반환한다."""
     use_mode = str(mode).strip().lower() if mode else theme_mode_of(theme)
     element = resolve_element_key(target, use_mode)
     if element is None:
         return theme
     return apply_element_theme(theme, element)
+
+
+def apply_lang_theme(theme: "Theme", lang: str = "ko") -> "Theme":
+    """언어(ko/zh/en)별 content 문구와 나레이션 음성 설정을 적용한 새 Theme를 돌려준다.
+
+    - ko: 기존 theme.json content를 그대로 두고, 새로 추가된 키만 기본값으로 채운다.
+    - zh/en: 캔버스·제목·배너·안내문·나레이션 CTA 음성 경로를 해당 언어 기본값으로 바꾼다.
+      (CLI --theme로 직접 덮어쓴 값이 있으면 그 값을 우선한다)
+    """
+    lang = langs.normalize_lang(lang)
+    data = copy.deepcopy(theme.data)
+    content = dict(data.get("content", {}) or {})
+    lang_content = langs.LANG_CONTENT.get(lang, {})
+    if lang == "ko":
+        for k, v in lang_content.items():
+            content.setdefault(k, v)
+    else:
+        content.update(lang_content)
+    data["content"] = content
+    data["lang"] = lang
+    audio = dict(data.get("audio", {}) or {})
+    audio_cfg = langs.LANG_AUDIO.get(lang, {})
+    if lang != "ko":
+        audio["narration_path"] = audio_cfg.get("narration_path", audio.get("narration_path", "assets/narration_cta.mp3"))
+        audio["daily_narration_voice"] = audio_cfg.get("daily_narration_voice", audio.get("daily_narration_voice", ""))
+        audio["daily_narration_rate"] = audio_cfg.get("daily_narration_rate", audio.get("daily_narration_rate", ""))
+    data["audio"] = audio
+    return Theme(data, theme.project_root, theme.path)
 
 
 DEFAULT_THEME: dict[str, Any] = {
@@ -191,13 +220,20 @@ DEFAULT_THEME: dict[str, Any] = {
         "cta_emphasis": "두 번 톡톡! 복 받아 가세요",
         "notice_text": "오늘과 내 띠의 전통 풀이 · 출생년도는 입춘 이후 기준",
         "intro_title": "오늘의 일진",
+        "intro_big_line": "{ganji_name}일 · {animal}의 날",
+        "intro_chip": "천간 오행 · {element_label} {element_name} 기운",
         "intro_tip_title": "오늘의 한 줄 팁",
+        "intro_best_label": "오늘 특히 좋은 띠",
         "intro_subtitle": "12띠의 오늘 운세를 하나씩 짚어드립니다",
         "intro_hint": "좋아요·구독하고 내일 운세도 받아보세요",
+        "intro_strip_label": "이어서 12띠 운세가 이어집니다",
         "outro_line1": "오늘의 운세는 어떠셨나요?",
         "outro_line2": "내일도 좋은 기운 가득하세요!",
         "outro_cta": "좋아요 · 구독 · 알림 설정",
         "outro_footer": "내일 다시 만나요!",
+        "legend_good": "대길(합·내 띠 날)",
+        "legend_neutral": "무난(평·파)",
+        "legend_caution": "조심(충·형·해)",
     },
     "show_status_icon": True,
     "show_ganji_in_canvas": True,

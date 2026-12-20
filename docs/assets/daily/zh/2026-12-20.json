@@ -1,0 +1,18 @@
+{
+  "date": "2026-12-20",
+  "date_label": "12月20日 星期日",
+  "lang": "zh",
+  "day_ganji": "戊辰日(龙日)",
+  "ganji_name": "戊辰日",
+  "ganji_hanja": "戊辰",
+  "element": "earth",
+  "element_label": "土",
+  "daily_tip": "冬日土厚干燥，宜多饮温润汤水，静心梳理手头琐碎，行事多一份从容。",
+  "narration_script": "12月20日 星期日，今天是戊辰日，厚土之气深沉的龙日。属鼠、属龙、属猴、属鸡的朋友运势最旺。冬日宜温润静心，放慢脚步从容行事。找到你的生肖，双击接福！",
+  "narration_script_short": "12月20日 星期日，戊辰日。属鼠、属龙、属猴、属鸡运势最旺。找到你的生肖，双击接福！",
+  "audio": "./assets/daily/zh/2026-12-20.mp3",
+  "voice": "zh-CN-XiaoxiaoNeural",
+  "provider": "edge",
+  "duration_sec": 16.608,
+  "generated_at": "2026-12-20T12:39:44"
+}

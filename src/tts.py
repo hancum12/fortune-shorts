@@ -26,14 +26,29 @@ from pathlib import Path
 from typing import Any
 
 from .errors import FortuneShortsError
+from . import langs
 
 logger = logging.getLogger(__name__)
 
-EDGE_VOICES = ("ko-KR-SunHiNeural", "ko-KR-InJoonNeural")
+EDGE_VOICES = (
+    "ko-KR-SunHiNeural", "ko-KR-InJoonNeural",
+    "zh-CN-XiaoxiaoNeural", "zh-CN-YunxiNeural",
+    "en-US-JennyNeural", "en-US-AriaNeural",
+)
 DEFAULT_EDGE_VOICE = "ko-KR-SunHiNeural"
 DEFAULT_EDGE_RATE = "+12%"
 DEFAULT_GEMINI_TTS_MODEL = "gemini-2.5-flash-preview-tts"
 DEFAULT_GEMINI_TTS_VOICE = "Kore"
+
+
+def default_voice_for(lang: str = "ko") -> str:
+    lang = langs.normalize_lang(lang)
+    return langs.LANG_AUDIO.get(lang, {}).get("daily_narration_voice", DEFAULT_EDGE_VOICE)
+
+
+def default_rate_for(lang: str = "ko") -> str:
+    lang = langs.normalize_lang(lang)
+    return langs.LANG_AUDIO.get(lang, {}).get("daily_narration_rate", DEFAULT_EDGE_RATE)
 
 
 class TtsError(FortuneShortsError):
@@ -97,6 +112,7 @@ def synthesize_gemini_tts(
     model: str = DEFAULT_GEMINI_TTS_MODEL,
     voice: str = DEFAULT_GEMINI_TTS_VOICE,
     timeout: int = 120,
+    lang: str = "ko",
 ) -> Path:
     """Gemini TTS(generateContent AUDIO)로 음성을 합성해 WAV로 저장한다."""
     text = " ".join(str(text or "").split())
@@ -105,8 +121,9 @@ def synthesize_gemini_tts(
         raise TtsError("Gemini TTS를 쓰려면 GEMINI_API_KEY가 필요합니다.")
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
+    prompt = langs.LANG_AUDIO.get(langs.normalize_lang(lang), {}).get("gemini_tts_prompt", "한국어로 따뜻하고 자연스럽게 읽어 주세요")
     body = {
-        "contents": [{"parts": [{"text": f"한국어로 따뜻하고 자연스럽게 읽어 주세요:\n{text}"}]}],
+        "contents": [{"parts": [{"text": f"{prompt}:\n{text}"}]}],
         "generationConfig": {
             "responseModalities": ["AUDIO"],
             "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice or DEFAULT_GEMINI_TTS_VOICE}}},
@@ -166,20 +183,24 @@ def synthesize_daily_audio(
     gemini_api_key: str | None = None,
     force: bool = False,
     logger_: logging.Logger | None = None,
+    lang: str = "ko",
 ) -> dict[str, Any]:
     """그날의 나레이션 대본 → outputs/.../narration_daily.mp3.
 
     반환: {"path": Path, "provider": str, "voice": str, "duration_sec": float, "cached": bool, "fingerprint": str}
     `provider="edge"`(기본)가 실패하고 Gemini 키가 있으면 Gemini TTS로 자동 폴백한다.
+    lang으로 목소리 기본값(ko: ko-KR-SunHiNeural · zh: zh-CN-XiaoxiaoNeural · en: en-US-JennyNeural)을 고른다.
     """
     log = logger_ or logger
+    lang = langs.normalize_lang(lang)
     text = " ".join(str(script_text or "").split())
     if not text:
         raise TtsError("나레이션 대본이 비어 있어 오디오를 만들 수 없습니다.")
     out_dir = Path(out_dir)
     provider = (provider or "edge").strip().lower()
-    use_voice = voice or (DEFAULT_GEMINI_TTS_VOICE if provider.startswith("gemini") else DEFAULT_EDGE_VOICE)
-    use_rate = (rate if rate is not None else DEFAULT_EDGE_RATE) if provider == "edge" else ""
+    default_voice = default_voice_for(lang)
+    use_voice = voice or (DEFAULT_GEMINI_TTS_VOICE if provider.startswith("gemini") else default_voice)
+    use_rate = (rate if rate is not None else default_rate_for(lang)) if provider == "edge" else ""
     fp = script_fingerprint(text, provider, use_voice, use_rate)
     ext = "wav" if provider.startswith("gemini") else "mp3"
     audio_path = out_dir / f"narration_daily.{ext}"
@@ -198,11 +219,11 @@ def synthesize_daily_audio(
             "duration_sec": dur, "cached": True, "fingerprint": fp, "script": text,
         }
 
-    log.info("나레이션 합성 시작: provider=%s voice=%s (%.0f자)", provider, use_voice, len(text))
+    log.info("나레이션 합성 시작: provider=%s voice=%s lang=%s (%.0f자)", provider, use_voice, lang, len(text))
     err: Exception | None = None
     if provider in ("edge", "auto"):
         try:
-            synthesize_edge(text, audio_path, voice=use_voice or DEFAULT_EDGE_VOICE, rate=use_rate or DEFAULT_EDGE_RATE)
+            synthesize_edge(text, audio_path, voice=use_voice or default_voice, rate=use_rate or default_rate_for(lang))
             provider_used = "edge"
             err = None
         except Exception as exc:  # noqa: BLE001
@@ -216,7 +237,7 @@ def synthesize_daily_audio(
         try:
             gmodel = os.environ.get("GEMINI_TTS_MODEL", "").strip() or DEFAULT_GEMINI_TTS_MODEL
             gvoice = voice if (voice and provider.startswith("gemini")) else DEFAULT_GEMINI_TTS_VOICE
-            wav = synthesize_gemini_tts(text, audio_path, api_key=gemini_api_key, model=gmodel, voice=gvoice)
+            wav = synthesize_gemini_tts(text, audio_path, api_key=gemini_api_key, model=gmodel, voice=gvoice, lang=lang)
             audio_path = wav
             provider_used = "gemini"
             err = None
@@ -230,8 +251,9 @@ def synthesize_daily_audio(
     dur = _probe_duration(audio_path)
     meta = {
         "date_dir": out_dir.name,
+        "lang": lang,
         "provider": provider_used,
-        "voice": voice or (DEFAULT_GEMINI_TTS_VOICE if provider_used == "gemini" else DEFAULT_EDGE_VOICE),
+        "voice": voice or (DEFAULT_GEMINI_TTS_VOICE if provider_used == "gemini" else default_voice),
         "rate": use_rate if provider_used == "edge" else "",
         "duration_sec": round(dur, 3),
         "fingerprint": fp,
@@ -256,6 +278,8 @@ __all__ = [
     "DEFAULT_GEMINI_TTS_MODEL",
     "DEFAULT_GEMINI_TTS_VOICE",
     "TtsError",
+    "default_voice_for",
+    "default_rate_for",
     "script_fingerprint",
     "synthesize_edge",
     "synthesize_gemini_tts",

@@ -31,6 +31,69 @@
 
 ---
 
+## 🌍 글로벌 3개국 버전 (🇰🇷 12띠 · 🇨🇳 十二生肖 · 🇺🇸 12별자리) — 2026-12-20 추가
+
+같은 스튜디오에서 **한국(12띠) / 중국(十二生肖 · 简体中文) / 미국(12별자리 · English)** 세 가지 버전을 골라 유튜브 쇼츠를 만들 수 있습니다. 스튜디오 UI·안내·버튼은 한국어 그대로이고, **캔버스에 그려지는 영상(제목·날짜 배지·카드 12개·등급 배지·범례·하단 배너·안내문)·나레이션 대본·유튜브 쇼츠 복붙 양식**이 선택한 국가의 언어와 콘텐츠로 즉시 바뀝니다.
+
+### 웹 스튜디오 (`docs/index.html`)
+
+- 상단 **`🇰🇷 한국 (12띠)` / `🇨🇳 중국 (十二生肖)` / `🇺🇸 미국 (Zodiac)`** 버튼(선택기)으로 전환합니다. 같은 날짜 기준으로 그 언어의 12개 항목을 다시 채우고, 캔버스·편집기·나레이션 대본·복붙 양식·나레이션 음성(`docs/assets/daily/zh|en/날짜.mp3` 또는 `assets/narration_cta_zh|en.mp3`)이 함께 바뀝니다.
+- 글로벌 문구 뱅크·규칙은 `src/langs.py` · `src/langs_banks.py` 를 단일 원천으로 `python3 -m src.export_web_i18n` 이 `docs/i18n-data.js` 로 내보내 Python과 웹이 같은 문구를 씁니다.
+- AI로 생성하기(Gemini/OpenAI)의 프롬프트도 선택한 언어(중국어/영어)에 맞춰 바뀌고, 등급·근거는 항상 규칙 엔진 결과로 확정합니다.
+- 롱폼 스튜디오(`longform.html`)는 한국어(12띠) 버전 전용입니다.
+
+### 🇨🇳 중국 버전 (`zh`, 十二生肖 · 简体中文)
+
+| 항목 | 내용 |
+|---|---|
+| 타이틀 | `今日生肖运势` |
+| 날짜 배지 | `12月20日 星期日 · 戊辰日(龙日)` |
+| 등급 · 범례 | `大吉` · `平稳` · `注意` / `大吉(合·本命)  平稳(平·破)  注意(冲·刑·害)` |
+| 하단 CTA 배너 | `找到你的生肖双击接福 ♥` |
+| 안내문 | `每日生肖运势 · 出生年份以立春为界 · 仅供娱乐参考` |
+| 운세 근거 | 같은 60갑자 일진 × 十二生肖 전통 상성(本命日·六合·三合·相冲·相刑·相害·相破·平) |
+| 나레이션 | `edge-tts` `zh-CN-XiaoxiaoNeural` (+8%) · 고정 CTA `assets/narration_cta_zh.mp3` |
+| 유튜브 쇼츠 복붙 양식 | 제목 `12月20日 星期日 今日生肖运势 | 十二生肖 #今日运势 #十二生肖` · 해시태그 `#今日运势 #十二生肖 #每日运势 #接好运 #Shorts` · 중국어 설명·고정 댓글 |
+
+### 🇺🇸 미국 버전 (`en`, 12별자리 · English — Western Zodiac)
+
+| 항목 | 내용 |
+|---|---|
+| 타이틀 | `TODAY'S ZODIAC` |
+| 날짜 배지 | `Dec 20 · Sun · Fire & Earth Vibe` (요일 지배 행성 원소 + 일진 천간 오행에서 뽑은 데일리 테마) |
+| 등급 · 범례 | `Great` · `Steady` · `Careful` / `Great (Lucky)  Steady (Balanced)  Careful (Mindful)` |
+| 하단 CTA 배너 | `Double-tap your sign for good luck ♥` |
+| 안내문 | `Daily Astrology & Zodiac Guide · For Entertainment` |
+| 12별자리 | `Aries`(Mar 21 – Apr 19) ~ `Pisces`(Feb 19 – Mar 20) — 카드에 출생연도 대신 별자리 기간 표시 |
+| 아이콘 | 양·황소·쌍둥이·게·사자·처녀·천칭·전갈·사수·염소·물병·물고기 벡터 아이콘(`src/icons.py` Pillow · `docs/index.html` Canvas 같은 좌표/색) |
+| 운세 근거 | 그날의 일진 천간 오행을 4원소로 변환한 **day 원소** + 요일 지배 행성 원소(일=Fire/태양 … 토=Earth/토성) 기준 `trine`(같은 원소 ○) · `boost`(지배 원소 ○) · `flow`(상생 원소 △) · `clash`(상극 원소 !) · `neutral`(△) |
+| 나레이션 | `edge-tts` `en-US-JennyNeural` (+5%) · 고정 CTA `assets/narration_cta_en.mp3` |
+| 유튜브 쇼츠 복붙 양식 | 제목 `Dec 20 · Sun · Today's Zodiac Horoscope | Aries~Pisces #zodiac #horoscope #shorts` · 해시태그 `#zodiac #horoscope #astrology #dailyhoroscope #Shorts` · 영어 설명·고정 댓글 |
+
+> 글로벌 버전의 복붙 양식은 **유튜브 쇼츠 전용**이며 틱톡·더우인 문구/해시태그(`#fyp` 등)는 넣지 않습니다.
+
+### Python CLI 사용법
+
+```bash
+# 중국어(十二生肖) 2026-12-20 샘플 → outputs/2026-12-20-zh/{shorts.mp4, preview.png, metadata.txt}
+python3 main.py generate --date 2026-12-20 --lang zh --auto
+python3 main.py verify   --date 2026-12-20 --lang zh
+
+# 미국(12별자리) 2026-12-20 샘플 → outputs/2026-12-20-en/{shorts.mp4, preview.png, metadata.txt}
+python3 main.py generate --date 2026-12-20 --lang en --auto
+python3 main.py verify   --date 2026-12-20 --lang en
+
+# 미리보기만 / 규칙 기반(로컬) 생성 / 언어별 해설 음성 미리 배포
+python3 main.py preview --date 2026-12-20 --lang zh --auto
+python3 main.py generate --date 2026-12-20 --lang en --auto --provider local
+python3 main.py narrate  --date 2026-12-20 --lang zh --days 1
+```
+
+- `--lang ko`(기본)는 기존과 100% 동일하게 `outputs/YYYY-MM-DD/`, `data/fortunes_YYYY-MM-DD.json`, `docs/assets/daily/YYYY-MM-DD.mp3` 를 씁니다.
+- `--lang zh|en` 은 `outputs/YYYY-MM-DD-zh|en/`, `data/fortunes_YYYY-MM-DD_zh|en.json`, `docs/assets/daily/zh|en/YYYY-MM-DD.mp3`(+`.json`, `index.json`)을 씁니다.
+- Gemini 프롬프트(`--provider gemini|auto`)도 중국어(简体中文)/영어(English) 지시문으로 바뀌며, 실패·키 없음 시 규칙 기반 내장 생성기로 폴백합니다.
+- `--auto` 로 만든 zh/en 해설 음성은 `docs/assets/daily/zh|en/2026-12-20.mp3` 로도 자동 배포되어 웹 스튜디오에서 키 없이 재생됩니다.
+
 ---
 
 ## 🎨 일진 오행 5색 테마 · 오늘의 한 줄 팁 · 나레이션 대본

@@ -23,6 +23,11 @@
   .topbar-inner{max-width:1280px; margin:0 auto; display:flex; flex-wrap:wrap; align-items:center; gap:8px;}
   .brand{display:flex; align-items:center; gap:8px; font-weight:900; font-size:17px; margin-right:auto;}
   .brand .logo{width:30px; height:30px; border-radius:9px; background:linear-gradient(145deg,#e67547,#c8431f); display:grid; place-items:center; color:#ffe9b4; font-size:17px; border:2px solid var(--gold);}
+  .lang-bar{display:flex; gap:3px; background:var(--panel2); border:1px solid var(--line); border-radius:11px; padding:3px;}
+  .lang-bar button{border:0; background:transparent; color:var(--muted); padding:6px 9px; border-radius:8px; font-size:13px; font-weight:800; white-space:nowrap; transition:.15s;}
+  .lang-bar button:hover{color:var(--gold2);}
+  .lang-bar button.on{background:linear-gradient(135deg,#e67547,#c8431f); color:#fff; box-shadow:0 0 0 1px var(--gold) inset;}
+  @media(max-width:600px){ .lang-bar{order:5; width:100%; justify-content:center;} .lang-bar button{flex:1; text-align:center; padding:7px 4px; font-size:12.5px;} }
   .btn{border:1px solid var(--line); background:var(--panel2); color:var(--text); padding:8px 12px; border-radius:10px; font-size:14px; font-weight:700; white-space:nowrap; transition:.15s;}
   .btn:hover{border-color:var(--gold); color:var(--gold2);}
   .btn.primary{background:linear-gradient(135deg,#e67547,#c8431f); border-color:var(--gold); color:#fff;}
@@ -149,6 +154,11 @@
 <header class="topbar">
   <div class="topbar-inner">
     <div class="brand"><span class="logo">福</span><span>띠별 운세 쇼츠 스튜디오</span></div>
+    <div class="lang-bar" id="langBar" role="group" aria-label="국가 버전 선택 (한국 12띠 · 중국 十二生肖 · 미국 Zodiac)">
+      <button type="button" data-lang="ko" class="on" title="한국 12띠 · 오늘의 띠별 운세 (기본)">🇰🇷 한국 (12띠)</button>
+      <button type="button" data-lang="zh" title="중국 十二生肖 · 今日生肖运势 (简体中文)">🇨🇳 중국 (十二生肖)</button>
+      <button type="button" data-lang="en" title="미국 12별자리 · TODAY'S ZODIAC (English)">🇺🇸 미국 (Zodiac)</button>
+    </div>
     <button class="btn primary" id="btnAutoTop" title="선택한 날짜의 60갑자 일진·상성에 맞춰 12띠 운세를 자동으로 채웁니다">🎲 오늘 운세 자동 채우기</button>
     <button class="btn" id="btnPlayTop">▶ 미리 재생</button>
     <button class="btn" id="btnPngTop">⬇ PNG 저장</button>
@@ -230,7 +240,7 @@
     </div>
 
     <div class="panel" style="padding:10px 12px">
-      <h2 style="margin:0 0 6px">12띠 운세 편집 <span class="hint" style="font-weight:400">— 입력하면 오른쪽(모바일은 위) 미리보기에 바로 반영됩니다</span></h2>
+      <h2 style="margin:0 0 6px"><span id="editorHeading">12띠 운세 편집</span> <span class="hint" style="font-weight:400">— 입력하면 오른쪽(모바일은 위) 미리보기에 바로 반영됩니다</span></h2>
       <div id="rows" style="display:flex; flex-direction:column; gap:8px;"></div>
     </div>
 
@@ -381,6 +391,8 @@
 
 <!-- 롱폼 스튜디오와 공유하는 코어 (일진·상성·롱폼 대본 빌더) -->
 <script src="./longform-core.js?v=3"></script>
+<!-- 글로벌 3개국(ko/zh/en) 문구·규칙 데이터 (python3 -m src.export_web_i18n 로 생성) -->
+<script src="./i18n-data.js?v=1"></script>
 <!-- mp4-muxer 5.1.3 (로컬 번들 — 외부 CDN 장애 없이 GitHub Pages에서 직접 로드) -->
 <script src="./vendor/mp4-muxer.min.js"></script>
 <script>
@@ -400,6 +412,78 @@ const ZODIAC = [
 ];
 const ICON_LABEL = { '○':'대길', '△':'무난', '!':'조심' };
 const ICONS = ['○','△','!'];
+
+/* =========================================================================
+   0-B. 글로벌 3개국 버전 (🇰🇷 ko 한국 12띠 · 🇨🇳 zh 중국 十二生肖 · 🇺🇸 en 미국 12별자리)
+        문구·규칙은 docs/i18n-data.js (python3 -m src.export_web_i18n 생성) 와 공유한다.
+   ========================================================================= */
+const I18N = window.FORTUNE_I18N || null;
+const LANG_KEYS = ['ko','zh','en'];
+const ZH_ZODIAC = ((I18N && I18N.zh.zodiac) || ['鼠','牛','虎','兔','龙','蛇','马','羊','猴','鸡','狗','猪']).map((name, i) => ({ key: ZODIAC[i].key, name }));
+const EN_SIGNS = (I18N && I18N.en.signs) || [];
+const LANG_GRADES = (I18N && I18N.grades) || {
+  ko: { '○':'대길', '△':'무난', '!':'조심' },
+  zh: { '○':'大吉', '△':'平稳', '!':'注意' },
+  en: { '○':'Great', '△':'Steady', '!':'Careful' },
+};
+const LANG_LEGEND = (I18N && I18N.legend) || {
+  ko: ['대길(합·내 띠 날)','무난(평·파)','조심(충·형·해)'],
+  zh: ['大吉(合·本命)','平稳(平·破)','注意(冲·刑·害)'],
+  en: ['Great (Lucky)','Steady (Balanced)','Careful (Mindful)'],
+};
+const WEEKDAYS_KO = ['일','월','화','수','목','금','토'];
+const WEEKDAYS_ZH = ['日','一','二','三','四','五','六'];
+const WEEKDAYS_EN = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const WEEKDAY_LONG_EN = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MONTH_SHORT_EN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONTH_LONG_EN = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const EN_WEEKDAY_RULERS = (I18N && I18N.en.weekdayRulers) || ['sun','moon','mars','mercury','jupiter','venus','saturn'];
+const EN_PLANETS = (I18N && I18N.en.planets) || {
+  sun:{ en:'Sun', sign:'leo', element:'fire' }, moon:{ en:'Moon', sign:'cancer', element:'water' },
+  mars:{ en:'Mars', sign:'aries', element:'fire' }, mercury:{ en:'Mercury', sign:'gemini', element:'air' },
+  jupiter:{ en:'Jupiter', sign:'sagittarius', element:'fire' }, venus:{ en:'Venus', sign:'taurus', element:'earth' },
+  saturn:{ en:'Saturn', sign:'capricorn', element:'earth' },
+};
+const EN_ELEMENT = { fire:'Fire', earth:'Earth', air:'Air', water:'Water' };
+const EN_STEM_TO_WESTERN = (I18N && I18N.en.stemToWestern) || { wood:'earth', fire:'fire', earth:'earth', metal:'air', water:'water' };
+
+function zodiacListFor(lang){ return lang === 'en' ? EN_SIGNS : (lang === 'zh' ? ZH_ZODIAC : ZODIAC); }
+function iconLabelOf(icon, lang){
+  const table = LANG_GRADES[lang || state.lang] || LANG_GRADES.ko;
+  return table[icon] || ICON_LABEL[icon] || '';
+}
+function weekdayIndexSun0(dateStr){
+  const [y, m, d] = String(dateStr).split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+function formatDateLabelLang(dateStr, lang){
+  const [y, m, d] = String(dateStr).split('-').map(Number);
+  const wd = weekdayIndexSun0(dateStr);
+  if (lang === 'zh') return `${m}月${d}日 星期${WEEKDAYS_ZH[wd]}`;
+  if (lang === 'en') return `${MONTH_SHORT_EN[m-1]} ${d} · ${WEEKDAYS_EN[wd]}`;
+  return `${m}월 ${d}일 ${WEEKDAYS_KO[wd]}요일`;
+}
+function formatDateLongLang(dateStr, lang){
+  const [y, m, d] = String(dateStr).split('-').map(Number);
+  if (lang === 'en') return `${WEEKDAY_LONG_EN[weekdayIndexSun0(dateStr)]}, ${MONTH_LONG_EN[m-1]} ${d}`;
+  return formatDateLabelLang(dateStr, lang);
+}
+/* 그날의 웨스턴 데일리 테마 — 요일 지배 행성 원소 + 일진 천간 오행(4원소 변환) */
+function dayVibeInfo(dateStr){
+  const wd = weekdayIndexSun0(dateStr);
+  const planetKey = EN_WEEKDAY_RULERS[wd] || 'sun';
+  const planet = EN_PLANETS[planetKey] || EN_PLANETS.sun;
+  const g = dayGanji(dateStr);
+  const dayEl = EN_STEM_TO_WESTERN[g.element] || 'earth';
+  const els = [planet.element].concat(dayEl !== planet.element ? [dayEl] : []);
+  const short = els.map(e => EN_ELEMENT[e]).join(' & ');
+  const spoken = els.map(e => EN_ELEMENT[e]).join(' and ');
+  return {
+    planetKey, planetEn: planet.en, planetElement: planet.element, planetSignKey: planet.sign,
+    weekdayElement: planet.element, dayElement: dayEl, elements: els,
+    short, spoken, vibe: `${short} Vibe`,
+  };
+}
 
 const STEMS = ['갑','을','병','정','무','기','경','신','임','계'];
 const STEMS_HANJA = ['甲','乙','丙','丁','戊','己','庚','辛','壬','癸'];
@@ -450,8 +534,10 @@ function dayGanji(dateStr){
   const animal = BRANCH_ANIMALS[branchIdx];
   const element = STEM_ELEMENTS[stemIdx];
   const em = ELEMENT_META[element];
+  const zhAnimal = ZH_ZODIAC[branchIdx].name;
   return {
     dateStr, idx, stemIdx, branchIdx, stem, branch, hanja, animal,
+    zhAnimal, zhDayLabel: `${hanja}日`, zhAnimalLabel: `${zhAnimal}日`, zhFullLabel: `${hanja}日(${zhAnimal}日)`,
     element, elementKo: em.ko, elementHanja: em.hanja, elementName: em.name,
     elementLabel: `${em.ko}(${em.hanja})`,
     name: stem + branch,
@@ -491,7 +577,41 @@ function clipTip(text, g){
   }
   return text.slice(0, 74).trim();
 }
+function buildDailyTipZh(dateStr, salt=0){
+  const Z = I18N.zh, g = dayGanji(dateStr), season = seasonKeyOf(dateStr);
+  const openers = (Z.tipOpeners[g.element] && Z.tipOpeners[g.element][season]) || Z.tipOpeners[g.element].winter;
+  const actions = Z.tipActions[g.element] || Z.tipActions.earth;
+  const yday = dayOfYear(dateStr), year = Number(String(dateStr).split('-')[0]);
+  const seed1 = g.idx * 37 + yday * 13 + year * 3 + salt * 7;
+  const seed2 = g.idx * 53 + yday * 17 + year * 7 + salt * 11;
+  const opener = openers[((seed1 % openers.length) + openers.length) % openers.length];
+  const action = actions[((seed2 % actions.length) + actions.length) % actions.length];
+  let text = `${g.hanja}日，${opener}。${action}`;
+  if (text.length < 20) text += (Z.tipTails[g.element] || '好运常伴。');
+  if (text.length > 70){
+    for (const o of openers){ const cand = `${g.hanja}日，${o}。${action}`; if (cand.length >= 18 && cand.length <= 70) return cand; }
+    return text.slice(0, 70).trim();
+  }
+  return text;
+}
+function buildDailyTipEn(dateStr, salt=0){
+  const E = I18N.en, g = dayGanji(dateStr), season = seasonKeyOf(dateStr);
+  const el = E.stemToWestern[g.element] || 'earth';
+  const openers = (E.tipOpeners[el] && E.tipOpeners[el][season]) || E.tipOpeners[el].winter;
+  const actions = E.tipActions[el] || E.tipActions.earth;
+  const yday = dayOfYear(dateStr), year = Number(String(dateStr).split('-')[0]);
+  const seed1 = g.idx * 37 + yday * 13 + year * 3 + salt * 7;
+  const seed2 = g.idx * 53 + yday * 17 + year * 7 + salt * 11;
+  const opener = openers[((seed1 % openers.length) + openers.length) % openers.length];
+  const action = actions[((seed2 % actions.length) + actions.length) % actions.length];
+  let text = `${opener}. ${action}`;
+  if (text.length < 50) text += ' ' + (E.tipTails[el] || 'Good energy is with you today.');
+  if (text.length > 160) text = text.slice(0, 157).trim() + '…';
+  return text;
+}
 function buildDailyTip(dateStr, salt=0){
+  if (state.lang === 'zh') return buildDailyTipZh(dateStr, salt);
+  if (state.lang === 'en') return buildDailyTipEn(dateStr, salt);
   const g = dayGanji(dateStr);
   const season = seasonKeyOf(dateStr);
   const openers = (TIP_OPENERS[g.element] && TIP_OPENERS[g.element][season]) || TIP_OPENERS[g.element].winter;
@@ -506,9 +626,13 @@ function buildDailyTip(dateStr, salt=0){
   return clipTip(`${g.name}일인 오늘은 ${opener} ${action}`, g);
 }
 function bestZodiacNames(dateStr){
+  const lang = state.lang || 'ko';
   const rels = allRelations(dateStr);
-  let names = rels.filter(r => r.grade === '○').map(r => ZODIAC[r.zodiacIndex].name);
-  if (!names.length) names = rels.filter(r => r.grade === '△').slice(0, 2).map(r => ZODIAC[r.zodiacIndex].name);
+  const ZL = zodiacListFor(lang);
+  let list = rels.filter(r => r.grade === '○');
+  if (lang === 'en') list = list.slice().sort((a, b) => (a.category === 'trine' ? 0 : 1) - (b.category === 'trine' ? 0 : 1));
+  let names = list.map(r => ZL[r.zodiacIndex].name);
+  if (!names.length) names = rels.filter(r => r.grade === '△').slice(0, 2).map(r => ZL[r.zodiacIndex].name);
   return names.slice(0, 4);
 }
 function joinZodiacs(names){
@@ -528,12 +652,67 @@ function tipActionClause(tip){
   }
   return action + ',';
 }
+function joinAndEn(arr){
+  arr = (arr || []).filter(Boolean);
+  if (!arr.length) return '';
+  if (arr.length === 1) return arr[0];
+  if (arr.length === 2) return `${arr[0]} and ${arr[1]}`;
+  return arr.slice(0, -1).join(', ') + `, and ${arr[arr.length - 1]}`;
+}
 function buildNarrationScript(dateStr, compact=false, tip){
+  const lang = state.lang || 'ko';
   const g = dayGanji(dateStr);
+  const label = dateLabelOf(dateStr);
+  const tipText = tip === undefined ? state.dailyTip : tip;
+  if (lang === 'zh'){
+    const Z = I18N.zh;
+    const rels = allRelations(dateStr);
+    let names = rels.filter(r => r.grade === '○').map(r => ZH_ZODIAC[r.zodiacIndex].name);
+    if (!names.length) names = rels.filter(r => r.grade === '△').slice(0, 2).map(r => ZH_ZODIAC[r.zodiacIndex].name);
+    if (compact){
+      const zs = names.slice(0, 4).map(n => `属${n}`).join('、');
+      return `${label}，${g.hanja}日。${zs ? zs + '运势最旺。' : ''}${Z.narrationCtaShort}`;
+    }
+    const spoken = Z.elementSpoken[g.element] || '平和的气场';
+    let out = `${label}，今天是${g.hanja}日，${spoken}环绕的${g.zhAnimal}日。`;
+    if (names.length) out += `${names.slice(0, 4).map(n => '属' + n).join('、')}的朋友运势最旺。`;
+    const t = String(tipText || '').replace(/\s+/g, ' ').trim();
+    if (t){
+      const parts = t.split('。').map(s => s.trim()).filter(Boolean);
+      const action = (parts.length > 1 ? parts[parts.length - 1] : t) + '。';
+      out += action;
+    }
+    return out + Z.narrationCta;
+  }
+  if (lang === 'en'){
+    const E = I18N.en, vibe = dayVibeInfo(dateStr);
+    const rels = westernRelations(dateStr);
+    const trine = rels.filter(r => r.category === 'trine').map(r => EN_SIGNS[r.zodiacIndex].name);
+    const boost = rels.filter(r => r.category === 'boost').map(r => EN_SIGNS[r.zodiacIndex].name);
+    const longLabel = formatDateLongLang(dateStr, 'en');
+    if (compact){
+      const best = trine.concat(boost).slice(0, 4);
+      return `${longLabel} — a ${vibe.spoken} day. ${joinAndEn(best)} shine today. ${E.narrationCtaShort}`;
+    }
+    let out = `It's ${longLabel} — a ${vibe.spoken} day.`;
+    const elDay = E.elementEn[vibe.dayElement], elWeek = E.elementEn[vibe.weekdayElement];
+    if (trine.length && boost.length){
+      out += ` ${elDay} signs ${joinAndEn(trine)} are in harmony, and ${elWeek} signs ${joinAndEn(boost)} get a boost from the ${vibe.planetEn}.`;
+    } else if (trine.length){
+      out += ` ${elDay} signs ${joinAndEn(trine)} are in harmony today.`;
+    }
+    const t = String(tipText || '').replace(/\s+/g, ' ').trim();
+    if (t){
+      const parts = t.split('. ').map(s => s.trim()).filter(Boolean);
+      let action = parts.length > 1 ? parts[parts.length - 1] : t;
+      if (!/[.!?]$/.test(action)) action += '.';
+      out += ' ' + action;
+    }
+    return out + ' ' + E.narrationCta;
+  }
   const spoken = ELEMENT_SPOKEN[g.element] || '좋은 기운이 도는';
   const names = bestZodiacNames(dateStr);
   const z = joinZodiacs(names);
-  const label = dateLabelOf(dateStr);
   if (compact){
     // 5~10초 분량 — 띠 이름은 가운뎃점으로 줄여 읽는다(Python build_narration_script(compact=True)와 동일).
     const zs = names.slice(0, 4).map(n => n.replace('띠', '')).join('·');
@@ -543,18 +722,17 @@ function buildNarrationScript(dateStr, compact=false, tip){
   }
   const parts = [`${label}, 오늘은 ${g.name}일이에요.`];
   parts.push(z ? `${spoken} ${g.animal}의 날이라 ${z}가 특히 좋습니다.` : `${spoken} ${g.animal}의 날이에요.`);
-  const action = tipActionClause(tip === undefined ? state.dailyTip : tip);
+  const action = tipActionClause(tipText);
   if (action) parts.push(action);
   parts.push(NARRATION_CTA);
   return parts.join(' ');
 }
-function dateLabelOf(dateStr){
-  const [y,m,d] = String(dateStr).split('-').map(Number);
-  const wd = new Date(Date.UTC(y, m-1, d)).getUTCDay();
-  return `${m}월 ${d}일 ${WEEKDAYS[wd]}요일`;
-}
+function dateLabelOf(dateStr){ return formatDateLabelLang(dateStr, state.lang || 'ko'); }
 function ganjiLabelOf(dateStr){
+  const lang = state.lang || 'ko';
   const g = dayGanji(dateStr);
+  if (lang === 'zh') return g.zhFullLabel;
+  if (lang === 'en') return dayVibeInfo(dateStr).vibe;
   return `${g.name}일(${g.animal} 날)`;
 }
 function zodiacRelation(g, zi){
@@ -574,8 +752,42 @@ function zodiacRelation(g, zi){
   const info = REL_INFO[cat];
   return { category: cat, relation: info.relation, grade: info.grade, label, summary: info.summary, help: info.help };
 }
+function zodiacRelationZh(g, zi){
+  const Z = I18N.zh;
+  const d = g.branchIdx, z = zi, k = pairKey(d, z), zb = Z.branches;
+  const lo = Math.min(d, z), hi = Math.max(d, z);
+  let cat, label;
+  if (d === z) { cat = 'same'; label = `本命日(${zb[d]}日)`; }
+  else if (YUKHAP_MAP[k]) { cat = 'yukhap'; label = `${zb[lo]}${zb[hi]}六合`; }
+  else if (samhapGroupOf(d) === samhapGroupOf(z)) { cat = 'samhap'; label = `${SAMHAP_GROUPS[samhapGroupOf(d)].map(i => zb[i]).join('')}三合`; }
+  else if (CHUNG_MAP[k]) { cat = 'chung'; label = `${zb[lo]}${zb[hi]}相冲`; }
+  else if (HYEONG_MAP[k]) { cat = 'hyeong'; label = `${zb[lo]}${zb[hi]}相刑`; }
+  else if (HAE_MAP[k]) { cat = 'hae'; label = `${zb[lo]}${zb[hi]}相害`; }
+  else if (PA_MAP[k]) { cat = 'pa'; label = `${zb[lo]}${zb[hi]}相破`; }
+  else { cat = 'pyeong'; label = `${zb[lo]}${zb[hi]}平`; }
+  return { category: cat, relation: Z.relNames[cat], grade: Z.relGrades[cat], label, summary: Z.relSummaries[cat], help: Z.relHelp[cat] };
+}
+function westernRelations(dateStr){
+  const E = I18N.en;
+  const vibe = dayVibeInfo(dateStr);
+  const dEl = vibe.dayElement, wEl = vibe.weekdayElement;
+  return EN_SIGNS.map((s, i) => {
+    const el = s.element;
+    let cat;
+    if (el === dEl) cat = 'trine';
+    else if (el === wEl) cat = 'boost';
+    else if (E.allies[dEl] === el) cat = 'flow';
+    else if (E.conflicts[dEl] === el) cat = 'clash';
+    else cat = 'neutral';
+    const info = E.relInfo[cat];
+    return { zodiacIndex: i, category: cat, relation: cat, grade: info.grade, label: info.label[el], summary: info.summary[el], help: info.help };
+  });
+}
 function allRelations(dateStr){
+  const lang = state.lang || 'ko';
+  if (lang === 'en') return westernRelations(dateStr);
   const g = dayGanji(dateStr);
+  if (lang === 'zh') return ZODIAC.map((z, i) => ({ zodiacIndex: i, ...zodiacRelationZh(g, i) }));
   return ZODIAC.map((z, i) => ({ zodiacIndex: i, ...zodiacRelation(g, i) }));
 }
 function computeBirthYears(zi, targetYear){
@@ -791,7 +1003,11 @@ function sampleFortunes(){
 }
 
 const state = {
+  lang: 'ko',                  // ko(한국 12띠) | zh(중국 十二生肖) | en(미국 12별자리)
   date: '2026-12-18',
+  introBestLabel: '오늘 특히 좋은 띠',
+  introStripLabel: '이어서 12띠 운세가 이어집니다',
+  legendGood: '대길(합·내 띠 날)', legendNeutral: '무난(평·파)', legendCaution: '조심(충·형·해)',
   themeMode: 'auto_element',   // auto_element | custom (수동 색상) — 날짜별 오행 테마 자동 적용
   dailyTip: '',                // 오늘의 일진 · 생활 한 줄 팁 (자동 생성, 직접 수정 가능)
   tipSalt: 0,                  // ‘다시 만들기’ 횟수(문구 뱅크에서 다른 조합을 고를 때)
@@ -1024,6 +1240,147 @@ function drawZodiacIcon(c, kind, cx, cy, size){
       E(45.5,64,2.2,3.2,'#B65C74',null); E(54.5,64,2.2,3.2,'#B65C74',null);
       blush([[26,60],[74,60]],5.5,3.4); eyes([[36,47],[64,47]],4.2);
       break;
+    /* ---------- 🇺🇸 미국 12별자리 (Western Zodiac) — Python src/icons.py 와 같은 좌표/색 ---------- */
+    case 'aries':
+      A(22,46,15,17,60,300,'#D8AA5C',7.5); A(78,46,15,17,240,480,'#D8AA5C',7.5);
+      A(22,46,7,8,70,290,'#B0803A',2.4); A(78,46,7,8,250,470,'#B0803A',2.4);
+      E(27,60,8,5,'#FADEC8'); E(73,60,8,5,'#FADEC8');
+      E(50,58,21,20,'#FFEEDC');
+      for (const [wx,wy,wr] of [[38,40,9],[62,40,9],[50,35,10],[44,44,8.5],[56,44,8.5]]) E(wx,wy,wr,wr,'#FCF8F0',OUT,2.0);
+      E(50,43,14,7.5,'#FCF8F0',null);
+      eyes([[42,60],[58,60]]);
+      E(50,68,4.2,3.2,'#F096A5',OUT,1.2);
+      L([[50,71],[50,73]],OUT,1.5);
+      A(46,74,4,3,10,170,OUT,1.5); A(54,74,4,3,10,170,OUT,1.5);
+      blush([[31,68],[69,68]],5,3);
+      break;
+    case 'taurus':
+      P([[30,32],[20,18],[8,10],[12,24],[26,40]], '#F4E4C4');
+      P([[70,32],[80,18],[92,10],[88,24],[74,40]], '#F4E4C4');
+      E(16,50,9,6,'#CE966E'); E(84,50,9,6,'#CE966E');
+      E(50,56,29,28,'#BA845A');
+      E(50,30,9,5.5,'#784E2E',null);
+      E(50,68,19,12.5,'#FAECDA');
+      E(43,67,2.5,3.1,'#7A4A2C',null); E(57,67,2.5,3.1,'#7A4A2C',null);
+      A(50,73,6,3.2,20,160,OUT,1.6);
+      E(50,83,6.5,6.5,null,'#F4C869',2.4);
+      blush([[25,62],[75,62]],5.4,3.1); eyes([[37,54],[63,54]]);
+      break;
+    case 'gemini':
+      for (const [cx_, hair] of [[33,'#92BEE8'],[67,'#F4ACBC']]) {
+        E(cx_,52,21,22,'#FFF0E2');
+        A(cx_,50,21,22,180,360,hair,9);
+        E(cx_,56,3.4,4.0,EYEC,null); E(cx_-1.1,54.6,1.1,1.1,WHT,null);
+        A(cx_,63,5,3,20,160,OUT,1.7);
+        E(cx_-11,63,4,2.4,'#F796A5',null); E(cx_+11,63,4,2.4,'#F796A5',null);
+      }
+      P([[50,12],[55,21],[50,30],[45,21]], '#F4C869');
+      break;
+    case 'cancer':
+      for (const sx of [-1,1]) for (const [x0_,y0_,x1_,y1_] of [[36,72,24,84],[43,76,36,90]]) L([[50+sx*(x0_-50),y0_],[50+sx*(x1_-50),y1_]],'#CE5C46',3.0);
+      for (const sx of [-1,1]) {
+        L([[50+sx*17,52],[50+sx*26,40]],'#CE5C46',4.5);
+        E(50+sx*30,34,10,12,'#F07860');
+        P([[50+sx*35,24],[50+sx*43,30],[50+sx*37,37]], '#F07860');
+        P([[50+sx*28,24],[50+sx*21,30],[50+sx*27,36]], '#F07860');
+      }
+      E(50,60,23,17,'#F07860');
+      for (const sx of [-1,1]) { L([[50+sx*8,48],[50+sx*8,40]],'#CE5C46',3.0); E(50+sx*8,36,6.2,6.2,WHT); E(50+sx*8+sx*0.6,37,2.6,2.8,EYEC,null); }
+      A(50,64,8,4,20,160,OUT,1.8);
+      blush([[36,67],[64,67]],4.5,2.6);
+      break;
+    case 'leo':
+      for (let i=0;i<12;i++){ const a=i*Math.PI/6; E(50+30*Math.cos(a), 50+30*Math.sin(a), 12, 12, '#EA9438', OUT, 2.0); }
+      E(50,50,29,29,'#EA9438');
+      for (const sx of [-1,1]) { E(50+sx*17,36,7.5,7.5,'#FAD078'); E(50+sx*17,36,3.8,3.8,'#F09682',null); }
+      E(50,54,20,19,'#FACC76');
+      E(50,64,11,8,'#FFF0D6',null);
+      P([[46,60],[54,60],[50,66]], '#8C4A2E', OUT, 1.3);
+      L([[50,66],[50,70]],OUT,1.7);
+      A(46,71,4,3,10,170,OUT,1.5); A(54,71,4,3,10,170,OUT,1.5);
+      eyes([[41,52],[59,52]],4.2);
+      for (const sx of [-1,1]) { L([[50+sx*15,66],[50+sx*27,63]],OUT,1.2); L([[50+sx*15,69],[50+sx*27,72]],OUT,1.2); }
+      break;
+    case 'virgo':
+      E(50,55,27,29,'#7CB08E');
+      E(50,56,19,20,'#FFEEDC');
+      E(50,40,20,11,'#7CB08E');
+      E(38,47,6,10,'#7CB08E',null); E(62,47,6,10,'#7CB08E',null);
+      eyes([[42,57],[58,57]],4.2);
+      for (const sx of [-1,1]) { L([[50+sx*8-3,53],[50+sx*8-4.5,51]],OUT,1.3); L([[50+sx*8+3,53],[50+sx*8+4.5,51]],OUT,1.3); }
+      E(50,65,3.6,2.8,'#F096A5',OUT,1.2);
+      A(50,71,5,3,20,160,OUT,1.6);
+      blush([[33,65],[67,65]],5,3);
+      L([[83,84],[77,44]],'#B08C3E',2.4);
+      for (const gy of [52,60,68]) { E(73.5,gy,4.4,2.6,'#EEC668',OUT,1.4); E(80.5,gy,4.4,2.6,'#EEC668',OUT,1.4); }
+      E(77,43,4.2,3.2,'#EEC668',OUT,1.4);
+      break;
+    case 'libra':
+      E(50,86,20,5.5,'#EEC668');
+      L([[50,86],[50,30]],'#C4943E',6.0); L([[50,86],[50,30]],'#F4CA70',3.4);
+      E(50,25,6.5,6.5,'#F4CA70');
+      L([[17,32],[83,32]],'#C4943E',6.0); L([[17,32],[83,32]],'#F4CA70',3.4);
+      for (const sx of [-1,1]) {
+        const px = 50 + sx*33;
+        for (const dx of [-9,9]) L([[px,33],[px+dx,52]],'#B0803A',1.8);
+        E(px,55,15,6.5,'#F8D684',OUT,2.0);
+        A(px,54,13,5,0,180,'#B0803A',1.6);
+      }
+      break;
+    case 'scorpio': {
+      const body = '#946CBC', dark = '#68488E';
+      for (const sx of [-1,1]) for (const [y0_,x1_,y1_] of [[54,24,62],[62,20,72],[70,24,82]]) L([[50+sx*12,y0_],[50+sx*x1_,y1_]],dark,2.6);
+      for (const sx of [-1,1]) {
+        L([[50+sx*10,46],[50+sx*24,34]],dark,4.6);
+        E(50+sx*29,29,9,8.5,body);
+        P([[50+sx*36,22],[50+sx*42,30],[50+sx*33,30]], body);
+      }
+      E(50,78,8,7.5,body); E(50,66,11,10,body); E(50,52,14,12.5,body);
+      L([[57,78],[74,80],[84,68],[80,54]],dark,7.0); L([[57,78],[74,80],[84,68],[80,54]],body,4.2);
+      P([[80,54],[74,44],[86,48]], '#E86054', OUT, 1.8);
+      E(45,49,2.2,2.6,EYEC,null); E(55,49,2.2,2.6,EYEC,null);
+      A(50,55,5,2.8,20,160,OUT,1.5);
+      break; }
+    case 'sagittarius':
+      A(42,50,26,36,295,65,'#B07842',7.0); A(42,50,26,36,295,65,'#E0AA60',3.6);
+      L([[53,17],[53,83]],'#785434',1.8);
+      L([[18,82],[82,28]],'#C4943E',5.0); L([[18,82],[82,28]],'#F4CA70',2.6);
+      P([[86,24],[72,26],[80,36],[84,30]], '#E86054');
+      P([[16,84],[30,80],[24,70],[14,76]], '#E86054');
+      break;
+    case 'capricorn':
+      E(46,78,24,12,'#60A8CC');
+      P([[66,78],[88,66],[84,90]], '#60A8CC');
+      A(42,78,8,5,200,340,'#C4E8F6',1.6); A(52,80,8,5,200,340,'#C4E8F6',1.6);
+      A(37,22,11,11,160,420,'#CCA870',5.2); A(63,22,11,11,120,380,'#CCA870',5.2);
+      E(24,42,9,5.5,'#F4E8D6'); E(76,42,9,5.5,'#F4E8D6');
+      E(50,42,21,20,'#FAF2E4');
+      P([[45,58],[55,58],[50,72]], '#D4CCBE', OUT, 1.8);
+      E(45,50,2.4,2.8,EYEC,null); E(55,50,2.4,2.8,EYEC,null);
+      E(50,55,4.0,3.0,'#F0A0AA',OUT,1.2);
+      A(46,60,4,2.8,10,170,OUT,1.5); A(54,60,4,2.8,10,170,OUT,1.5);
+      blush([[30,52],[70,52]],4.8,2.8);
+      break;
+    case 'aquarius':
+      A(28,42,10,12,90,270,'#3E76AC',4.4); A(72,42,10,12,270,450,'#3E76AC',4.4);
+      E(50,52,21,23,'#6EAEDE');
+      fillRR(c, 41, 24, 18, 12, 4, '#6EAEDE', OUT, 2.0);
+      E(50,23,12,4.5,'#C4E4F8');
+      A(44,48,8,5,190,350,'#CEEAFA',1.8); A(56,56,8,5,190,350,'#CEEAFA',1.8); A(44,64,8,5,190,350,'#CEEAFA',1.8);
+      for (const wy of [82,90]) for (const wx0 of [20,44,68]) A(wx0, wy-3, 12, 5, 20, 160, '#6EAEDE', 3.2);
+      for (const [dx_,dy_,dr] of [[84,60,3.4],[88,72,2.4],[14,68,2.8]]) E(dx_,dy_,dr,dr,'#6EAEDE',null);
+      break;
+    case 'pisces':
+      P([[12,34],[28,24],[28,44]], '#6EAEDE');
+      E(42,34,19,11,'#6EAEDE');
+      E(54,32,2.6,2.6,EYEC,null); E(53.3,31.1,0.9,0.9,WHT,null);
+      A(42,34,7,5,30,150,'#CEEAFA',1.6);
+      P([[88,66],[72,56],[72,76]], '#F4A6BC');
+      E(58,66,19,11,'#F4A6BC');
+      E(46,64,2.6,2.6,EYEC,null); E(45.3,63.1,0.9,0.9,WHT,null);
+      A(58,66,7,5,30,150,'#FFE0E8',1.6);
+      E(76,34,3.2,3.2,null,'#6EAEDE',1.6); E(82,44,2.2,2.2,null,'#6EAEDE',1.6); E(22,62,2.8,2.8,null,'#F4A6BC',1.6);
+      break;
   }
   c.restore();
 }
@@ -1194,10 +1551,13 @@ function drawBackground(c, L){
 }
 
 /* ---------- 배지 · 제목 ---------- */
+function badgeTextOf(dateStr){
+  const dl = dateLabelOf(dateStr);
+  if (!state.showGanjiInCanvas) return dl;
+  return `${dl} · ${ganjiLabelOf(dateStr)}`;
+}
 function drawBadge(c, L, cy, height=54, fontSize=31){
-  const text = state.showGanjiInCanvas
-    ? `${dateLabelOf(state.date)} · ${ganjiLabelOf(state.date)}`
-    : `${dateLabelOf(state.date)}`;
+  const text = badgeTextOf(state.date);
   const maxTextW = Math.max(200, (L.contentRight - L.contentLeft) - 4 - 84);
   let size = fontSize;
   c.save(); c.font = F(size, 900);
@@ -1324,7 +1684,7 @@ function drawStatusIcon(c, icon, cx, cy, w, h, k){
   const base = icon === '○' ? col.iconGood : (icon === '!' ? col.iconCaution : col.iconNeutral);
   const darkAmt = icon === '○' ? 0.14 : (icon === '!' ? 0.06 : 0.18);
   const kind = STATUS_KIND[icon] || 'good';
-  const label = ICON_LABEL[icon] || '';
+  const label = iconLabelOf(icon);
   const fill = darkenColor(base, darkAmt);
   const edge = darkenColor(base, 0.48);
   const x = cx - w/2, y = cy - h/2, r = h/2;
@@ -1362,13 +1722,28 @@ function drawCardContent(c, f, x0, y0, w, h, k){
   const col = state.colors;
   const cy = y0 + h/2;
   const zi = f.zodiacIndex;
+  const ZL = zodiacListFor(state.lang);
   const iconSize = Math.round(62*k);
-  drawZodiacIcon(c, ZODIAC[zi].key, x0 + 40*k, cy, iconSize);
-  drawText(c, ZODIAC[zi].name, x0 + 80*k, y0 + h*0.335, { size: Math.round(27*k), weight: 900, color: col.textName });
-  drawText(c, `${f.yearsText}년생`, x0 + 80*k, y0 + h*0.71, { size: Math.round(15*k), weight: 700, color: col.textYears });
+  drawZodiacIcon(c, ZL[zi].key, x0 + 40*k, cy, iconSize);
+  const divX = x0 + 262*k;
+  const nameMaxW = (divX - (x0 + 80*k)) - 10;
+  const zname = ZL[zi].name;
+  let nameSize = Math.round(27*k);
+  c.save(); c.font = F(nameSize, 900);
+  while (nameSize > 15 && c.measureText(zname).width > nameMaxW){ nameSize--; c.font = F(nameSize, 900); }
+  c.restore();
+  drawText(c, zname, x0 + 80*k, y0 + h*0.335, { size: nameSize, weight: 900, color: col.textName });
+  const subText = state.lang === 'en'
+    ? (f.yearsText || (EN_SIGNS[zi] ? EN_SIGNS[zi].range : ''))
+    : `${f.yearsText}${state.lang === 'zh' ? '年生' : '년생'}`;
+  let subSize = Math.round(15*k);
+  c.save(); c.font = F(subSize, 700);
+  while (subSize > 10 && c.measureText(subText).width > nameMaxW){ subSize--; c.font = F(subSize, 700); }
+  c.restore();
+  if (subText) drawText(c, subText, x0 + 80*k, y0 + h*0.71, { size: subSize, weight: 700, color: col.textYears });
   c.save();
   c.strokeStyle = col.divider; c.lineWidth = 2;
-  c.beginPath(); c.moveTo(x0 + 262*k, y0 + h*0.17); c.lineTo(x0 + 262*k, y0 + h*0.83); c.stroke();
+  c.beginPath(); c.moveTo(divX, y0 + h*0.17); c.lineTo(divX, y0 + h*0.83); c.stroke();
   // 운세 두 줄
   const textX = x0 + 280*k;
   const statusW = state.showStatusIcon ? (STATUS_PILL.W + STATUS_PILL.RIGHT + STATUS_PILL.GAP)*k : 18*k;
@@ -1637,16 +2012,18 @@ function drawLegend(c, L){
   if (!state.showStatusIcon) return;
   const col = state.colors;
   const groups = [
-    ['good', col.iconGood || '#2E8B57', '대길(합·내 띠 날)'],
-    ['neutral', col.iconNeutral || '#D98A00', '무난(평·파)'],
-    ['caution', col.iconCaution || '#C62828', '조심(충·형·해)'],
+    ['good', col.iconGood || '#2E8B57', state.legendGood || '대길(합·내 띠 날)'],
+    ['neutral', col.iconNeutral || '#D98A00', state.legendNeutral || '무난(평·파)'],
+    ['caution', col.iconCaution || '#C62828', state.legendCaution || '조심(충·형·해)'],
   ];
-  const iconSize = 30, textSize = 21, gapIcon = 6, gapGroup = 20, padX = 22, pillH = 44;
+  const iconSize = 30, gapIcon = 6, gapGroup = 20, padX = 22, pillH = 44;
+  let textSize = 21;
   c.save();
-  const items = groups.map(([kind, color, desc]) => {
-    c.font = F(textSize, 900); const wDesc = c.measureText(desc).width;
-    return { kind, color, desc, wIcon: iconSize, wDesc };
-  });
+  const buildItems = () => { c.font = F(textSize, 900); return groups.map(([kind, color, desc]) => ({ kind, color, desc, wIcon: iconSize, wDesc: c.measureText(desc).width })); };
+  let items = buildItems();
+  while (textSize > 15 && items.reduce((a, it) => a + it.wIcon + gapIcon + it.wDesc, 0) + gapGroup * (groups.length - 1) + padX * 2 > (L.contentRight - L.contentLeft)){
+    textSize--; items = buildItems();
+  }
   const total = items.reduce((a, it) => a + it.wIcon + gapIcon + it.wDesc, 0) + gapGroup * (items.length - 1);
   const pillW = Math.round(total + padX * 2);
   const x0 = Math.round(L.cx - pillW / 2), y0 = Math.round(L.legendCy - pillH / 2);
@@ -1699,21 +2076,31 @@ function drawBoard(c, highlightIndex=null, intensity=0){
   return L;
 }
 
-/* 한글 문장 줄바꿈(공백 기준) — Python renderer._wrap_text 와 같은 방식 */
+/* 문장 줄바꿈 — 한국어·영어는 공백 단위, 중국어는 글자 단위 (Python renderer._wrap_text 와 같은 방식) */
+function isWideChar(ch){ return !!ch && ch.codePointAt(0) >= 0x2E80; }
 function wrapText(c, text, size, maxW, weight=900, maxLines=4){
   text = String(text || '').replace(/\s+/g, ' ').trim();
   if (!text) return [];
   c.save(); c.font = F(size, weight);
-  const words = text.split(' ');
-  const lines = []; let cur = '';
-  for (const w of words){
-    const cand = cur ? cur + ' ' + w : w;
-    if (!cur || c.measureText(cand).width <= maxW){ cur = cand; continue; }
-    lines.push(cur); cur = w;
-    if (lines.length >= maxLines - 1) break;
+  const lines = []; let cur = ''; let i = 0; const n = text.length;
+  while (i < n && lines.length < maxLines){
+    const ch = text[i];
+    const cand = cur + ch;
+    if (cur && c.measureText(cand).width > maxW){
+      if (ch !== ' ' && !isWideChar(ch) && cur.includes(' ')){
+        const sp = cur.lastIndexOf(' ');
+        const tail = cur.slice(sp + 1), head = cur.slice(0, sp).trimEnd();
+        if (head){ lines.push(head); cur = tail; continue; }
+      }
+      lines.push(cur.trimEnd());
+      cur = ch === ' ' ? '' : ch;
+    } else {
+      cur = cand;
+    }
+    i++;
   }
-  if (cur && lines.length < maxLines) lines.push(cur);
-  if (lines.length && c.measureText(lines[lines.length-1]).width > maxW){
+  if (cur.trim() && lines.length < maxLines) lines.push(cur.trimEnd());
+  if (lines.length && (i < n || c.measureText(lines[lines.length-1]).width > maxW)){
     let last = lines[lines.length-1];
     while (last && c.measureText(last + '…').width > maxW) last = last.slice(0, -1);
     lines[lines.length-1] = last + '…';
@@ -1722,7 +2109,12 @@ function wrapText(c, text, size, maxW, weight=900, maxLines=4){
   return lines;
 }
 function bestZodiacFortunes(){
-  const best = state.fortunes.filter(f => f.icon === '○');
+  let best = state.fortunes.filter(f => f.icon === '○');
+  if (state.lang === 'en' && best.length){
+    const relMap = {};
+    westernRelations(state.date).forEach(r => { relMap[r.zodiacIndex] = r.category; });
+    best = best.slice().sort((a, b) => (relMap[a.zodiacIndex] === 'trine' ? 0 : 1) - (relMap[b.zodiacIndex] === 'trine' ? 0 : 1));
+  }
   return (best.length ? best : state.fortunes.slice(0, 2)).slice(0, 4);
 }
 
@@ -1730,6 +2122,7 @@ function drawIntro(c){
   const L = computeLayout();
   const col = state.colors;
   const g = dayGanji(state.date);
+  const ZL = zodiacListFor(state.lang);
   const cw = L.contentRight - L.contentLeft;
   drawBackground(c, L);
 
@@ -1744,8 +2137,11 @@ function drawIntro(c){
   c.restore();
   drawOutlinedTitle(c, L.cx, 372, title, tSize, 'center');
 
-  // 3) 일진 큰 글씨 + 띠 이름
-  const ganjiLine = `${g.name}일 · ${g.animal}의 날`;
+  // 3) 일진 큰 글씨 + 띠 이름 (또는 웨스턴 데일리 테마)
+  let ganjiLine;
+  if (state.lang === 'zh') ganjiLine = `${g.hanja}日 · ${g.zhAnimal}日`;
+  else if (state.lang === 'en') ganjiLine = `${dayVibeInfo(state.date).short} Energy`;
+  else ganjiLine = `${g.name}일 · ${g.animal}의 날`;
   let gSize = 48;
   c.save(); c.font = F(gSize, 900);
   while (gSize > 30 && c.measureText(ganjiLine).width > cw - 30){ gSize -= 1; c.font = F(gSize, 900); }
@@ -1753,10 +2149,20 @@ function drawIntro(c){
   drawText(c, ganjiLine, L.cx + 2, 539, { size: gSize, weight: 900, color: 'rgba(60,20,8,0.6)', align:'center', baseline:'middle' });
   drawText(c, ganjiLine, L.cx, 536, { size: gSize, weight: 900, color: col.subtitleText, align:'center', baseline:'middle' });
 
-  // 4) 천간 오행 칩
-  const chipText = `천간 오행 · ${g.elementLabel} ${g.elementName} 기운`;
-  const chipSize = 30;
+  // 4) 천간 오행 칩 (ko/zh) 또는 데일리 원소 칩 (en)
+  let chipText;
+  if (state.lang === 'zh'){
+    const elName = (I18N && I18N.zh && I18N.zh.elementNames[g.element]) || g.elementName;
+    chipText = `天干五行 · ${elName}气`;
+  } else if (state.lang === 'en'){
+    const vb = dayVibeInfo(state.date);
+    chipText = `Day Element · ${EN_ELEMENT[vb.dayElement]} · Ruled by the ${vb.planetEn}`;
+  } else {
+    chipText = `천간 오행 · ${g.elementLabel} ${g.elementName} 기운`;
+  }
+  let chipSize = 30;
   c.save(); c.font = F(chipSize, 900);
+  while (chipSize > 18 && c.measureText(chipText).width + 64 > cw){ chipSize--; c.font = F(chipSize, 900); }
   const chipW = Math.round(c.measureText(chipText).width + 64);
   c.restore();
   const chipH = 54, chipX = Math.round(L.cx - chipW/2), chipY = 590;
@@ -1796,18 +2202,19 @@ function drawIntro(c){
     lines.forEach((ln, i) => drawText(c, ln, L.cx, startY + i*lineGap, { size: tipSize, weight: 900, color: col.textFortune, align:'center', baseline:'middle' }));
   }
 
-  // 6) 오늘 특히 좋은 띠
+  // 6) 오늘 특히 좋은 띠 / 별자리
   const best = bestZodiacFortunes();
   const zy = cardTop + cardH + 92;
-  drawText(c, '오늘 특히 좋은 띠', L.cx + 2, zy + 3, { size: 32, weight: 900, color:'rgba(60,20,8,0.6)', align:'center', baseline:'middle' });
-  drawText(c, '오늘 특히 좋은 띠', L.cx, zy, { size: 32, weight: 900, color: col.subtitleText, align:'center', baseline:'middle' });
+  const bestLabel = state.introBestLabel || '오늘 특히 좋은 띠';
+  drawText(c, bestLabel, L.cx + 2, zy + 3, { size: 32, weight: 900, color:'rgba(60,20,8,0.6)', align:'center', baseline:'middle' });
+  drawText(c, bestLabel, L.cx, zy, { size: 32, weight: 900, color: col.subtitleText, align:'center', baseline:'middle' });
   const iconSize = 88, gap = 150, ry = zy + 74;
   best.forEach((f, i) => {
     const ix = L.cx + (i - (best.length - 1)/2) * gap;
     c.save(); c.beginPath(); c.ellipse(ix, ry + iconSize/2, iconSize/2 + 6, iconSize/2 + 6, 0, 0, Math.PI*2);
     c.fillStyle = 'rgba(255,246,228,0.94)'; c.fill(); c.strokeStyle = 'rgba(244,200,105,1)'; c.lineWidth = 3; c.stroke(); c.restore();
-    drawZodiacIcon(c, ZODIAC[f.zodiacIndex].key, ix, ry + iconSize/2, iconSize);
-    drawText(c, ZODIAC[f.zodiacIndex].name, ix, ry + iconSize + 30, { size: 26, weight: 900, color: col.subtitleText, align:'center', baseline:'middle' });
+    drawZodiacIcon(c, ZL[f.zodiacIndex].key, ix, ry + iconSize/2, iconSize);
+    drawText(c, ZL[f.zodiacIndex].name, ix, ry + iconSize + 30, { size: 26, weight: 900, color: col.subtitleText, align:'center', baseline:'middle' });
   });
 
   // 7) 안내 배너
@@ -1823,18 +2230,19 @@ function drawIntro(c){
   fillRR(c, bx, by, bw, bh, bh/2, col.cardFill, col.cardBorder, 2);
   drawText(c, hint, L.cx, by + bh/2 - 1, { size: hintSize, weight: 900, color: col.textName, align:'center', baseline:'middle' });
 
-  // 8) 12띠 미니 아이콘 줄
+  // 8) 12개 미니 아이콘 줄
   const stripY = by + bh + 150;
-  drawText(c, '이어서 12띠 운세가 이어집니다', L.cx + 2, stripY + 3, { size: 26, weight: 900, color:'rgba(60,20,8,0.6)', align:'center', baseline:'middle' });
-  drawText(c, '이어서 12띠 운세가 이어집니다', L.cx, stripY, { size: 26, weight: 900, color: col.subtitleText, align:'center', baseline:'middle' });
+  const stripLabel = state.introStripLabel || '이어서 12띠 운세가 이어집니다';
+  drawText(c, stripLabel, L.cx + 2, stripY + 3, { size: 26, weight: 900, color:'rgba(60,20,8,0.6)', align:'center', baseline:'middle' });
+  drawText(c, stripLabel, L.cx, stripY, { size: 26, weight: 900, color: col.subtitleText, align:'center', baseline:'middle' });
   const mini = 66;
-  const miniGap = (cw - mini * ZODIAC.length) / Math.max(1, ZODIAC.length - 1);
+  const miniGap = (cw - mini * ZL.length) / Math.max(1, ZL.length - 1);
   const miniY = stripY + 46;
-  for (let i = 0; i < ZODIAC.length; i++){
+  for (let i = 0; i < ZL.length; i++){
     const ix = L.contentLeft + i * (mini + miniGap);
     c.save(); c.beginPath(); c.ellipse(ix + mini/2, miniY + mini/2, mini/2 + 4, mini/2 + 4, 0, 0, Math.PI*2);
     c.fillStyle = 'rgba(255,246,228,0.88)'; c.fill(); c.strokeStyle = 'rgba(244,200,105,0.92)'; c.lineWidth = 2; c.stroke(); c.restore();
-    drawZodiacIcon(c, ZODIAC[i].key, ix + mini/2, miniY + mini/2, mini);
+    drawZodiacIcon(c, ZL[i].key, ix + mini/2, miniY + mini/2, mini);
   }
   drawNotice(c, L, state.noticeText, false);
 }
@@ -1842,6 +2250,7 @@ function drawIntro(c){
 function drawOutro(c){
   const L = computeLayout();
   const col = state.colors;
+  const ZL = zodiacListFor(state.lang);
   drawBackground(c, L);
   let s1 = 38;
   c.save(); c.font = F(s1, 900); while (s1 > 22 && c.measureText(state.outroLine1).width > L.contentRight - L.contentLeft) { s1--; c.font = F(s1, 900); } c.restore();
@@ -1858,7 +2267,7 @@ function drawOutro(c){
       const ix = Math.round(L.cx + (cc - 2.5)*gapX - iconSize/2), iy = baseY + r*90;
       c.save(); c.beginPath(); c.ellipse(ix + iconSize/2, iy + iconSize/2, iconSize/2 + 5, iconSize/2 + 5, 0, 0, Math.PI*2);
       c.fillStyle = 'rgba(255,246,228,0.92)'; c.fill(); c.strokeStyle = 'rgba(244,200,105,1)'; c.lineWidth = 3; c.stroke(); c.restore();
-      drawZodiacIcon(c, ZODIAC[zi].key, ix + iconSize/2, iy + iconSize/2, iconSize);
+      drawZodiacIcon(c, ZL[zi].key, ix + iconSize/2, iy + iconSize/2, iconSize);
     }
   }
   drawOutlinedTitle(c, L.cx, 1112, state.outroFooter, 46, 'center');
@@ -2027,7 +2436,7 @@ function renderFrameDirect(c, t){
     const remainBoard = boardDur - tb;
     if (remainBoard < xf){ c.save(); c.globalAlpha = smoothstep(1 - remainBoard/xf); drawOutro(c); c.restore(); }
     const rel = allRelations(state.date)[k];
-    label = `${k+1}/12 · ${ZODIAC[k].name} — ${rel.label} (${rel.grade} ${ICON_LABEL[rel.grade]}) · ${rel.summary}`;
+    label = `${k+1}/12 · ${zodiacListFor(state.lang)[k].name} — ${rel.label} (${rel.grade} ${iconLabelOf(rel.grade)}) · ${rel.summary}`;
   } else {
     drawOutro(c);
   }
@@ -2065,7 +2474,7 @@ function renderFrameTo(c, t){
     const remainBoard = boardDur - tb;
     if (remainBoard < xf){ c.save(); c.globalAlpha = smoothstep(1 - remainBoard/xf); c.drawImage(getSceneCanvas('outro'), 0, 0); c.restore(); }
     const rel = allRelations(state.date)[k];
-    label = `${k+1}/12 · ${ZODIAC[k].name} — ${rel.label} (${rel.grade} ${ICON_LABEL[rel.grade]}) · ${rel.summary}`;
+    label = `${k+1}/12 · ${zodiacListFor(state.lang)[k].name} — ${rel.label} (${rel.grade} ${iconLabelOf(rel.grade)}) · ${rel.summary}`;
   } else {
     c.drawImage(getSceneCanvas('outro'), 0, 0);
   }
@@ -2141,28 +2550,36 @@ function renderToOffscreen(){
 function pad2(n){ return String(n).padStart(2, '0'); }
 function buildFortunesJson(){
   const g = dayGanji(state.date);
+  const lang = state.lang || 'ko';
+  const ZL = zodiacListFor(lang);
   const rels = allRelations(state.date);
   return {
     date: state.date,
     date_label: dateLabelOf(state.date),
+    lang,
     day_ganji: {
       index: g.idx, name: g.name, hanja: g.hanja, day_label: g.dayLabel,
       animal: g.animal, animal_label: g.animalLabel, full_label: g.fullLabel,
+      zh_day_label: g.zhDayLabel, zh_animal_label: g.zhAnimalLabel, zh_full_label: g.zhFullLabel,
       element: g.element, element_ko: g.elementKo, element_hanja: g.elementHanja, element_label: g.elementLabel,
+      ...(lang === 'en' ? { day_vibe: dayVibeInfo(state.date) } : {}),
     },
     daily_tip: state.dailyTip,
     narration_script: state.narrationScript,
+    narration_script_short: buildNarrationScript(state.date, true, state.dailyTip),
     fortunes: state.fortunes.map((f, i) => {
       const rel = rels[i];
-      return {
-        zodiac: ZODIAC[i].name,
-        years: parseYearsText(f.yearsText),
+      const out = {
+        zodiac: ZL[i].name,
+        years: lang === 'en' ? [] : parseYearsText(f.yearsText),
         text: [f.line1.trim(), f.line2.trim()].filter(Boolean).join('\n'),
         icon: f.icon,
         basis: rel.label,
         relation: rel.relation,
         basis_summary: rel.summary,
       };
+      if (lang === 'en') out.range = f.yearsText;
+      return out;
     }),
   };
 }
@@ -2189,22 +2606,31 @@ function buildThemeJson(){
     },
     theme_mode: state.themeMode,
     resolved_element: elementOfDate(state.date) || '',
+    lang: state.lang || 'ko',
     content: {
       title: state.title,
-      date_badge_format: '{date_label} · {ganji_label}',
+      date_badge_format: state.lang === 'en' ? '{date_label} · {vibe}' : '{date_label} · {ganji_label}',
       date_badge_format_plain: '{date_label}',
       intro_tip_title: state.introTipTitle || '오늘의 한 줄 팁',
       daily_tip: state.dailyTip,
       narration_script: state.narrationScript,
-      years_format: 'short', year_suffix: '년생',
+      years_format: state.lang === 'en' ? 'range' : 'short',
+      year_suffix: state.lang === 'zh' ? '年生' : (state.lang === 'en' ? '' : '년생'),
       cta_text: state.ctaText, cta_emphasis: state.ctaEmphasis, notice_text: state.noticeText,
       intro_title: state.introTitle, intro_subtitle: state.introSubtitle, intro_hint: state.introHint,
+      intro_big_line: state.lang === 'zh' ? '{ganji_hanja}日 · {animal}日' : (state.lang === 'en' ? '{vibe_short} Energy' : '{ganji_name}일 · {animal}의 날'),
+      intro_chip: state.lang === 'zh' ? '天干五行 · {element_name}气' : (state.lang === 'en' ? 'Day Element · {element_en} · Ruled by the {planet}' : '천간 오행 · {element_label} {element_name} 기운'),
+      intro_best_label: state.introBestLabel || '오늘 특히 좋은 띠',
+      intro_strip_label: state.introStripLabel || '이어서 12띠 운세가 이어집니다',
+      legend_good: state.legendGood || '대길(합·내 띠 날)',
+      legend_neutral: state.legendNeutral || '무난(평·파)',
+      legend_caution: state.legendCaution || '조심(충·형·해)',
       outro_line1: state.outroLine1, outro_line2: state.outroLine2, outro_cta: state.outroCta, outro_footer: state.outroFooter,
     },
     show_status_icon: state.showStatusIcon,
     show_ganji_in_canvas: state.showGanjiInCanvas,
     background_image: '',
-    hashtags: ['#오늘의운세', '#띠별운세', '#운세복주머니', '#쇼츠', '#매일운세'],
+    hashtags: buildMetadataParts().hashtags,
     audio: { bgm: '', bgm_volume: 0.14, bgm_fade_in_sec: 0.4, bgm_fade_out_sec: 1.2, sfx: '', sfx_volume: 0.55, narration_delay_sec: 0.3, narration_repeat_outro: true, narration_end_margin_sec: 0.5 },
   };
 }
@@ -2284,13 +2710,13 @@ async function fetchAudioBuffer(actx, url){
 async function resolveNarrationBuffers(actx){
   const mode = state.narrationMode || 'auto';
   const out = { mode, intro:null, introLabel:'', cta:null };
-  try { out.cta = await fetchAudioBuffer(actx, './assets/narration_cta.mp3'); } catch(e){}
+  try { out.cta = await fetchAudioBuffer(actx, langAudio().ctaPath || './assets/narration_cta.mp3'); } catch(e){}
   if (mode === 'basic') return out;
   if (mode === 'record' && state.recordedBuffer){
     out.intro = state.recordedBuffer; out.introLabel = '내 목소리 녹음';
     return out;
   }
-  if (!narState.dailyBuffer) await loadDailyNarration(state.date, { force: true });
+  if (!narState.dailyBuffer || narState.lang !== (state.lang || 'ko')) await loadDailyNarration(state.date, { force: true });
   if (narState.dailyBuffer){
     out.intro = narState.dailyBuffer;
     out.introLabel = narState.source === 'gemini' ? 'Gemini TTS 일진 해설' : '오늘의 일진 해설(mp3)';
@@ -2861,7 +3287,7 @@ async function renderOfflineAudioMix(totalSec){
   let bgmBuf = null, narBuf = null, interBuf = null;
   try { bgmBuf = await fetchAudioBuffer(oac, './assets/bgm_calm.mp3'); }
   catch(e){ warnings.push('BGM 로드 실패: ' + (e && e.message ? e.message : e)); }
-  try { narBuf = await fetchAudioBuffer(oac, './assets/narration_cta.mp3'); }
+  try { narBuf = await fetchAudioBuffer(oac, langAudio().ctaPath || './assets/narration_cta.mp3'); }
   catch(e){ warnings.push('나레이션 로드 실패: ' + (e && e.message ? e.message : e)); }
   if (state.narrationMode === 'record' && state.recordedBuffer){
     // 오프라인 컨텍스트에 녹음 버퍼를 복사해 넣는다(다른 컨텍스트의 버퍼는 start() 불가)
@@ -2871,7 +3297,7 @@ async function renderOfflineAudioMix(totalSec){
       for (let ch = 0; ch < interBuf.numberOfChannels; ch++) interBuf.copyToChannel(src0.getChannelData(ch), ch);
     } catch(e){ warnings.push('녹음 음성 복사 실패: ' + (e && e.message ? e.message : e)); }
   } else if (state.narrationMode !== 'basic'){
-    if (!narState.dailyBuffer){ try { await loadDailyNarration(state.date, { force: true }); } catch(e){} }
+    if (!narState.dailyBuffer || narState.lang !== (state.lang || 'ko')){ try { await loadDailyNarration(state.date, { force: true }); } catch(e){} }
     interBuf = narState.dailyBuffer || null;
   }
   if (!bgmBuf && !narBuf && !interBuf) return { buffer: null, warnings };
@@ -3168,25 +3594,50 @@ function shareVideoFile(){
       toast('공유에 실패했어요 — ⬇ 다시 저장한 뒤 유튜브 앱에서 올려 주세요');
     });
 }
-/* ---------- 유튜브 3단 복붙 양식: 제목 / 설명·해시태그 / 고정 댓글 (Python metadata.py와 동일) ---------- */
+/* ---------- 유튜브 쇼츠 3단 복붙 양식: 제목 / 설명·해시태그 / 고정 댓글 (Python metadata.py와 동일) ----------
+   ko(운세복주머니) · zh(今日生肖运势) · en(TODAY'S ZODIAC) 모두 유튜브 쇼츠 전용 양식만 쓴다. */
 const META_BRAND = '운세복주머니';
 const META_PINNED_COMMENT = '오늘 내 띠 운세는 어떠셨나요? 댓글에 띠와 함께 "복 받아 갑니다!" 남겨주시면 기분 좋은 하루가 찾아올 거예요 🧧';
+function metaConfigOf(lang){
+  const meta = (I18N && I18N.metadata) || {};
+  return meta[lang] || meta.ko || {
+    brand: META_BRAND,
+    titleSuffix: '오늘의 띠별 운세 | 쥐띠~돼지띠 #오늘의운세 #띠별운세',
+    hashtags: ['#오늘의운세', '#띠별운세', '{month}월운세', '#운세복주머니', '#쇼츠', '#매일운세'],
+    desc1: '{date_label}, {brand}에서 오늘의 띠별 운세를 전해 드립니다.',
+    desc2: '출생연도는 입춘 이후 기준이며, 기분 좋은 하루를 위한 가벼운 참고로 봐 주세요.',
+    pinned: META_PINNED_COMMENT,
+    extraTags: ['12띠운세', '오늘운세', '운세풀이', '{date_label} 운세', 'shorts', '쇼츠'],
+  };
+}
+function fmtMeta(template, fields){ return String(template || '').replace(/\{(\w+)\}/g, (m, k) => (k in fields ? fields[k] : m)); }
 function buildMetadataParts(){
+  const lang = state.lang || 'ko';
+  const cfg = metaConfigOf(lang);
   const dateLabel = dateLabelOf(state.date);
   const ymParts = String(state.date).split('-').map(Number);
   const month = ymParts[1];
-  let title = `${dateLabel} 오늘의 띠별 운세 | 쥐띠~돼지띠 #오늘의운세 #띠별운세`;
+  const vibe = dayVibeInfo(state.date);
+  const fields = {
+    date_label: dateLabel,
+    date_long: formatDateLongLang(state.date, lang),
+    brand: cfg.brand || META_BRAND,
+    month: String(month),
+    vibe: vibe.vibe, vibe_short: vibe.short, vibe_spoken: vibe.spoken, planet: vibe.planetEn,
+  };
+  const baseTitle = lang === 'en' ? `${dateLabel} · ${fmtMeta(cfg.titleSuffix || cfg.title_suffix, fields)}` : `${dateLabel} ${fmtMeta(cfg.titleSuffix || cfg.title_suffix, fields)}`;
+  let title = baseTitle;
   if (title.length > 100) title = title.slice(0, 99) + '…';
-  const hashtags = ['#오늘의운세', '#띠별운세', `#${month}월운세`, '#운세복주머니', '#쇼츠', '#매일운세'];
-  const descLines = [
-    `${dateLabel}, ${META_BRAND}에서 오늘의 띠별 운세를 전해 드립니다.`,
-    '출생연도는 입춘 이후 기준이며, 기분 좋은 하루를 위한 가벼운 참고로 봐 주세요.',
-    hashtags.join(' '),
-  ];
+  const hashtags = [];
+  for (const raw of (cfg.hashtags || [])){
+    const h = fmtMeta(raw, fields);
+    if (h && !hashtags.includes(h)) hashtags.push(h);
+  }
+  const descLines = [fmtMeta(cfg.desc1, fields), fmtMeta(cfg.desc2, fields), hashtags.join(' ')];
   const description = descLines.join('\n').slice(0, 5000);
-  const comment = META_PINNED_COMMENT;
+  const comment = cfg.pinned || META_PINNED_COMMENT;
 
-  const tagCandidates = [...hashtags.map(h => h.replace(/^#+/, '')), '12띠운세', '오늘운세', '운세풀이', `${dateLabel} 운세`, 'shorts', '쇼츠'];
+  const tagCandidates = [...hashtags.map(h => h.replace(/^#+/, '')), ...(cfg.extraTags || cfg.extra_tags || []).map(t => fmtMeta(t, fields))];
   const tags = [];
   for (const raw of tagCandidates){
     const clean = String(raw).replace(/^#+/, '').trim();
@@ -3311,18 +3762,20 @@ function openLongformStudio(){
    ========================================================================= */
 function localAutoFill(){
   const [y] = state.date.split('-').map(Number);
+  const lang = state.lang || 'ko';
   const rels = allRelations(state.date);
+  const bankAll = lang === 'zh' ? I18N.zh.relationBank : (lang === 'en' ? I18N.en.relationBank : RELATION_BANK);
   const usedIdx = {};
   rels.forEach((rel, i) => {
-    const bank = RELATION_BANK[rel.category];
+    const bank = bankAll[rel.category];
     const used = usedIdx[rel.category] || (usedIdx[rel.category] = new Set());
     let pool = bank.map((_, idx) => idx).filter(idx => !used.has(idx));
     if (!pool.length){ pool = bank.map((_, idx) => idx); used.clear(); }
     const pick = pool[Math.floor(Math.random() * pool.length)];
     used.add(pick);
     const [l1, l2] = bank[pick];
-    const years = computeBirthYears(i, y);
-    state.fortunes[i] = makeFortune(i, shortYears(years), l1, l2, rel.grade);
+    const yearsText = lang === 'en' ? EN_SIGNS[i].range : shortYears(computeBirthYears(i, y));
+    state.fortunes[i] = makeFortune(i, yearsText, l1, l2, rel.grade);
   });
 }
 
@@ -3345,14 +3798,62 @@ function refreshAiUi(){
 }
 
 function buildAiPrompt(){
+  const lang = state.lang || 'ko';
   const g = dayGanji(state.date);
   const rels = allRelations(state.date);
-  const relLines = rels.map((r, i) => `- ${ZODIAC[i].name}: ${r.grade}(${ICON_LABEL[r.grade]}) / ${r.relation} / 근거: ${r.label} / 쉬운 설명: ${r.summary}`).join('\n');
+  const ZL = zodiacListFor(lang);
+  const dateLabel = dateLabelOf(state.date);
+  const month = Number(String(state.date).split('-')[1]);
+  if (lang === 'zh'){
+    const relLines = rels.map((r, i) => `- ${ZL[i].name}: ${r.grade}（${iconLabelOf(r.grade)}） / ${r.relation} / 依据: ${r.label} / 解读: ${r.summary}`).join('\n');
+    const bestNames = joinZodiacs(bestZodiacNames(state.date));
+    return (
+`日期: ${state.date}（${dateLabel}）
+今日六十甲子日干支: ${g.hanja}日（${g.zhAnimal}日，index ${g.idx}，天干 ${STEMS_HANJA[g.stemIdx]}，地支 ${BRANCHES_HANJA[g.branchIdx]}）
+今日天干五行: ${(I18N && I18N.zh && I18N.zh.elementNames[g.element]) || g.elementName} · 季节: ${month}月
+最旺生肖（○ 大吉）: ${bestNames || '-'}
+下面是今日地支与十二生肖的传统合冲关系判定结果。等级（○ 大吉 / △ 平稳 / ! 注意）与依据已经确定，请按这些关系为每个生肖写两句运势。
+${relLines}
+
+写作规则:
+1) 十二生肖全部列出，每个准确出现一次，zodiac 使用简体中文单字名：鼠、牛、虎、兔、龙、蛇、马、羊、猴、鸡、狗、猪。
+2) 每个生肖的运势写两行，每行 6~12 个汉字的自然简体中文短句。例：'贵人暗中相助' / '主动开口更顺利'。不要用表情符号、英文、引号。
+3) 必须与合冲依据相符：本命日·六合·三合·大吉(○)写好运和推荐行动，相冲·相刑·相害·注意(!)写需留意之处和缓一缓的建议，相破·平·平稳(△)写平顺的节奏和整理·日常建议。
+4) 不要写死亡、疾病、事故这类令人不安的预言。
+5) daily_tip: 贴合今日干支五行与季节的贴心实用生活小贴士，中文 15~45 字，两句话以内。不要用表情符号、英文、引号。
+6) narration_script: 短视频开头朗读用口播稿，包含日期、干支、五行、最旺生肖、daily_tip、结尾 CTA '找到你的生肖，双击接福！'。不要用引号。
+7) 只输出一个 JSON 对象：
+{"daily_tip":"...","narration_script":"...","fortunes":[{"zodiac":"鼠","text":"第一行\\n第二行","icon":"○"}, ...]}`
+    );
+  }
+  if (lang === 'en'){
+    const vb = dayVibeInfo(state.date);
+    const relLines = rels.map((r, i) => `- ${ZL[i].name}: ${r.grade} (${iconLabelOf(r.grade)}) / ${r.relation} / basis: ${r.label} / note: ${r.summary}`).join('\n');
+    const bestNames = joinAndEn(bestZodiacNames(state.date));
+    return (
+`Date: ${state.date} (${dateLabel}) — ${vb.vibe}
+Weekday ruler: ${vb.planetEn} (${vb.planetSignKey}, ${EN_ELEMENT[vb.weekdayElement]} element) · Day element: ${EN_ELEMENT[vb.dayElement]} · Month: ${month}
+Luckiest signs (○ Great): ${bestNames || '-'}
+Below is the Western element compatibility result for all 12 zodiac signs today. The grade (○ Great / △ Steady / ! Careful) and basis are fixed — write two fortune lines per sign that match its basis.
+${relLines}
+
+Rules:
+1) Include all 12 signs exactly once using English names: Aries, Taurus, Gemini, Cancer, Leo, Virgo, Libra, Scorpio, Sagittarius, Capricorn, Aquarius, Pisces.
+2) Two lines per sign, each a natural, friendly American English sentence of 3–7 words (about 15–34 characters). Example: 'Your element is in full flow today' / 'Go after what you really want'. No emoji, no quotes.
+3) Match the basis: trine·boost·Great (○) = lucky energy and a bold suggestion; flow·neutral·Steady (△) = balanced pace, routine, calm advice; clash·Careful (!) = mindful and slow down.
+4) Never predict death, illness or accidents.
+5) daily_tip: warm, practical tip fitting today's energy and season, 60–140 characters, two sentences max. No emoji, no quotes.
+6) narration_script: short spoken intro script including date, day energy, luckiest signs, daily_tip and the CTA 'Double-tap your sign for good luck!'. No quotes.
+7) Output only one JSON object:
+{"daily_tip":"...","narration_script":"...","fortunes":[{"zodiac":"Aries","text":"First line\\nSecond line","icon":"○"}, ...]}`
+    );
+  }
+  const relLines = rels.map((r, i) => `- ${ZL[i].name}: ${r.grade}(${iconLabelOf(r.grade)}) / ${r.relation} / 근거: ${r.label} / 쉬운 설명: ${r.summary}`).join('\n');
   const bestNames = joinZodiacs(bestZodiacNames(state.date));
   return (
-`날짜: ${state.date} (${dateLabelOf(state.date)})
+`날짜: ${state.date} (${dateLabel})
 오늘의 60갑자 일진: ${g.fullLabel} (일진 index ${g.idx}, 천간 ${g.stem}${STEMS_HANJA[g.stemIdx]}, 지지 ${g.branch}${BRANCHES_HANJA[g.branchIdx]})
-오늘 천간의 오행: ${g.elementLabel} ${g.elementName} 기운 · 계절: ${Number(state.date.split('-')[1])}월
+오늘 천간의 오행: ${g.elementLabel} ${g.elementName} 기운 · 계절: ${month}월
 특히 좋은(○ 대길) 띠: ${bestNames || '-'}
 아래는 오늘 일진의 지지와 각 띠(지지)의 전통 상성 판정 결과입니다. 등급(○ 길 / △ 보통 / ! 주의)과 근거는 이미 확정되어 있으니, 각 띠의 두 줄 운세 문구를 이 상성 근거에 딱 맞게 써 주세요.
 ${relLines}
@@ -3368,7 +3869,6 @@ ${relLines}
 {"daily_tip":"...","narration_script":"...","fortunes":[{"zodiac":"쥐띠","text":"첫째 줄\\n둘째 줄","icon":"○"}, ...]}`
   );
 }
-
 function extractJsonLoose(text){
   let s = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/,'');
   try { return JSON.parse(s); } catch(e){}
@@ -3379,7 +3879,7 @@ function extractJsonLoose(text){
 
 async function aiGenerateTexts(cfg){
   const prompt = buildAiPrompt();
-  const system = '당신은 한국 전통 명리(60갑자 일진과 12띠 상성)에 밝은 운세 콘텐츠 작가입니다. 따뜻하고 현실적인 구어체로 12띠 생활 운세를 씁니다. 반드시 JSON 객체만 출력하세요.';
+  const system = (I18N && I18N.systemPrompt && I18N.systemPrompt[state.lang || 'ko']) || '당신은 한국 전통 명리(60갑자 일진과 12띠 상성)에 밝은 운세 콘텐츠 작가입니다. 따뜻하고 현실적인 구어체로 12띠 생활 운세를 씁니다. 반드시 JSON 객체만 출력하세요.';
   let raw;
   if (cfg.provider === 'gemini'){
     const model = (cfg.model || '').trim() || 'gemini-3.8-flash';
@@ -3417,10 +3917,11 @@ async function aiGenerateTexts(cfg){
   const tip = (!Array.isArray(payload) && typeof payload.daily_tip === 'string') ? payload.daily_tip.replace(/"/g, '').replace(/\s+/g, ' ').trim() : '';
   const script = (!Array.isArray(payload) && typeof payload.narration_script === 'string') ? payload.narration_script.replace(/"/g, '').replace(/\s+/g, ' ').trim() : '';
   const map = {};
+  const ZL = zodiacListFor(state.lang || 'ko');
   for (const it of items){
     if (!it || typeof it !== 'object') continue;
     const zname = String(it.zodiac || it.name || '').trim();
-    const z = ZODIAC.find(x => x.name === zname || x.name.replace('띠','') === zname || x.name === zname + '띠');
+    const z = ZL.find(x => x.name === zname || x.name.replace('띠','') === zname || x.name === zname + '띠' || x.name.toLowerCase() === zname.toLowerCase() || x.key === zname.toLowerCase());
     if (!z) continue;
     let text = String(it.text || '').replace(/\r/g,'').trim();
     if (!text.includes('\n')) text = text.replace(/\s*[|/]\s*/g, '\n');
@@ -3444,24 +3945,33 @@ async function autoFill(){
       btn.textContent = '🤖 AI가 일진·상성에 맞춰 작성 중…';
       document.getElementById('playInfo').textContent = 'AI 생성 중…';
       try {
+        const lang = state.lang || 'ko';
         const ai = await aiGenerateTexts(cfg);
         const map = ai.map;
         // 로컬로 기본 뼈대(등급·연도·근거)를 채운 뒤 AI 문구로 덮어쓴다.
         localAutoFill();
         const rels = allRelations(state.date);
         const [y] = state.date.split('-').map(Number);
+        const ZL = zodiacListFor(lang);
         let used = 0;
-        ZODIAC.forEach((z, i) => {
+        ZL.forEach((z, i) => {
           const lines = map[z.name];
           if (lines && lines.length){
-            state.fortunes[i] = makeFortune(i, shortYears(computeBirthYears(i, y)), lines[0], lines[1] || '', rels[i].grade);
+            const sub = lang === 'en' ? EN_SIGNS[i].range : shortYears(computeBirthYears(i, y));
+            state.fortunes[i] = makeFortune(i, sub, lines[0], lines[1] || '', rels[i].grade);
             used++;
           }
         });
-        if (ai.dailyTip && ai.dailyTip.length >= 20){ state.dailyTip = ai.dailyTip; state.tipEdited = true; }
+        const tipLen = ai.dailyTip ? ai.dailyTip.length : 0;
+        const tipOk = lang === 'zh' ? (tipLen >= 12 && tipLen <= 120) : lang === 'en' ? (tipLen >= 20 && tipLen <= 220) : (tipLen >= 20);
+        if (ai.dailyTip && tipOk){ state.dailyTip = ai.dailyTip; state.tipEdited = true; }
         else { state.dailyTip = buildDailyTip(state.date, state.tipSalt || 0); state.tipEdited = false; }
-        if (ai.narrationScript && ai.narrationScript.length >= 30 && ai.narrationScript.includes(g.name)){
-          state.narrationScript = /복 받아|두 번/.test(ai.narrationScript) ? ai.narrationScript : `${ai.narrationScript} ${NARRATION_CTA}`;
+        const sc = ai.narrationScript || '';
+        const scriptOk = lang === 'zh' ? (sc.length >= 20 && (sc.includes(g.hanja) || sc.includes(g.name))) : lang === 'en' ? (sc.length >= 40) : (sc.length >= 30 && sc.includes(g.name));
+        const ctaRe = lang === 'zh' ? /接福|双击/ : lang === 'en' ? /Double-tap|good luck/i : /복 받아|두 번/;
+        const ctaAdd = lang === 'zh' ? I18N.zh.narrationCta : lang === 'en' ? I18N.en.narrationCta : NARRATION_CTA;
+        if (sc && scriptOk){
+          state.narrationScript = ctaRe.test(sc) ? sc : `${sc} ${ctaAdd}`;
           state.scriptEdited = true;
         } else {
           state.narrationScript = buildNarrationScript(state.date, false, state.dailyTip);
@@ -3494,9 +4004,13 @@ async function autoFill(){
    8-B. 오늘의 한 줄 팁 · 나레이션 대본 · 나레이션 모드
    ========================================================================= */
 const SCRIPT_READ_CPS = 7.8;   // 한국어 낭독 대략 초당 글자 수(edge-tts 실측 16~18초/130자)
+function langAudio(){
+  const audio = (I18N && I18N.audio) || {};
+  return audio[state.lang || 'ko'] || audio.ko || { ctaPath:'./assets/narration_cta.mp3', dailySubdir:'', cps:7.8, geminiPrompt:'한국어로 따뜻하고 자연스럽게 읽어 주세요', geminiVoice:'Kore' };
+}
 function scriptReadSeconds(text){
   const n = String(text || '').replace(/\s+/g, ' ').trim().length;
-  return n ? n / SCRIPT_READ_CPS : 0;
+  return n ? n / (langAudio().cps || SCRIPT_READ_CPS) : 0;
 }
 function fmtSec(s){ return `${Math.max(0, s).toFixed(1)}초`; }
 function refreshDailyTexts(){
@@ -3566,7 +4080,7 @@ function ensureAudioCtx(){
 }
 const narState = {
   ctx:null, decodeCtx:null, status:'idle', message:'', source:'', dailyBuffer:null, dailyDuration:0,
-  ctaBuffer:null, bgmBuffer:null, date:'', pending:false, player:null,
+  ctaBuffer:null, bgmBuffer:null, date:'', lang:'', pending:false, player:null,
 };
 /* 음원 디코딩 전용 OfflineAudioContext — 사용자 제스처 없이도 decodeAudioData가 끝난다.
    (일반 AudioContext는 첫 제스처 전엔 suspended라 디코드 Promise가 멈출 수 있음) */
@@ -3588,8 +4102,8 @@ async function geminiTtsBuffer(text, cfg){
   const res = await fetch(url, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      contents: [{ parts: [{ text: `한국어로 따뜻하고 자연스럽게 읽어 주세요:\n${text}` }] }],
-      generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } },
+      contents: [{ parts: [{ text: `${langAudio().geminiPrompt || '한국어로 따뜻하고 자연스럽게 읽어 주세요'}:\n${text}` }] }],
+      generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: langAudio().geminiVoice || 'Kore' } } } },
     }),
   });
   if (!res.ok) throw new Error(`Gemini TTS HTTP ${res.status}`);
@@ -3623,8 +4137,10 @@ async function fetchAudioBufferTimeout(actx, url, ms=15000){
 async function loadDailyNarration(dateStr, opts={}){
   const seq = ++narLoadSeq;
   const isLatest = () => seq === narLoadSeq;
-  if (narState.pending && narState.date === dateStr && narState.dailyBuffer && !opts.force) return;
+  const langNow = state.lang || 'ko';
+  if (narState.pending && narState.date === dateStr && narState.lang === langNow && narState.dailyBuffer && !opts.force) return;
   narState.date = dateStr;
+  narState.lang = langNow;
   narState.status = 'loading';
   narState.dailyBuffer = null; narState.dailyDuration = 0; narState.source = '';
   narState.pending = true;
@@ -3646,7 +4162,9 @@ async function loadDailyNarration(dateStr, opts={}){
     if (!ctx) throw new Error('AudioContext 미지원');
     // ① 미리 생성된 mp3
     try {
-      const buf = await fetchAudioBufferTimeout(ctx, `./assets/daily/${dateStr}.mp3`, 15000);
+      const subdir = langAudio().dailySubdir || '';
+      const dailyUrl = subdir ? `./assets/daily/${subdir}/${dateStr}.mp3` : `./assets/daily/${dateStr}.mp3`;
+      const buf = await fetchAudioBufferTimeout(ctx, dailyUrl, 15000);
       if (!isLatest()) return;
       narState.dailyBuffer = buf; narState.dailyDuration = buf.duration; narState.source = 'file';
       narState.status = 'ready';
@@ -3810,13 +4328,31 @@ const rowRefs = [];
 
 function gradeClass(icon){ return icon === '○' ? 'good' : (icon === '!' ? 'caution' : 'neutral'); }
 
-function buildEditor(){
-  // 상성 기준 안내 리스트
-  const helpList = document.getElementById('relHelpList');
-  helpList.innerHTML = REL_ORDER.map(cat => {
+function relHelpHtmlForLang(){
+  const lang = state.lang || 'ko';
+  if (lang === 'zh' && I18N && I18N.zh){
+    const Z = I18N.zh;
+    return Z.relOrder.map(cat => `<li><b>${Z.relNames[cat]} · ${Z.relGrades[cat]} ${iconLabelOf(Z.relGrades[cat])}</b><span><span style="color:#e6d5c3">${Z.relHelp[cat]}</span><br><span style="color:#b9aab8">→ ${Z.relSummaries[cat]}</span></span></li>`).join('');
+  }
+  if (lang === 'en' && I18N && I18N.en){
+    const E = I18N.en;
+    return E.relOrder.map(cat => {
+      const info = E.relInfo[cat];
+      const label = info.label[cat === 'trine' || cat === 'boost' || cat === 'neutral' ? 'earth' : 'fire'];
+      return `<li><b>${cat} · ${info.grade} ${iconLabelOf(info.grade)}</b><span><span style="color:#e6d5c3">${info.help}</span><br><span style="color:#b9aab8">→ ${cat === 'trine' ? 'Earth trine' : label}</span></span></li>`;
+    }).join('');
+  }
+  return REL_ORDER.map(cat => {
     const info = REL_INFO[cat];
     return `<li><b>${info.labelName} · ${info.grade} ${ICON_LABEL[info.grade]}</b><span><span style="color:#e6d5c3">${info.help}</span><br><span style="color:#b9aab8">→ ${info.summary}</span></span></li>`;
   }).join('');
+}
+function buildEditor(){
+  // 상성 기준 안내 리스트
+  const helpList = document.getElementById('relHelpList');
+  helpList.innerHTML = relHelpHtmlForLang();
+  const edHead = document.getElementById('editorHeading');
+  if (edHead) edHead.textContent = state.lang === 'zh' ? '十二生肖 운세 편집 (중국)' : state.lang === 'en' ? '12별자리 운세 편집 (미국)' : '12띠 운세 편집';
 
   // 색상 입력
   const colorGrid = document.getElementById('colorGrid');
@@ -3832,10 +4368,15 @@ function buildEditor(){
     });
   });
 
-  // 12띠 행
+  // 12띠 / 12별자리 행
   rowsEl.innerHTML = '';
+  rowRefs.length = 0;
+  const ZL = zodiacListFor(state.lang);
+  const yearsLabel = state.lang === 'en' ? '생일 범위' : '출생연도';
+  const linePh1 = state.lang === 'en' ? 'Line 1' : '첫째 줄';
+  const linePh2 = state.lang === 'en' ? 'Line 2' : '둘째 줄';
   state.fortunes.forEach((f, i) => {
-    const zname = ZODIAC[i].name;
+    const zname = ZL[i].name;
     const row = document.createElement('div');
     row.className = 'zrow';
     row.innerHTML = `
@@ -3848,20 +4389,20 @@ function buildEditor(){
         </div>
         <div class="zsum" data-role="summary"></div>
         <div class="zfields">
-          <label>출생연도 <input type="text" data-role="years" maxlength="24" aria-label="${zname} 출생연도"></label>
+          <label>${yearsLabel} <input type="text" data-role="years" maxlength="24" aria-label="${zname} ${yearsLabel}"></label>
           <span class="iconbtns" data-role="icons">
-            ${ICONS.map(ic => `<button type="button" data-icon="${ic}" title="${ICON_LABEL[ic]}">${ic} ${ICON_LABEL[ic]}</button>`).join('')}
+            ${ICONS.map(ic => `<button type="button" data-icon="${ic}" title="${iconLabelOf(ic)}">${ic} ${iconLabelOf(ic)}</button>`).join('')}
           </span>
         </div>
         <div class="zlines">
-          <input type="text" data-role="line1" maxlength="24" placeholder="첫째 줄">
-          <input type="text" data-role="line2" maxlength="24" placeholder="둘째 줄">
+          <input type="text" data-role="line1" maxlength="${state.lang === 'en' ? '48' : '24'}" placeholder="${linePh1}">
+          <input type="text" data-role="line2" maxlength="${state.lang === 'en' ? '48' : '24'}" placeholder="${linePh2}">
         </div>
       </div>`;
     rowsEl.appendChild(row);
     // 아이콘 미리 그리기
     const iconCv = row.querySelector('.zicon canvas');
-    drawZodiacIcon(iconCv.getContext('2d'), ZODIAC[i].key, 48, 48, 84);
+    drawZodiacIcon(iconCv.getContext('2d'), ZL[i].key, 48, 48, 84);
 
     const yearsInp = row.querySelector('[data-role=years]');
     const line1Inp = row.querySelector('[data-role=line1]');
@@ -3889,11 +4430,11 @@ function refreshRowBadge(i){
   const f = state.fortunes[i];
   const badge = ref.row.querySelector('[data-role=badge]');
   // 뱃지: 상성 + 아이콘 등급 (아이콘을 수동 변경하면 그 등급을 표시)
-  const gradeText = `${f.icon} ${ICON_LABEL[f.icon] || ''}`;
+  const gradeText = `${f.icon} ${iconLabelOf(f.icon)}`;
   badge.textContent = `${rel.relation} · ${gradeText}`;
   badge.className = `badge ${gradeClass(f.icon)}`;
   badge.title = rel.help;
-  ref.row.querySelector('[data-role=basis]').textContent = `근거: ${rel.label}${f.icon !== rel.grade ? ` (전통 상성 등급: ${rel.grade} ${ICON_LABEL[rel.grade]})` : ''}`;
+  ref.row.querySelector('[data-role=basis]').textContent = `근거: ${rel.label}${f.icon !== rel.grade ? ` (기본 등급: ${rel.grade} ${iconLabelOf(rel.grade)})` : ''}`;
   ref.row.querySelector('[data-role=summary]').textContent = `💡 ${rel.summary}`;
   ref.iconBtns.forEach(btn => btn.classList.toggle('on', btn.dataset.icon === f.icon));
 }
@@ -3901,6 +4442,7 @@ function refreshRowBadges(){
   for (let i=0;i<ZODIAC.length;i++) refreshRowBadge(i);
   refreshGanjiMeta();
   document.getElementById('dateLabelText').textContent = dateLabelOf(state.date);
+  document.querySelectorAll('#langBar button').forEach(b => b.classList.toggle('on', b.dataset.lang === (state.lang || 'ko')));
   document.getElementById('dateInput').value = state.date;
   refreshMetadataPreview();
   refreshDailyTexts();
@@ -3941,15 +4483,16 @@ function syncAllInputsFromState(){ syncRowInputs(); }
 
 function loadSample(){
   state.date = '2026-12-18';
-  state.fortunes = sampleFortunes();
+  if (state.lang === 'ko') state.fortunes = sampleFortunes();
   state.tipEdited = false; state.scriptEdited = false; state.tipSalt = 0;
+  if (state.lang !== 'ko') localAutoFill();
   applyThemeForDate(state.date);
   applyThemeToEditors();
   syncAllInputsFromState();
   refreshRowBadges();
   renderPreview();
   loadDailyNarration(state.date, { force: true });
-  toast('12월 18일 금요일 샘플 데이터를 불러왔어요');
+  toast('12월 18일 샘플 데이터를 불러왔어요');
 }
 
 let toastTimer = null;
@@ -3960,8 +4503,61 @@ function toast(msg){
   toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
 }
 
+/* =========================================================================
+   9-B. 국가 버전 전환 (🇰🇷 한국 12띠 / 🇨🇳 중국 十二生肖 / 🇺🇸 미국 12별자리)
+        스튜디오 UI·안내는 한국어 그대로, 캔버스·12개 항목·등급·범례·배너·안내문·
+        나레이션 대본·복붙 양식이 선택한 국가 언어로 즉시 바뀐다.
+   ========================================================================= */
+function applyLangContent(lang){
+  const c = (I18N && I18N.content && I18N.content[lang]) || (I18N && I18N.content && I18N.content.ko) || {};
+  if (c.title) state.title = c.title;
+  state.ctaText = c.cta_text || state.ctaText;
+  state.ctaEmphasis = c.cta_emphasis || '';
+  state.noticeText = c.notice_text || state.noticeText;
+  state.introTitle = c.intro_title || state.introTitle;
+  state.introTipTitle = c.intro_tip_title || state.introTipTitle;
+  state.introSubtitle = c.intro_subtitle || state.introSubtitle;
+  state.introHint = c.intro_hint || state.introHint;
+  state.outroLine1 = c.outro_line1 || state.outroLine1;
+  state.outroLine2 = c.outro_line2 || state.outroLine2;
+  state.outroCta = c.outro_cta || state.outroCta;
+  state.outroFooter = c.outro_footer || state.outroFooter;
+  state.introBestLabel = c.intro_best_label || '오늘 특히 좋은 띠';
+  state.introStripLabel = c.intro_strip_label || '이어서 12띠 운세가 이어집니다';
+  const lg = (I18N && I18N.legend && I18N.legend[lang]) || ['대길(합·내 띠 날)','무난(평·파)','조심(충·형·해)'];
+  state.legendGood = lg[0]; state.legendNeutral = lg[1]; state.legendCaution = lg[2];
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : (lang === 'en' ? 'en' : 'ko');
+  document.querySelectorAll('#langBar button').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
+}
+function setLang(lang){
+  lang = LANG_KEYS.includes(lang) ? lang : 'ko';
+  if (lang === (state.lang || 'ko')) return;
+  state.lang = lang;
+  applyLangContent(lang);
+  // 같은 날짜 기준으로 선택한 언어·콘텐츠의 12개 항목을 다시 채운다(결정적 생성 + 새 날짜 테마 유지)
+  state.tipEdited = false; state.scriptEdited = false; state.tipSalt = 0; state.scriptCompact = false;
+  const shortBtn = document.getElementById('btnScriptShort');
+  if (shortBtn) shortBtn.textContent = '⏱️ 짧게 (약 9초)';
+  localAutoFill();
+  state.dailyTip = buildDailyTip(state.date, 0);
+  state.narrationScript = buildNarrationScript(state.date, false, state.dailyTip);
+  buildEditor();
+  syncAllInputsFromState();
+  refreshRowBadges();
+  renderPreview();
+  // 나레이션도 언어별 음성(zh/en 폴더·기본 CTA)으로 다시 받아온다
+  narState.dailyBuffer = null; narState.dailyDuration = 0; narState.date = ''; narState.lang = '';
+  setNarrationMode(state.narrationMode || 'auto');
+  loadDailyNarration(state.date, { force: true });
+  const label = (I18N && I18N.labels && I18N.labels[lang]) || lang;
+  toast(`${label} 버전으로 전환했어요 — 캔버스·나레이션 대본·유튜브 복붙 양식이 바뀝니다`);
+}
+
 /* 이벤트 연결 */
 function bindEvents(){
+  document.querySelectorAll('#langBar button').forEach(btn => {
+    btn.addEventListener('click', () => setLang(btn.dataset.lang));
+  });
   document.getElementById('dateInput').addEventListener('change', e => {
     const v = String(e.target.value || '').trim();
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
@@ -4081,8 +4677,9 @@ function bindEvents(){
   document.getElementById('btnPng').addEventListener('click', downloadPng);
   document.getElementById('btnPngTop').addEventListener('click', downloadPng);
   document.getElementById('btnJson').addEventListener('click', () => {
-    downloadJson(buildFortunesJson(), `fortunes_${state.date}.json`);
-    toast(`fortunes_${state.date}.json을 저장했어요 (data/ 폴더에 넣으면 Python CLI가 그대로 사용)`);
+    const suffix = (state.lang || 'ko') === 'ko' ? '' : `_${state.lang}`;
+    downloadJson(buildFortunesJson(), `fortunes_${state.date}${suffix}.json`);
+    toast(`fortunes_${state.date}${suffix}.json을 저장했어요 (data/ 폴더에 넣으면 Python CLI가 그대로 사용)`);
   });
   document.getElementById('btnTheme').addEventListener('click', () => {
     downloadJson(buildThemeJson(), 'theme.json');
@@ -4096,8 +4693,14 @@ function bindEvents(){
   document.getElementById('btnCopyTitle').addEventListener('click', () => copyMetadataPart('title'));
   document.getElementById('btnCopyDesc').addEventListener('click', () => copyMetadataPart('desc'));
   document.getElementById('btnCopyComment').addEventListener('click', () => copyMetadataPart('comment'));
-  document.getElementById('btnLongformCopy').addEventListener('click', copyLongformScript);
-  document.getElementById('btnLongformOpen').addEventListener('click', openLongformStudio);
+  document.getElementById('btnLongformCopy').addEventListener('click', () => {
+    if ((state.lang || 'ko') !== 'ko'){ toast('롱폼 대본·프롬프트는 한국어(12띠) 버전에서만 지원합니다'); return; }
+    copyLongformScript();
+  });
+  document.getElementById('btnLongformOpen').addEventListener('click', () => {
+    if ((state.lang || 'ko') !== 'ko'){ toast('롱폼 스튜디오는 한국어(12띠) 버전에서만 열 수 있어요'); return; }
+    openLongformStudio();
+  });
 
   // 제목/문구 설정
   const bindText = (id, key) => {
@@ -4157,6 +4760,8 @@ function bindEvents(){
    10. 초기화
    ========================================================================= */
 function init(){
+  state.lang = 'ko';
+  applyLangContent('ko');
   applyThemeForDate(state.date);
   buildEditor();
   bindEvents();

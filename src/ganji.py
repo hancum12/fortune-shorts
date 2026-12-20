@@ -11,7 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
-from .models import ZODIAC_INFOS, ZodiacInfo
+from . import langs
+from .models import EN_SIGN_INFOS, ZODIAC_INFOS, ZodiacInfo, infos_for_lang
 
 REFERENCE_DATE = date(2000, 1, 1)
 REFERENCE_INDEX = 54  # 무오(戊午)
@@ -219,11 +220,25 @@ _HAE_LABELS = {frozenset((a, b)): f"{BRANCHES[a]}{BRANCHES[b]} 해" for a, b in 
 _PA_LABELS = {frozenset((a, b)): f"{BRANCHES[a]}{BRANCHES[b]} 파" for a, b in ((0, 9), (1, 4), (2, 11), (3, 6), (5, 10), (7, 8))}
 
 
-def zodiac_relation(ganji: DayGanji, zodiac: ZodiacInfo) -> ZodiacRelation:
-    """오늘 일진(지지)과 특정 띠(지지)의 전통 상성을 판정한다."""
+def _branch_index_of(zodiac: ZodiacInfo) -> int:
+    """띠/생초 정보에서 지지 index(0=자 … 11=해)를 찾는다 (ko/zh 공통)."""
+    if zodiac.branch_idx >= 0:
+        return zodiac.branch_idx
+    for i, info in enumerate(ZODIAC_INFOS):
+        if info.key == zodiac.key:
+            return i
+    raise ValueError(f"지지 정보를 찾을 수 없습니다: {zodiac.name}")
+
+
+def zodiac_relation(ganji: DayGanji, zodiac: ZodiacInfo, lang: str = "ko") -> ZodiacRelation:
+    """오늘 일진(지지)과 특정 띠(지지)의 전통 상성을 판정한다 (ko/zh)."""
+    lang = langs.normalize_lang(lang)
     d = ganji.branch_idx
-    z = ZODIAC_INFOS.index(zodiac)  # 0=자(쥐) ... 11=해(돼지)
+    z = _branch_index_of(zodiac)  # 0=자(쥐) ... 11=해(돼지)
     pair = frozenset((d, z))
+
+    if lang == "zh":
+        return _zh_zodiac_relation(ganji, zodiac, d, z, pair)
 
     if d == z:
         return ZodiacRelation(
@@ -251,19 +266,96 @@ def zodiac_relation(ganji: DayGanji, zodiac: ZodiacInfo) -> ZodiacRelation:
     return ZodiacRelation(zodiac, "평", "pyeong", "△", f"{BRANCHES[a]}{BRANCHES[b]} 평", _SUMMARIES["pyeong"])
 
 
-def all_relations(ganji: DayGanji) -> list[ZodiacRelation]:
-    return [zodiac_relation(ganji, info) for info in ZODIAC_INFOS]
+def _zh_zodiac_relation(ganji: DayGanji, zodiac: ZodiacInfo, d: int, z: int, pair: frozenset[int]) -> ZodiacRelation:
+    """중국어(简体中文) 상성 라벨 — 같은 전통 상성 규칙을 汉字地支로 표기한다."""
+    zb = langs.ZH_BRANCHES
+    names = langs.ZH_REL_NAMES
+    sums = langs.ZH_REL_SUMMARIES
+
+    def rel(category: str, grade: str, label: str) -> ZodiacRelation:
+        return ZodiacRelation(zodiac, names[category], category, grade, label, sums[category])
+
+    if d == z:
+        return rel("same", "○", f"本命日({zb[d]}日)")
+    if pair in _YUKHAP_LABELS:
+        a, b = sorted((d, z))
+        return rel("yukhap", "○", f"{zb[a]}{zb[b]}六合")
+    for group in _SAMHAP_GROUPS:
+        if d in group and z in group:
+            return rel("samhap", "○", "".join(zb[i] for i in group) + "三合")
+    if pair in _CHUNG_LABELS:
+        a, b = sorted((d, z))
+        return rel("chung", "!", f"{zb[a]}{zb[b]}相冲")
+    if pair in _HYEONG_LABELS:
+        a, b = sorted((d, z))
+        return rel("hyeong", "!", f"{zb[a]}{zb[b]}相刑")
+    if pair in _HAE_LABELS:
+        a, b = sorted((d, z))
+        return rel("hae", "!", f"{zb[a]}{zb[b]}相害")
+    if pair in _PA_LABELS:
+        a, b = sorted((d, z))
+        return rel("pa", "△", f"{zb[a]}{zb[b]}相破")
+    a, b = sorted((d, z))
+    return rel("pyeong", "△", f"{zb[a]}{zb[b]}平")
 
 
-def relations_by_name(ganji: DayGanji) -> dict[str, ZodiacRelation]:
-    return {r.zodiac.name: r for r in all_relations(ganji)}
+def all_relations(ganji: DayGanji, lang: str = "ko") -> list[ZodiacRelation]:
+    lang = langs.normalize_lang(lang)
+    return [zodiac_relation(ganji, info, lang) for info in infos_for_lang(lang)]
 
 
-def describe_day(ganji: DayGanji) -> str:
+def relations_by_name(ganji: DayGanji, lang: str = "ko") -> dict[str, ZodiacRelation]:
+    return {r.zodiac.name: r for r in all_relations(ganji, lang)}
+
+
+def describe_day(ganji: DayGanji, lang: str = "ko") -> str:
     """CLI 로그용 요약 문자열."""
-    rels = all_relations(ganji)
+    rels = relations_for(ganji.date, lang)
     parts = [f"{r.zodiac.name}={r.grade}({r.relation}:{r.label})" for r in rels]
     return f"오늘의 일진: {ganji.full_label} | " + ", ".join(parts)
+
+
+# --------------------------------------------------------------------------- #
+# 🇺🇸 미국 12별자리 — 웨스턴 4원소 상성 (날짜 + 별자리 원소)
+# --------------------------------------------------------------------------- #
+def western_relations(target: date, lang: str = "en") -> list[ZodiacRelation]:
+    """그날의 웨스턴 데일리 테마(요일 지배 원소 + 일진 천간 오행)와 12별자리 원소의 상성.
+
+    - 같은 원소(오늘 일진 원소) → trine(○ Great)
+    - 요일 지배 행성 원소와 같으면 → boost(○ Great)
+    - 상생(불↔공기, 흙↔물) → flow(△ Steady)
+    - 상극(불↔물, 흙↔공기) → clash(! Careful)
+    - 그 밖의 중립 → neutral(△ Steady)
+    """
+    g = day_ganji(target)
+    vibe = langs.day_vibe(target, g.element)
+    w_el = vibe["weekday_element"]
+    d_el = vibe["day_element"]
+    out: list[ZodiacRelation] = []
+    for info in EN_SIGN_INFOS:
+        el = info.element
+        if el == d_el:
+            cat = "trine"
+        elif el == w_el:
+            cat = "boost"
+        elif langs.WESTERN_ALLIES.get(d_el) == el:
+            cat = "flow"
+        elif langs.WESTERN_CONFLICTS.get(d_el) == el:
+            cat = "clash"
+        else:
+            cat = "neutral"
+        info_ = langs.western_relation_info(cat, el)
+        grade = {"trine": "○", "boost": "○", "flow": "△", "clash": "!", "neutral": "△"}[cat]
+        out.append(ZodiacRelation(info, info_["relation"], cat, grade, info_["label"], info_["summary"]))
+    return out
+
+
+def relations_for(target: date, lang: str = "ko") -> list[ZodiacRelation]:
+    """언어에 맞는 12개 항목 상성 목록 (ko/zh: 전통 상성, en: 웨스턴 원소 상성)."""
+    lang = langs.normalize_lang(lang)
+    if lang == "en":
+        return western_relations(target, lang)
+    return all_relations(day_ganji(target), lang)
 
 
 if __name__ == "__main__":  # 간단 자가 점검

@@ -18,10 +18,11 @@ from pathlib import Path
 from typing import Any
 
 from .errors import FortuneShortsError
+from . import langs
 from .models import FortuneDay
 from .theme import Theme
 from .fortune_generator import build_narration_script
-from .tts import TtsError, synthesize_daily_audio
+from .tts import TtsError, default_rate_for, default_voice_for, synthesize_daily_audio
 
 logger = logging.getLogger(__name__)
 
@@ -81,9 +82,14 @@ def prepare_daily_narration(
     publish: bool = True,
     force: bool = False,
     logger_: logging.Logger | None = None,
+    lang: str | None = None,
 ) -> DailyNarrationResult | None:
-    """그날의 `narration_script`로 narration_daily.mp3 를 만들고 docs/assets/daily 에 배포한다."""
+    """그날의 `narration_script`로 narration_daily.mp3 를 만들고 docs/assets/daily 에 배포한다.
+
+    ko는 기존처럼 docs/assets/daily/{date}.mp3, zh/en은 docs/assets/daily/zh|en/{date}.mp3 로 배포한다.
+    """
     log = logger_ or logger
+    lang = langs.normalize_lang(lang or getattr(day, "lang", "ko"))
     script = (day.narration_script or "").strip()
     if not script:
         log.warning("나레이션 대본(narration_script)이 비어 있어 오늘의 일진 해설을 만들지 않습니다.")
@@ -91,12 +97,18 @@ def prepare_daily_narration(
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     audio_cfg = (theme.get("audio", {}) if theme is not None else {}) or {}
-    voice = voice or str(audio_cfg.get("daily_narration_voice", "") or "").strip() or None
-    rate = rate if rate is not None else str(audio_cfg.get("daily_narration_rate", "") or "").strip() or None
+    theme_voice = str(audio_cfg.get("daily_narration_voice", "") or "").strip()
+    theme_rate = str(audio_cfg.get("daily_narration_rate", "") or "").strip()
+    if lang == "ko":
+        voice = voice or theme_voice or None
+        rate = rate if rate is not None else (theme_rate or None)
+    else:
+        voice = voice or (theme_voice if theme_voice and theme_voice == default_voice_for(lang) else "") or default_voice_for(lang)
+        rate = rate if rate is not None else (theme_rate if theme_rate else default_rate_for(lang))
 
     try:
         res = synthesize_daily_audio(
-            script, out_dir, provider=provider, voice=voice, rate=rate, force=force, logger_=log,
+            script, out_dir, provider=provider, voice=voice, rate=rate, force=force, logger_=log, lang=lang,
         )
     except TtsError as exc:
         log.warning("오늘의 일진 해설 음성 합성 실패: %s", exc)
@@ -110,31 +122,76 @@ def prepare_daily_narration(
         from .ganji import day_ganji
 
         g = day_ganji(day.date)
-        public_dir = Path(project_root) / str(audio_cfg.get("daily_narration_dir", "docs/assets/daily") or "docs/assets/daily")
+        subdir = langs.DAILY_NARRATION_SUBDIR.get(lang, "")
+        base_dir = Path(project_root) / str(audio_cfg.get("daily_narration_dir", "docs/assets/daily") or "docs/assets/daily")
+        public_dir = base_dir / subdir if subdir else base_dir
         try:
             public_dir.mkdir(parents=True, exist_ok=True)
             mp3 = _to_mp3(result.path, public_dir / f"{day.iso_date}.mp3")
-            meta = {
-                "date": day.iso_date,
-                "date_label": day.date_label,
-                "day_ganji": g.full_label,
-                "ganji_name": f"{g.name}일",
-                "ganji_hanja": g.hanja,
-                "element": g.element,
-                "element_ko": g.element_ko,
-                "element_hanja": g.element_hanja,
-                "element_label": g.element_label,
-                "daily_tip": day.daily_tip,
-                "narration_script": script,
-                "narration_script_short": build_narration_script(
-                    day.date, day_ganji(day.date), day.daily_tip, compact=True
-                ),
-                "audio": f"./assets/daily/{day.iso_date}.mp3",
-                "voice": result.voice,
-                "provider": result.provider,
-                "duration_sec": round(result.duration_sec, 3),
-                "generated_at": datetime.now().isoformat(timespec="seconds"),
-            }
+            script_short = build_narration_script(
+                day.date, g, day.daily_tip, compact=True, lang=lang
+            )
+            if lang == "ko":
+                meta = {
+                    "date": day.iso_date,
+                    "date_label": day.date_label,
+                    "day_ganji": g.full_label,
+                    "ganji_name": f"{g.name}일",
+                    "ganji_hanja": g.hanja,
+                    "element": g.element,
+                    "element_ko": g.element_ko,
+                    "element_hanja": g.element_hanja,
+                    "element_label": g.element_label,
+                    "daily_tip": day.daily_tip,
+                    "narration_script": script,
+                    "narration_script_short": script_short,
+                    "audio": f"./assets/daily/{day.iso_date}.mp3",
+                    "voice": result.voice,
+                    "provider": result.provider,
+                    "duration_sec": round(result.duration_sec, 3),
+                    "generated_at": datetime.now().isoformat(timespec="seconds"),
+                }
+            elif lang == "zh":
+                animal = langs.ZH_ZODIAC_NAMES[g.branch_idx % 12]
+                meta = {
+                    "date": day.iso_date,
+                    "date_label": day.date_label,
+                    "lang": lang,
+                    "day_ganji": f"{g.hanja}日({animal}日)",
+                    "ganji_name": f"{g.hanja}日",
+                    "ganji_hanja": g.hanja,
+                    "element": g.element,
+                    "element_label": langs.ELEMENT_LABELS["zh"][g.element],
+                    "daily_tip": day.daily_tip,
+                    "narration_script": script,
+                    "narration_script_short": script_short,
+                    "audio": f"./assets/daily/{subdir}/{day.iso_date}.mp3",
+                    "voice": result.voice,
+                    "provider": result.provider,
+                    "duration_sec": round(result.duration_sec, 3),
+                    "generated_at": datetime.now().isoformat(timespec="seconds"),
+                }
+            else:
+                vibe = langs.day_vibe(day.date, g.element)
+                meta = {
+                    "date": day.iso_date,
+                    "date_label": day.date_label,
+                    "lang": lang,
+                    "day_ganji": vibe["vibe"],
+                    "ganji_name": vibe["vibe"],
+                    "ganji_hanja": g.hanja,
+                    "element": vibe["day_element"],
+                    "element_label": vibe["short"],
+                    "day_vibe": vibe,
+                    "daily_tip": day.daily_tip,
+                    "narration_script": script,
+                    "narration_script_short": script_short,
+                    "audio": f"./assets/daily/{subdir}/{day.iso_date}.mp3",
+                    "voice": result.voice,
+                    "provider": result.provider,
+                    "duration_sec": round(result.duration_sec, 3),
+                    "generated_at": datetime.now().isoformat(timespec="seconds"),
+                }
             meta_path = public_dir / f"{day.iso_date}.json"
             meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             _update_daily_index(public_dir)

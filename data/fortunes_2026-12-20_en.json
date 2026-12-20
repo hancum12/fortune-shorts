@@ -1,0 +1,144 @@
+{
+  "date": "2026-12-20",
+  "date_label": "Dec 20 · Sun",
+  "lang": "en",
+  "source": "gemini LLM generated (2026-12-20)",
+  "day_ganji": {
+    "index": 4,
+    "name": "무진",
+    "hanja": "戊辰",
+    "day_label": "무진(戊辰)일",
+    "animal": "용",
+    "animal_label": "용의 날",
+    "full_label": "무진(戊辰)일 · 용의 날",
+    "element": "earth",
+    "element_ko": "토",
+    "element_hanja": "土",
+    "element_label": "토(土)"
+  },
+  "daily_tip": "Ground your fiery passion with a steady routine today. Plan your week ahead to feel organized and calm.",
+  "narration_script": "It is Sunday, December 20, a Fire and Earth day. Earth signs Taurus, Virgo, and Capricorn are in harmony, and Fire signs Aries, Leo, and Sagittarius get a boost from the Sun. Ground your fiery passion with a steady routine today. Double-tap your sign for good luck!",
+  "narration_script_short": "Sunday, December 20 — a Fire and Earth day. Taurus, Virgo, Capricorn, and Aries shine today. Double-tap your sign for good luck!",
+  "fortunes": [
+    {
+      "zodiac": "Aries",
+      "years": [],
+      "range": "Mar 21 – Apr 19",
+      "text": "Your inner fire burns brightly today.\nTake the lead on something bold.",
+      "icon": "○",
+      "basis": "Fire boost",
+      "relation": "boost",
+      "basis_summary": "The ruling planet lifts your Fire energy today — confidence comes easily."
+    },
+    {
+      "zodiac": "Taurus",
+      "years": [],
+      "range": "Apr 20 – May 20",
+      "text": "Earth energy keeps you steady.\nBuild on your recent wins.",
+      "icon": "○",
+      "basis": "Earth trine",
+      "relation": "trine",
+      "basis_summary": "Your Earth element matches today's energy — momentum is on your side."
+    },
+    {
+      "zodiac": "Gemini",
+      "years": [],
+      "range": "May 21 – Jun 20",
+      "text": "Plans may shift a little.\nTake a breath and double check.",
+      "icon": "!",
+      "basis": "Air clash",
+      "relation": "clash",
+      "basis_summary": "Your element meets a little resistance today — slow down and double-check plans."
+    },
+    {
+      "zodiac": "Cancer",
+      "years": [],
+      "range": "Jun 21 – Jul 22",
+      "text": "Kind conversations bring you comfort.\nEnjoy a cozy, calm evening.",
+      "icon": "△",
+      "basis": "Water flow",
+      "relation": "flow",
+      "basis_summary": "A supportive element smooths your day — steady progress and good talks."
+    },
+    {
+      "zodiac": "Leo",
+      "years": [],
+      "range": "Jul 23 – Aug 22",
+      "text": "The Sun brings you extra shine.\nShare your biggest ideas freely.",
+      "icon": "○",
+      "basis": "Fire boost",
+      "relation": "boost",
+      "basis_summary": "The ruling planet lifts your Fire energy today — confidence comes easily."
+    },
+    {
+      "zodiac": "Virgo",
+      "years": [],
+      "range": "Aug 23 – Sep 22",
+      "text": "Everything clicks into place today.\nTrust your practical instincts now.",
+      "icon": "○",
+      "basis": "Earth trine",
+      "relation": "trine",
+      "basis_summary": "Your Earth element matches today's energy — momentum is on your side."
+    },
+    {
+      "zodiac": "Libra",
+      "years": [],
+      "range": "Sep 23 – Oct 22",
+      "text": "Pace yourself through minor delays.\nChoose peace over being right.",
+      "icon": "!",
+      "basis": "Air clash",
+      "relation": "clash",
+      "basis_summary": "Your element meets a little resistance today — slow down and double-check plans."
+    },
+    {
+      "zodiac": "Scorpio",
+      "years": [],
+      "range": "Oct 23 – Nov 21",
+      "text": "Gentle vibes guide your day.\nFocus on your quiet priorities.",
+      "icon": "△",
+      "basis": "Water flow",
+      "relation": "flow",
+      "basis_summary": "A supportive element smooths your day — steady progress and good talks."
+    },
+    {
+      "zodiac": "Sagittarius",
+      "years": [],
+      "range": "Nov 22 – Dec 21",
+      "text": "Bold optimism carries you forward.\nSay yes to a new adventure.",
+      "icon": "○",
+      "basis": "Fire boost",
+      "relation": "boost",
+      "basis_summary": "The ruling planet lifts your Fire energy today — confidence comes easily."
+    },
+    {
+      "zodiac": "Capricorn",
+      "years": [],
+      "range": "Dec 22 – Jan 19",
+      "text": "Solid ground supports your goals.\nMake a move that counts.",
+      "icon": "○",
+      "basis": "Earth trine",
+      "relation": "trine",
+      "basis_summary": "Your Earth element matches today's energy — momentum is on your side."
+    },
+    {
+      "zodiac": "Aquarius",
+      "years": [],
+      "range": "Jan 20 – Feb 18",
+      "text": "Rushing might create extra friction.\nKeep your schedule light today.",
+      "icon": "!",
+      "basis": "Air clash",
+      "relation": "clash",
+      "basis_summary": "Your element meets a little resistance today — slow down and double-check plans."
+    },
+    {
+      "zodiac": "Pisces",
+      "years": [],
+      "range": "Feb 19 – Mar 20",
+      "text": "A supportive rhythm surrounds you.\nFollow your intuition with ease.",
+      "icon": "△",
+      "basis": "Water flow",
+      "relation": "flow",
+      "basis_summary": "A supportive element smooths your day — steady progress and good talks."
+    }
+  ]
+}

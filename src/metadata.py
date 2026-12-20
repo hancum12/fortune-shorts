@@ -1,9 +1,14 @@
-"""유튜브 쇼츠 메타데이터(제목/설명/고정 댓글/해시태그) 생성 — ‘운세복주머니’ 3단 복붙 양식."""
+"""유튜브 쇼츠 메타데이터(제목/설명/고정 댓글/해시태그) 생성 — ‘운세복주머니’ 3단 복붙 양식.
+
+언어(ko/zh/en)별로 유튜브 쇼츠 전용 제목·설명·해시태그·고정 댓글을 만든다.
+(글로벌 버전은 유튜브 쇼츠 전용이며 틱톡·더우인 문구/해시태그는 넣지 않는다.)
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import langs
 from .models import FortuneDay
 from .theme import Theme
 from .fortune_generator import build_daily_tip, build_narration_script
@@ -62,61 +67,89 @@ class VideoMetadata:
         return "\n".join(lines)
 
 
-def build_title(day: FortuneDay) -> str:
-    """제목: `{M}월 {D}일 {요일} 오늘의 띠별 운세 | 쥐띠~돼지띠 #오늘의운세 #띠별운세`"""
-    title = f"{day.date_label} {TITLE_SUFFIX}"
+def _meta_lang(day: FortuneDay, lang: str | None = None) -> str:
+    return langs.normalize_lang(lang or getattr(day, "lang", "ko"))
+
+
+def _fmt_fields(day: FortuneDay, lang: str) -> dict[str, str]:
+    cfg = langs.METADATA_CONFIG[lang]
+    g_el = day.element
+    vibe = langs.day_vibe(day.date, g_el)
+    return {
+        "date_label": day.date_label,
+        "date_long": day.date_long_label,
+        "brand": cfg.get("brand", ""),
+        "month": str(day.date.month),
+        "vibe": vibe["vibe"],
+        "vibe_short": vibe["short"],
+        "vibe_spoken": vibe["spoken"],
+        "planet": vibe["planet_en"],
+    }
+
+
+def build_title(day: FortuneDay, lang: str | None = None) -> str:
+    """제목: ko `{M}월 {D}일 {요일} 오늘의 띠별 운세 | …` / zh/en은 언어별 유튜브 쇼츠 제목."""
+    lang = _meta_lang(day, lang)
+    cfg = langs.METADATA_CONFIG[lang]
+    if lang == "ko":
+        title = f"{day.date_label} {TITLE_SUFFIX}"
+    elif lang == "en":
+        title = f"{day.date_label} · {cfg['title_suffix']}"
+    else:
+        title = f"{day.date_label} {cfg['title_suffix']}"
     if len(title) > YOUTUBE_TITLE_MAX:
         title = title[: YOUTUBE_TITLE_MAX - 1] + "…"
     return title
 
 
-def build_hashtags(day: FortuneDay) -> list[str]:
-    """해시태그: `#오늘의운세 #띠별운세 #{M}월운세 #운세복주머니 #쇼츠 #매일운세` (월은 날짜에서 자동 반영)."""
+def build_hashtags(day: FortuneDay, lang: str | None = None) -> list[str]:
+    """해시태그 — ko 기존 6개 / zh·en 유튜브 쇼츠 전용 해시태그."""
+    lang = _meta_lang(day, lang)
+    cfg = langs.METADATA_CONFIG[lang]
     month = day.date.month
-    raw = [
-        "#오늘의운세",
-        "#띠별운세",
-        f"#{month}월운세",
-        "#운세복주머니",
-        "#쇼츠",
-        "#매일운세",
-    ]
     hashtags: list[str] = []
-    for h in raw:
-        if h not in hashtags:
-            hashtags.append(h)
+    for h in cfg["hashtags"]:
+        tag = str(h).format(month=month)
+        if tag and tag not in hashtags:
+            hashtags.append(tag)
     return hashtags
 
 
-def build_description(day: FortuneDay, hashtags: list[str]) -> str:
+def build_description(day: FortuneDay, hashtags: list[str], lang: str | None = None) -> str:
     """설명 & 해시태그 (3줄 블록)."""
+    lang = _meta_lang(day, lang)
+    cfg = langs.METADATA_CONFIG[lang]
+    fields = _fmt_fields(day, lang)
     lines = [
-        f"{day.date_label}, {BRAND_NAME}에서 오늘의 띠별 운세를 전해 드립니다.",
-        "출생연도는 입춘 이후 기준이며, 기분 좋은 하루를 위한 가벼운 참고로 봐 주세요.",
+        str(cfg["desc1"]).format(**fields),
+        str(cfg["desc2"]).format(**fields),
         " ".join(hashtags),
     ]
     return "\n".join(lines)[:YOUTUBE_DESC_MAX]
 
 
-def build_pinned_comment() -> str:
-    return PINNED_COMMENT
+def build_pinned_comment(lang: str | None = None) -> str:
+    lang = langs.normalize_lang(lang or "ko")
+    return str(langs.METADATA_CONFIG[lang]["pinned"])
 
 
-def build_metadata(day: FortuneDay, theme: Theme | None = None) -> VideoMetadata:
-    # 양식은 ‘운세복주머니’ 채널 고정 템플릿을 쓴다(테마 hashtags 설정과 무관).
+def build_metadata(day: FortuneDay, theme: Theme | None = None, lang: str | None = None) -> VideoMetadata:
+    # 양식은 채널 고정 템플릿을 쓴다(테마 hashtags 설정과 무관).
     _ = theme
-    hashtags = build_hashtags(day)
-    title = build_title(day)
-    description = build_description(day, hashtags)
-    pinned_comment = build_pinned_comment()
+    meta_lang = _meta_lang(day, lang)
+    fields = _fmt_fields(day, meta_lang)
+    hashtags = build_hashtags(day, meta_lang)
+    title = build_title(day, meta_lang)
+    description = build_description(day, hashtags, meta_lang)
+    pinned_comment = build_pinned_comment(meta_lang)
     script = day.narration_script or build_narration_script(
-        day.date, daily_tip=day.daily_tip or build_daily_tip(day.date)
+        day.date, daily_tip=day.daily_tip or build_daily_tip(day.date, None, meta_lang), lang=meta_lang
     )
 
+    cfg = langs.METADATA_CONFIG[meta_lang]
+    extra = [str(t).format(**fields) for t in cfg.get("extra_tags", [])]
     tags: list[str] = []
-    for t in [h.lstrip("#") for h in hashtags] + [
-        "12띠운세", "오늘운세", "운세풀이", day.date_label + " 운세", "shorts", "쇼츠",
-    ]:
+    for t in [h.lstrip("#") for h in hashtags] + extra:
         clean = str(t).strip().lstrip("#")
         if clean and clean not in tags:
             tags.append(clean)

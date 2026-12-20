@@ -17,6 +17,7 @@ import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
 from .errors import FontNotFoundError
+from . import langs
 from .ganji import day_ganji
 from .icons import zodiac_icon
 from .models import FortuneDay, ZodiacFortune
@@ -26,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 RGBA = tuple[int, int, int, int]
 
-# 오행 키 → 읽기 좋은 이름(인트로 칩 문구)
+# 오행 키 → 읽기 좋은 이름(인트로 칩 문구) — ko 기본값, 언어별 표기는 langs.ELEMENT_NAMES
 ELEMENT_NAMES: dict[str, str] = {
     "wood": "나무", "fire": "불", "earth": "흙", "metal": "쇠", "water": "물",
 }
@@ -381,10 +382,39 @@ class SceneRenderer:
         self.intro_fade_in_sec = float(self.timing.get("intro_fade_in_sec", 0.30))
         self.show_status_icon = bool(theme.get("show_status_icon", True)) if show_status_icon is None else show_status_icon
         self.show_ganji_in_canvas = bool(theme.get("show_ganji_in_canvas", True))
+        self.lang = langs.normalize_lang(getattr(day, "lang", "ko"))
         self.ganji = day_ganji(day.date)
-        self.ganji_label = f"{self.ganji.name}일({self.ganji.animal} 날)"
+        self.vibe = langs.day_vibe(day.date, self.ganji.element)
+        self.zh_animal = langs.ZH_ZODIAC_NAMES[self.ganji.branch_idx % 12]
+        if self.lang == "zh":
+            self.ganji_label = f"{self.ganji.hanja}日({self.zh_animal}日)"
+        elif self.lang == "en":
+            self.ganji_label = self.vibe["vibe"]
+        else:
+            self.ganji_label = f"{self.ganji.name}일({self.ganji.animal} 날)"
         self.element = self.ganji.element
-        self.element_label = self.ganji.element_label
+        self.element_label = langs.ELEMENT_LABELS[self.lang].get(self.element, self.ganji.element_label)
+        self.element_name = langs.ELEMENT_NAMES[self.lang].get(self.element, ELEMENT_NAMES.get(self.element, ""))
+        self.status_labels = langs.LANG_GRADES[self.lang]
+        content_from_theme = dict(theme.get("content", {}) or {})
+        if self.lang == "ko":
+            self.content = {**langs.LANG_CONTENT["ko"], **content_from_theme}
+        else:
+            self.content = {**langs.LANG_CONTENT[self.lang]}
+        self._fmt_fields = {
+            "date_label": day.date_label,
+            "date_long": day.date_long_label,
+            "ganji_label": self.ganji_label,
+            "ganji_name": self.ganji.name,
+            "ganji_hanja": self.ganji.hanja,
+            "animal": self.zh_animal if self.lang == "zh" else self.ganji.animal,
+            "vibe": self.vibe["vibe"],
+            "vibe_short": self.vibe["short"],
+            "element_label": self.element_label,
+            "element_name": self.element_name,
+            "element_en": langs.WESTERN_ELEMENT_EN[self.vibe["day_element"]],
+            "planet": self.vibe["planet_en"],
+        }
         self.daily_tip = (day.daily_tip or "").strip()
         self.narration_script = (day.narration_script or "").strip()
 
@@ -627,16 +657,23 @@ class SceneRenderer:
         target.alpha_composite(layer, (x0, y0))
 
     # ---- 헤더/푸터 --------------------------------------------------------- #
+    def _fmt_content(self, key: str, default: str = "") -> str:
+        """content[key] 템플릿을 오늘 날짜·일진·오행·바이브 값으로 포맷한다."""
+        template = str(self.content.get(key, default) or default)
+        try:
+            return template.format(**self._fmt_fields)
+        except (KeyError, IndexError, ValueError):
+            return template
+
     def _badge_text(self) -> str:
         date_label = self.day.date_label
-        ganji_label = self.ganji_label
         if self.show_ganji_in_canvas:
-            fmt = str(self.theme.get("content.date_badge_format", "• {date_label} · {ganji_label} •"))
-            if "{ganji_label}" not in fmt:
+            fmt = str(self.content.get("date_badge_format", "• {date_label} · {ganji_label} •"))
+            if "{ganji_label}" not in fmt and "{vibe}" not in fmt:
                 # 예전 사용자 테마 형식('• {date_label} •')에도 일진을 덧붙인다
                 fmt = fmt.replace("{date_label}", "{date_label} · {ganji_label}")
-            return fmt.format(date_label=date_label, ganji_label=ganji_label)
-        fmt = str(self.theme.get("content.date_badge_format_plain", "• {date_label} •"))
+            return fmt.format(**self._fmt_fields)
+        fmt = str(self.content.get("date_badge_format_plain", "• {date_label} •"))
         return fmt.format(date_label=date_label)
 
     def _draw_badge(self, canvas: Image.Image, d: ImageDraw.ImageDraw, cy: int, height: int = 54, font_size: int = 31) -> tuple[int, int, int, int]:
@@ -694,7 +731,7 @@ class SceneRenderer:
     def _draw_header(self, canvas: Image.Image, d: ImageDraw.ImageDraw) -> None:
         L = self.layout
         self._draw_badge(canvas, d, L.badge_y + L.badge_h // 2, height=L.badge_h, font_size=31)
-        title = str(self.theme.get("content.title", "오늘의 띠별 운세"))
+        title = str(self.content.get("title", "오늘의 띠별 운세"))
         self._draw_title(d, L.cx, L.title_top, title, L.title_size, anchor="mt")
 
     def _draw_cta_banner(self, canvas: Image.Image, d: ImageDraw.ImageDraw, top: int, height: int, left: int, right: int, text: str, emphasis: str = "", font_size: int = 29, pouch: bool = True) -> None:
@@ -1004,9 +1041,9 @@ class SceneRenderer:
         frame.paste(overlay, pos, overlay)
         return frame
     def _footer_texts(self) -> tuple[str, str, str]:
-        cta_text = str(self.theme.get("content.cta_text", "내 띠 찾으면 두 번 톡톡! 복 받아 가세요 ♥"))
-        emphasis = str(self.theme.get("content.cta_emphasis", ""))
-        notice = str(self.theme.get("content.notice_text", "오늘과 내 띠의 전통 풀이 · 출생년도는 입춘 이후 기준"))
+        cta_text = str(self.content.get("cta_text", "내 띠 찾으면 두 번 톡톡! 복 받아 가세요 ♥"))
+        emphasis = str(self.content.get("cta_emphasis", ""))
+        notice = str(self.content.get("notice_text", "오늘과 내 띠의 전통 풀이 · 출생년도는 입춘 이후 기준"))
         return cta_text, emphasis, notice
 
     def _draw_footer(self, canvas: Image.Image, d: ImageDraw.ImageDraw) -> None:
@@ -1016,17 +1053,20 @@ class SceneRenderer:
         self._draw_notice(canvas, d, notice)
 
     # ---- 상성 아이콘 범례 ------------------------------------------------- #
-    # (표정 종류, 테마 색 키, 기본색, 설명) — 카드 오른쪽 입체 알약 배지의 전통 상성 의미
+    # (표정 종류, 테마 색 키, 기본색, 설명 키) — 카드 오른쪽 입체 알약 배지의 전통 상성 의미
     _LEGEND_GROUPS = (
-        ("good", "icon_good", "#2E8B57", "대길(합·내 띠 날)"),
-        ("neutral", "icon_neutral", "#D98A00", "무난(평·파)"),
-        ("caution", "icon_caution", "#C62828", "조심(충·형·해)"),
+        ("good", "icon_good", "#2E8B57", "legend_good"),
+        ("neutral", "icon_neutral", "#D98A00", "legend_neutral"),
+        ("caution", "icon_caution", "#C62828", "legend_caution"),
     )
 
     # 범례 알약 크기(레이아웃 계산과 그리기가 같은 값을 쓰도록 상수로 둔다)
     _LEGEND_PILL_H = 44
     _LEGEND_ICON_SIZE = 30
     _LEGEND_TEXT_SIZE = 21
+
+    def _legend_groups(self) -> tuple[tuple[str, str, str, str], ...]:
+        return tuple((kind, color_key, default_hex, str(self.content.get(desc_key, ""))) for kind, color_key, default_hex, desc_key in self._LEGEND_GROUPS)
 
     def _draw_legend(self, canvas: Image.Image) -> None:
         """12띠 카드와 붉은 배너 사이에 표정+쉬운 단어 의미를 큰 고정 범례로 그린다."""
@@ -1039,10 +1079,11 @@ class SceneRenderer:
         gap_group = 20
         pad_x = 22
         pill_h = self._LEGEND_PILL_H
+        groups = self._legend_groups()
 
         parts: list[tuple[str, RGBA, str, float, float]] = []
         total = 0.0
-        for kind, color_key, default_hex, desc in self._LEGEND_GROUPS:
+        for kind, color_key, default_hex, desc in groups:
             col = darken(self.theme.color(color_key, default_hex), 0.30)
             w_desc = self.fonts.text_width(desc, text_size, bold=True)
             parts.append((kind, col, desc, float(icon_size), w_desc))
@@ -1054,7 +1095,7 @@ class SceneRenderer:
             text_size -= 1
             parts = []
             total = 0.0
-            for kind, color_key, default_hex, desc in self._LEGEND_GROUPS:
+            for kind, color_key, default_hex, desc in groups:
                 col = darken(self.theme.color(color_key, default_hex), 0.30)
                 w_desc = self.fonts.text_width(desc, text_size, bold=True)
                 parts.append((kind, col, desc, float(icon_size), w_desc))
@@ -1097,24 +1138,36 @@ class SceneRenderer:
     def _draw_card_content(self, img: Image.Image, d: ImageDraw.ImageDraw, fortune: ZodiacFortune, x0: float, y0: float, w: float, h: float, k: float) -> None:
         fonts = self.fonts
         cy = y0 + h / 2
-        # 1) 띠 동물 아이콘
+        # 1) 띠 동물 / 별자리 아이콘
         icon_size = int(round(62 * k))
         icon = zodiac_icon(fortune.key, icon_size)
         img.alpha_composite(icon, (int(round(x0 + 40 * k - icon_size / 2)), int(round(cy - icon_size / 2))))
-        # 2) 띠 이름
-        name_col = hex_rgba(self.theme.color("text_name", "#1D2B5C"))
-        fonts.draw(d, (x0 + 80 * k, y0 + h * 0.335), fortune.name, int(round(27 * k)), name_col, bold=True, anchor="lm")
-        # 3) 출생연도
-        years_col = hex_rgba(self.theme.color("text_years", "#4A2C22"))
-        years_fmt = str(self.theme.get("content.years_format", "short"))
-        suffix = str(self.theme.get("content.year_suffix", "년생"))
-        if years_fmt == "full":
-            years_text = "·".join(str(y) for y in fortune.years) + suffix
-        else:
-            years_text = "·".join(f"{y % 100:02d}" for y in fortune.years) + suffix
-        fonts.draw(d, (x0 + 80 * k, y0 + h * 0.71), years_text, int(round(15 * k)), years_col, bold=False, anchor="lm")
-        # 4) 세로 구분선
+        # 2) 띠 / 별자리 이름 (카드 왼쪽 칸 폭에 맞춰 글자 크기 자동 축소)
         div_x = x0 + 262 * k
+        name_col = hex_rgba(self.theme.color("text_name", "#1D2B5C"))
+        name_size = int(round(27 * k))
+        name_max_w = (div_x - (x0 + 80 * k)) - 10
+        while name_size > 15 and fonts.text_width(fortune.name, name_size, bold=True) > name_max_w:
+            name_size -= 1
+        fonts.draw(d, (x0 + 80 * k, y0 + h * 0.335), fortune.name, name_size, name_col, bold=True, anchor="lm")
+        # 3) 출생연도 (ko/zh) 또는 별자리 기간 (en)
+        years_col = hex_rgba(self.theme.color("text_years", "#4A2C22"))
+        if self.lang == "en":
+            sub_text = fortune.sub_label or fortune.zodiac.date_range
+        else:
+            years_fmt = str(self.content.get("years_format", "short"))
+            suffix = str(self.content.get("year_suffix", "년생"))
+            if years_fmt == "full":
+                sub_text = "·".join(str(y) for y in fortune.years) + suffix
+            else:
+                sub_text = "·".join(f"{y % 100:02d}" for y in fortune.years) + suffix
+        sub_size = int(round(15 * k))
+        if sub_text:
+            sub_max_w = name_max_w
+            while sub_size > 10 and fonts.text_width(sub_text, sub_size, bold=False) > sub_max_w:
+                sub_size -= 1
+            fonts.draw(d, (x0 + 80 * k, y0 + h * 0.71), sub_text, sub_size, years_col, bold=False, anchor="lm")
+        # 4) 세로 구분선
         d.line([(div_x, y0 + h * 0.17), (div_x, y0 + h * 0.83)], fill=hex_rgba(self.theme.color("divider", "#E3C48E")), width=2)
         # 5) 두 줄 운세 문구
         text_x = x0 + 280 * k
@@ -1157,7 +1210,7 @@ class SceneRenderer:
         base_hex = self.theme.color(key_map.get(fortune.icon, "icon_good"), defaults.get(fortune.icon, "#2E8B57"))
         fill = darken(base_hex, dark_amt.get(fortune.icon, 0.15))
         edge = darken(base_hex, 0.48)
-        label = self._STATUS_LABELS.get(fortune.icon, "")
+        label = self.status_labels.get(fortune.icon, "")
         kind = self._STATUS_KINDS.get(fortune.icon, "good")
 
         # 알약 + 그림자 + 입체 광택/그늘을 투명 레이어에 그려 카드에 합성한다.
@@ -1263,26 +1316,42 @@ class SceneRenderer:
         return out
 
     # ---- 인트로/아웃트로 --------------------------------------------------- #
+    @staticmethod
+    def _is_wide_char(ch: str) -> bool:
+        """CJK 글자(한자·가나 등) — 공백 없이 글자 단위로 줄바꿈할 수 있다."""
+        return bool(ch) and ord(ch) >= 0x2E80
+
     def _wrap_text(self, text: str, size: int, max_w: float, bold: bool = True, max_lines: int = 4) -> list[str]:
-        """공백 기준 줄바꿈(한글 문장). max_w를 넘지 않는 줄 목록을 돌려준다."""
+        """폭에 맞춰 줄바꿈(한국어·영어는 공백 단위, 중국어는 글자 단위). max_lines를 넘으면 말줄임."""
         text = " ".join(str(text or "").split())
         if not text:
             return []
         lines: list[str] = []
         cur = ""
-        for word in text.split(" "):
-            cand = f"{cur} {word}".strip()
-            if not cur or self.fonts.text_width(cand, size, bold=bold) <= max_w:
+        i = 0
+        n = len(text)
+        while i < n and len(lines) < max_lines:
+            ch = text[i]
+            cand = cur + ch
+            if cur and self.fonts.text_width(cand, size, bold=bold) > max_w:
+                if ch != " " and not self._is_wide_char(ch) and " " in cur:
+                    # 영문 단어 중간에서 끊지 않게 마지막 공백에서 자르고 남은 단어를 다음 줄로 넘긴다
+                    sp = cur.rfind(" ")
+                    tail = cur[sp + 1:]
+                    head = cur[:sp].rstrip()
+                    if head:
+                        lines.append(head)
+                        cur = tail
+                        continue
+                lines.append(cur.rstrip())
+                cur = "" if ch == " " else ch
+            else:
                 cur = cand
-                continue
-            lines.append(cur)
-            cur = word
-            if len(lines) >= max_lines - 1:
-                break
-        if cur and len(lines) < max_lines:
-            lines.append(cur)
-        # 너무 길면 마지막 줄을 말줄임으로 줄인다
-        if lines and self.fonts.text_width(lines[-1], size, bold=bold) > max_w:
+            i += 1
+        if cur.strip() and len(lines) < max_lines:
+            lines.append(cur.rstrip())
+        # 남은 글이 있으면 마지막 줄을 말줄임으로 줄인다
+        if lines and (i < n or self.fonts.text_width(lines[-1], size, bold=bold) > max_w):
             last = lines[-1]
             while last and self.fonts.text_width(last + "…", size, bold=bold) > max_w:
                 last = last[:-1]
@@ -1290,8 +1359,10 @@ class SceneRenderer:
         return lines
 
     def _best_zodiacs(self) -> list[ZodiacFortune]:
-        """오늘 가장 좋은(○ 대길) 띠 — 최대 4개(본명일 포함)."""
+        """오늘 가장 좋은(○ 대길/大吉/Great) 항목 — 최대 4개(본명일·trine 포함)."""
         best = [f for f in self.day.fortunes if f.icon == "○"]
+        if self.lang == "en":
+            best = sorted(best, key=lambda f: 0 if f.relation == "trine" else 1)
         return best[:4] if best else list(self.day.fortunes[:2])
 
     def _build_intro(self) -> Image.Image:
@@ -1299,7 +1370,7 @@ class SceneRenderer:
         L = self.layout
         canvas = self.bg_layer.convert("RGBA")
         d = ImageDraw.Draw(canvas)
-        content = self.theme.get("content", {}) or {}
+        content = self.content
         cx = L.cx
         cw = L.content_right - L.content_left
 
@@ -1308,14 +1379,14 @@ class SceneRenderer:
         d = ImageDraw.Draw(canvas)
 
         # 2) 제목 ‘오늘의 일진’
-        title = str(content.get("intro_title", "오늘의 일진")).replace("\n", " ")
+        title = self._fmt_content("intro_title", "오늘의 일진").replace("\n", " ")
         title_size = 104
         while title_size > 60 and self.fonts.text_width(title, title_size, bold=True) > cw - 20:
             title_size -= 2
         self._draw_title(d, cx, 372, title, title_size, anchor="mt")
 
-        # 3) 일진 큰 글씨 + 띠 이름
-        ganji_line = f"{self.ganji.name}일 · {self.ganji.animal}의 날"
+        # 3) 일진 큰 글씨 + 띠 이름 (또는 웨스턴 데일리 테마)
+        ganji_line = self._fmt_content("intro_big_line", "{ganji_name}일 · {animal}의 날")
         g_size = 48
         while g_size > 30 and self.fonts.text_width(ganji_line, g_size, bold=True) > cw - 30:
             g_size -= 1
@@ -1323,8 +1394,10 @@ class SceneRenderer:
         self.fonts.draw(d, (cx, 536), ganji_line, g_size, hex_rgba(self.theme.color("subtitle_text", "#FFF3DC")), bold=True, anchor="mm")
 
         # 4) 천간 오행 칩 (예: 천간 오행 · 화(火) 기운)
-        chip_text = f"천간 오행 · {self.ganji.element_label} {ELEMENT_NAMES.get(self.ganji.element, '기운')} 기운"
+        chip_text = self._fmt_content("intro_chip", "천간 오행 · {element_label} {element_name} 기운")
         chip_size = 30
+        while chip_size > 18 and self.fonts.text_width(chip_text, chip_size, bold=True) + 64 > cw:
+            chip_size -= 1
         chip_w = int(self.fonts.text_width(chip_text, chip_size, bold=True) + 64)
         chip_h = 54
         chip_x = int(cx - chip_w / 2)
@@ -1375,7 +1448,7 @@ class SceneRenderer:
             max_w = card_w - 92
             tip_size = 42
             lines = self._wrap_text(tip, tip_size, max_w, bold=True, max_lines=3)
-            while tip_size > 26 and len(lines) > 3:
+            while tip_size > 26 and lines and lines[-1].endswith("…"):
                 tip_size -= 2
                 lines = self._wrap_text(tip, tip_size, max_w, bold=True, max_lines=3)
             line_gap = int(tip_size * 1.34)
@@ -1390,7 +1463,7 @@ class SceneRenderer:
         # 6) 오늘 특히 좋은 띠 (○ 대길) — 작은 아이콘 + 이름
         best = self._best_zodiacs()
         zy = card_top + card_h + 92
-        label = "오늘 특히 좋은 띠"
+        label = str(content.get("intro_best_label", "오늘 특히 좋은 띠"))
         self.fonts.draw(d, (cx + 2, zy + 3), label, 32, (60, 20, 8, 150), bold=True, anchor="mm")
         self.fonts.draw(d, (cx, zy), label, 32, hex_rgba(self.theme.color("subtitle_text", "#FFF3DC")), bold=True, anchor="mm")
         icon_size = 88
@@ -1428,7 +1501,7 @@ class SceneRenderer:
                         hex_rgba(self.theme.color("text_name", "#1D2B5C")), bold=True, anchor="mm")
 
         # 8) 12띠 미니 아이콘 줄 — 이어서 12띠 표가 시작됨을 알린다
-        strip_label = "이어서 12띠 운세가 이어집니다"
+        strip_label = str(content.get("intro_strip_label", "이어서 12띠 운세가 이어집니다"))
         strip_y = by + bh + 150
         self.fonts.draw(d, (cx + 2, strip_y + 3), strip_label, 26, (60, 20, 8, 150), bold=True, anchor="mm")
         self.fonts.draw(d, (cx, strip_y), strip_label, 26, hex_rgba(self.theme.color("subtitle_text", "#FFF3DC")), bold=True, anchor="mm")
@@ -1448,7 +1521,7 @@ class SceneRenderer:
         L = self.layout
         canvas = self.bg_layer.convert("RGBA")
         d = ImageDraw.Draw(canvas)
-        content = self.theme.get("content", {}) or {}
+        content = self.content
         cx = L.cx
         cw = L.content_right - L.content_left
         line1 = str(content.get("outro_line1", "오늘의 운세는 어떠셨나요?"))
@@ -1511,7 +1584,7 @@ class SceneRenderer:
             tip_size = 34
             max_w = card_w - 84
             lines = self._wrap_text(tip, tip_size, max_w, bold=True, max_lines=3)
-            while tip_size > 22 and len(lines) > 3:
+            while tip_size > 22 and lines and lines[-1].endswith("…"):
                 tip_size -= 2
                 lines = self._wrap_text(tip, tip_size, max_w, bold=True, max_lines=3)
             line_gap = int(tip_size * 1.32)

@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-20",
+  "date_label": "Dec 20 · Sun",
+  "lang": "en",
+  "day_ganji": "Fire & Earth Vibe",
+  "ganji_name": "Fire & Earth Vibe",
+  "ganji_hanja": "戊辰",
+  "element": "earth",
+  "element_label": "Fire & Earth",
+  "day_vibe": {
+    "planet_key": "sun",
+    "planet_en": "Sun",
+    "planet_ko": "태양",
+    "planet_zh": "太阳",
+    "planet_sign_key": "leo",
+    "planet_sign_name": "Leo",
+    "weekday_element": "fire",
+    "day_element": "earth",
+    "elements": [
+      "fire",
+      "earth"
+    ],
+    "short": "Fire & Earth",
+    "spoken": "Fire and Earth",
+    "vibe": "Fire & Earth Vibe"
+  },
+  "daily_tip": "Ground your fiery passion with a steady routine today. Plan your week ahead to feel organized and calm.",
+  "narration_script": "It is Sunday, December 20, a Fire and Earth day. Earth signs Taurus, Virgo, and Capricorn are in harmony, and Fire signs Aries, Leo, and Sagittarius get a boost from the Sun. Ground your fiery passion with a steady routine today. Double-tap your sign for good luck!",
+  "narration_script_short": "Sunday, December 20 — a Fire and Earth day. Taurus, Virgo, Capricorn, and Aries shine today. Double-tap your sign for good luck!",
+  "audio": "./assets/daily/en/2026-12-20.mp3",
+  "voice": "en-US-JennyNeural",
+  "provider": "edge",
+  "duration_sec": 17.736,
+  "generated_at": "2026-12-20T12:40:49"
+}

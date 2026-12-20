@@ -23,16 +23,29 @@ from pathlib import Path
 from typing import Any
 
 from .errors import FortuneDataError, FortuneShortsError
+from . import langs
+from . import langs_banks as banks
 from .ganji import (
     DayGanji,
     ZodiacRelation,
     all_relations,
     day_ganji,
     describe_day,
+    relations_for,
+    western_relations,
     zodiac_relation,
 )
 from .loader import FortuneSource, validate_fortunes
-from .models import ZODIAC_INFOS, ZODIAC_NAMES, FortuneDay, format_date_label, resolve_zodiac
+from .models import (
+    EN_SIGN_INFOS,
+    ZODIAC_INFOS,
+    ZODIAC_NAMES,
+    FortuneDay,
+    format_date_label,
+    infos_for_lang,
+    resolve_item,
+    resolve_zodiac,
+)
 from .fortune_generator import (
     NARRATION_CTA,
     best_zodiac_names,
@@ -190,24 +203,63 @@ RELATION_BANK: dict[str, list[tuple[str, str]]] = {
 # 오프라인 생성기 (일진 + 상성 기반)
 # --------------------------------------------------------------------------- #
 class TemplateFortuneSource(FortuneSource):
-    """날짜의 60갑자 일진과 12띠 상성에 따라 내장 문구 뱅크에서 운세를 조합한다."""
+    """날짜의 60갑자 일진과 12띠 상성(또는 웨스턴 별자리 원소 상성)에 따라 내장 문구 뱅크에서 운세를 조합한다."""
 
     name = "local"
 
-    def __init__(self, seed_salt: str = "") -> None:
+    def __init__(self, seed_salt: str = "", lang: str = "ko") -> None:
         self.seed_salt = seed_salt
+        self.lang = langs.normalize_lang(lang)
 
     def describe(self) -> str:
+        if self.lang == "zh":
+            return "TemplateFortuneSource (十二生肖 일진·상성 기반 내장 생성기)"
+        if self.lang == "en":
+            return "TemplateFortuneSource (Western zodiac element 기반 내장 생성기)"
         return "TemplateFortuneSource (일진·상성 기반 내장 생성기)"
 
+    def _bank(self) -> dict[str, list[tuple[str, str]]]:
+        if self.lang == "zh":
+            return banks.ZH_RELATION_BANK
+        if self.lang == "en":
+            return banks.EN_RELATION_BANK
+        return RELATION_BANK
+
     def generate_entries(self, target: date) -> list[dict[str, Any]]:
+        lang = self.lang
         g = day_ganji(target)
         rng = random.Random(f"fortune-shorts-ganji-v1:{self.seed_salt}:{target.isoformat()}:{g.index}")
         used: dict[str, set[int]] = {}
         entries: list[dict[str, Any]] = []
-        for info in ZODIAC_INFOS:
-            rel: ZodiacRelation = zodiac_relation(g, info)
-            bank = RELATION_BANK[rel.category]
+        if lang == "en":
+            rels = western_relations(target, "en")
+            bank_all = self._bank()
+            for info, rel in zip(EN_SIGN_INFOS, rels):
+                bank = bank_all[rel.category]
+                already = used.setdefault(rel.category, set())
+                choices = [i for i in range(len(bank)) if i not in already] or list(range(len(bank)))
+                idx = rng.choice(choices)
+                already.add(idx)
+                line1, line2 = bank[idx]
+                entries.append(
+                    {
+                        "zodiac": info.name,
+                        "years": [],
+                        "text": f"{line1}\n{line2}",
+                        "icon": rel.grade,
+                        "basis": rel.label,
+                        "relation": rel.relation,
+                        "basis_summary": rel.summary,
+                        "range": info.date_range,
+                    }
+                )
+            return entries
+
+        infos = infos_for_lang(lang)
+        bank_all = self._bank()
+        for info in infos:
+            rel: ZodiacRelation = zodiac_relation(g, info, lang)
+            bank = bank_all[rel.category]
             already = used.setdefault(rel.category, set())
             choices = [i for i in range(len(bank)) if i not in already] or list(range(len(bank)))
             idx = rng.choice(choices)
@@ -227,11 +279,18 @@ class TemplateFortuneSource(FortuneSource):
         return entries
 
     def get_day(self, target: date) -> FortuneDay:
+        lang = self.lang
         g = day_ganji(target)
         entries = self.generate_entries(target)
+        source_label = {
+            "ko": f"일진·상성 내장 생성기 ({target.isoformat()})",
+            "zh": f"十二生肖 内置生成器 ({target.isoformat()})",
+            "en": f"Western zodiac built-in generator ({target.isoformat()})",
+        }.get(lang, f"일진·상성 내장 생성기 ({target.isoformat()})")
         day = validate_fortunes(
-            entries, target, f"일진·상성 내장 생성기 ({target.isoformat()})",
+            entries, target, source_label,
             day_ganji=g.full_label, day_ganji_name=g.day_label, day_ganji_hanja=g.hanja, day_ganji_index=g.index,
+            lang=lang,
         )
         return day
 
@@ -254,13 +313,10 @@ def _is_transient_error(message: str) -> bool:
     return any(h in message for h in _TRANSIENT_HINTS)
 
 
-_SYSTEM_PROMPT = (
-    "당신은 한국 전통 명리(60갑자 일진과 12띠 상성)에 밝은 운세 콘텐츠 작가입니다. "
-    "따뜻하고 현실적인 구어체로 12띠 생활 운세를 씁니다. 반드시 JSON 객체만 출력하세요."
-)
+_SYSTEM_PROMPT = langs.GEMINI_SYSTEM_PROMPT["ko"]
 
 
-def _build_prompt(target: date, g: DayGanji, relations: list[ZodiacRelation]) -> str:
+def _build_prompt_ko(target: date, g: DayGanji, relations: list[ZodiacRelation]) -> str:
     label = format_date_label(target)
     rel_lines = []
     for r in relations:
@@ -295,6 +351,67 @@ def _build_prompt(target: date, g: DayGanji, relations: list[ZodiacRelation]) ->
     )
 
 
+def _build_prompt_zh(target: date, g: DayGanji, relations: list[ZodiacRelation]) -> str:
+    label = langs.format_date_label(target, "zh")
+    zh_animal = langs.ZH_ZODIAC_NAMES[g.branch_idx % 12]
+    rel_lines = []
+    for r in relations:
+        rel_lines.append(f"- {r.zodiac.name}: {r.grade}（{r.grade_label}） / {r.relation} / 依据: {r.label} / 解读: {r.summary}")
+    rel_text = "\n".join(rel_lines)
+    return (
+        f"日期: {target.isoformat()}（{label}）\n"
+        f"今日六十甲子日干支: {g.hanja}日（{zh_animal}日，index {g.index}，天干 {g.stem_hanja}，地支 {g.branch_hanja}）\n"
+        f"今日天干五行: {langs.ELEMENT_LABELS['zh'][g.element]} · 季节: {target.month}月\n"
+        "下面是今日地支与十二生肖的传统合冲关系判定结果。等级（○ 大吉 / △ 平稳 / ! 注意）与依据已经确定，请按这些关系统计为每个生肖写两句运势。\n"
+        f"{rel_text}\n\n"
+        "写作规则:\n"
+        "1) 十二生肖全部列出，每个准确出现一次，zodiac 使用简体中文单字名：鼠、牛、虎、兔、龙、蛇、马、羊、猴、鸡、狗、猪。\n"
+        "2) 每个生肖的运势写两行，每行 6~12 个汉字的自然简体中文短句。例：'贵人暗中相助' / '主动开口更顺利'。不要用表情符号、英文、引号。\n"
+        "3) 必须与合冲依据相符：本命日·六合·三合·大吉(○)写好运和推荐行动，相冲·相刑·相害·注意(!)写需留意之处和缓一缓的建议，相破·平·平稳(△)写平顺的节奏和整理·日常建议。\n"
+        "4) 不要写某人死亡、疾病、事故这类令人不安的预言或绝对的危险语句。\n"
+        "5) daily_tip: 贴合今日干支五行与季节的贴心实用生活小贴士，中文 15~45 字，两句话以内，每天不同。不要用表情符号、英文、引号。\n"
+        "6) narration_script: 短视频开头朗读用口播稿。格式例：'12月20日 星期日，今天是戊辰日，稳重的土气环绕的龙日。属鼠、属龙、属猴、属鸡的朋友运势最旺。{daily_tip 的行动句} 找到你的生肖，双击接福！'，需包含日期、干支、五行、最旺的生肖（○ 大吉）、daily_tip、结尾 CTA。不要用引号。\n"
+        "7) 只输出一个符合下方 JSON 结构的 JSON 对象。icon 直接使用上面已确定的等级（○ / △ / !）。\n"
+        '{"daily_tip":"...","narration_script":"...","fortunes":[{"zodiac":"鼠","text":"第一行\\n第二行","icon":"○"}, ...]}'
+    )
+
+
+def _build_prompt_en(target: date, g: DayGanji, relations: list[ZodiacRelation]) -> str:
+    label = langs.format_date_label(target, "en")
+    vibe = langs.day_vibe(target, g.element)
+    rel_lines = []
+    for r in relations:
+        rel_lines.append(f"- {r.zodiac.name}: {r.grade} ({r.grade_label}) / {r.relation} / basis: {r.label} / note: {r.summary}")
+    rel_text = "\n".join(rel_lines)
+    return (
+        f"Date: {target.isoformat()} ({label}) — {vibe['vibe']}\n"
+        f"Weekday ruler: {vibe['planet_en']} ({vibe['planet_sign_name']}, {langs.WESTERN_ELEMENT_EN[vibe['weekday_element']]} element) · "
+        f"Day element: {langs.WESTERN_ELEMENT_EN[vibe['day_element']]} · Month: {target.month}\n"
+        "Below is the Western element compatibility result for all 12 zodiac signs today. "
+        "The grade (○ Great / △ Steady / ! Careful) and basis are already fixed — write two fortune lines per sign that match its basis.\n"
+        f"{rel_text}\n\n"
+        "Rules:\n"
+        "1) Include all 12 signs exactly once using these English names: Aries, Taurus, Gemini, Cancer, Leo, Virgo, Libra, Scorpio, Sagittarius, Capricorn, Aquarius, Pisces.\n"
+        "2) Two lines per sign, each a natural, friendly American English sentence of 3–7 words (about 15–34 characters). "
+        "Example: 'Your element is in full flow today' / 'Go after what you really want'. No emoji, no quotes, no hashtags.\n"
+        "3) Match the basis: trine·boost·Great (○) = lucky energy and a bold suggestion; flow·neutral·Steady (△) = balanced pace, routine, calm advice; clash·Careful (!) = something to be mindful of and a slower, softer approach.\n"
+        "4) Never predict death, illness, accidents or anything scary or absolute.\n"
+        "5) daily_tip: a warm, practical daily tip that fits today's Fire/Earth/Air/Water energy and the season. Two sentences max, 60–140 characters, different every day. No emoji, no quotes.\n"
+        "6) narration_script: short spoken script for the video intro. Format example: \"It's Sunday, December 20 — a Fire and Earth day. Earth signs Taurus, Virgo, and Capricorn are in harmony, and Fire signs Aries, Leo, and Sagittarius get a boost from the Sun. {daily_tip action sentence} Double-tap your sign for good luck!\" Include date, day energy, the luckiest (○ Great) signs, daily_tip and the closing CTA. No quotes.\n"
+        "7) Output only one JSON object matching the schema below. icon must repeat the fixed grade (○ / △ / !).\n"
+        '{"daily_tip":"...","narration_script":"...","fortunes":[{"zodiac":"Aries","text":"First line\\nSecond line","icon":"○"}, ...]}'
+    )
+
+
+def _build_prompt(target: date, g: DayGanji, relations: list[ZodiacRelation], lang: str = "ko") -> str:
+    lang = langs.normalize_lang(lang)
+    if lang == "zh":
+        return _build_prompt_zh(target, g, relations)
+    if lang == "en":
+        return _build_prompt_en(target, g, relations)
+    return _build_prompt_ko(target, g, relations)
+
+
 class LLMFortuneSource(FortuneSource):
     """Gemini / OpenAI REST API로 12띠 운세를 생성. 실패 시 fallback(기본: 내장 생성기)."""
 
@@ -308,7 +425,9 @@ class LLMFortuneSource(FortuneSource):
         max_retries: int = 3,
         retry_backoff_sec: float = 1.5,
         logger_: logging.Logger | None = None,
+        lang: str = "ko",
     ) -> None:
+        self.lang = langs.normalize_lang(lang)
         self.provider = provider.lower().strip()
         if self.provider == "auto":
             if os.environ.get("GEMINI_API_KEY"):
@@ -334,7 +453,10 @@ class LLMFortuneSource(FortuneSource):
         self.last_provider_used = self.provider
 
     def describe(self) -> str:
-        return f"LLMFortuneSource(provider={self.provider}, model={self.model})"
+        return f"LLMFortuneSource(provider={self.provider}, model={self.model}, lang={self.lang})"
+
+    def _system_prompt(self) -> str:
+        return langs.GEMINI_SYSTEM_PROMPT.get(self.lang, langs.GEMINI_SYSTEM_PROMPT["ko"])
 
     # ---- HTTP ------------------------------------------------------------ #
     def _http_post_json(self, url: str, payload: dict[str, Any], headers: dict[str, str]) -> dict[str, Any]:
@@ -375,7 +497,7 @@ class LLMFortuneSource(FortuneSource):
         except ValueError:
             thinking_budget = 0
         payload = {
-            "system_instruction": {"parts": [{"text": _SYSTEM_PROMPT}]},
+            "system_instruction": {"parts": [{"text": self._system_prompt()}]},
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {
                 "temperature": 0.95,
@@ -397,7 +519,7 @@ class LLMFortuneSource(FortuneSource):
             "temperature": 0.95,
             "response_format": {"type": "json_object"},
             "messages": [
-                {"role": "system", "content": _SYSTEM_PROMPT},
+                {"role": "system", "content": self._system_prompt()},
                 {"role": "user", "content": prompt},
             ],
         }
@@ -426,6 +548,8 @@ class LLMFortuneSource(FortuneSource):
         raise FortuneShortsError(f"LLM 응답에서 JSON을 찾지 못했습니다: {text[:200]!r}")
 
     def _entries_from_response(self, raw_text: str, target: date, g: DayGanji) -> tuple[list[dict[str, Any]], str, str]:
+        lang = self.lang
+        max_line = 46 if lang == "en" else (24 if lang == "zh" else MAX_LINE_CHARS)
         payload = self._extract_json(raw_text)
         items = payload.get("fortunes") if isinstance(payload, dict) else payload
         if not isinstance(items, list):
@@ -439,53 +563,59 @@ class LLMFortuneSource(FortuneSource):
         for item in items:
             if not isinstance(item, dict):
                 continue
-            info = resolve_zodiac(item.get("zodiac") or item.get("name") or "")
+            info = resolve_item(item.get("zodiac") or item.get("name") or "", lang)
             if info is None or info.name in texts:
                 continue
             text = str(item.get("text", "")).replace("\r", "").strip()
             if "\n" not in text:
                 text = re.sub(r"\s*[|/]\s*", "\n", text)
-            lines = [ln.strip() for ln in text.split("\n") if ln.strip()][:2]
+            lines = [_clip_fortune_line(ln.strip(), max_line) for ln in text.split("\n") if ln.strip()][:2]
             if lines:
                 texts[info.name] = "\n".join(lines)
 
-        # 등급/근거/출생연도는 전통 상성 엔진 결과로 확정한다 (LLM은 문구만 작성).
-        local_entries = {e["zodiac"]: e for e in TemplateFortuneSource().generate_entries(target)}
+        # 등급/근거/출생연도는 전통 상성(또는 웨스턴 원소 상성) 엔진 결과로 확정한다 (LLM은 문구만 작성).
+        local_source = TemplateFortuneSource(lang=lang)
+        local_entries = {e["zodiac"]: e for e in local_source.generate_entries(target)}
+        infos = infos_for_lang(lang)
+        rels = relations_for(target, lang)
+        rel_by_name = {r.zodiac.name: r for r in rels}
         entries: list[dict[str, Any]] = []
         llm_used = 0
-        for info in ZODIAC_INFOS:
-            rel = zodiac_relation(g, info)
+        for info in infos:
+            rel = rel_by_name[info.name]
             t = texts.get(info.name)
             if t:
                 llm_used += 1
             else:
                 t = local_entries[info.name]["text"]
-            entries.append(
-                {
-                    "zodiac": info.name,
-                    "years": compute_birth_years(info, target.year),
-                    "text": t,
-                    "icon": rel.grade,
-                    "basis": rel.label,
-                    "relation": rel.relation,
-                    "basis_summary": rel.summary,
-                }
-            )
+            entry: dict[str, Any] = {
+                "zodiac": info.name,
+                "years": [] if lang == "en" else compute_birth_years(info, target.year),
+                "text": t,
+                "icon": rel.grade,
+                "basis": rel.label,
+                "relation": rel.relation,
+                "basis_summary": rel.summary,
+            }
+            if lang == "en":
+                entry["range"] = info.date_range
+            entries.append(entry)
         self.logger.info("LLM 문구 사용: %d/12 (나머지는 내장 문구로 보완)", llm_used)
         return entries, llm_tip, llm_script
 
     # ---- 공개 API --------------------------------------------------------- #
     def get_day(self, target: date) -> FortuneDay:
+        lang = self.lang
         g = day_ganji(target)
         if self.provider == "local":
-            return (self.fallback or TemplateFortuneSource()).get_day(target)
+            return (self.fallback or TemplateFortuneSource(lang=lang)).get_day(target)
         if not self.api_key:
             env_name = "GEMINI_API_KEY" if self.provider == "gemini" else "OPENAI_API_KEY"
             raise FortuneDataError(
                 f"{self.provider} 자동 생성을 선택했지만 API 키가 없습니다. "
                 f"환경변수 {env_name}를 설정하거나 --provider local(기본 폴백)을 사용하세요."
             )
-        prompt = _build_prompt(target, g, all_relations(g))
+        prompt = _build_prompt(target, g, relations_for(target, lang), lang)
         try:
             raw = ""
             for attempt in range(1, self.max_retries + 1):
@@ -510,33 +640,43 @@ class LLMFortuneSource(FortuneSource):
             if not raw:
                 raise FortuneShortsError(f"{self.provider} API가 빈 응답을 반환했습니다.")
             entries, llm_tip, llm_script = self._entries_from_response(raw, target, g)
-            rels = all_relations(g)
-            daily_tip = llm_tip if is_usable_daily_tip(llm_tip) else build_daily_tip(target, g)
-            if not is_usable_daily_tip(llm_tip):
+            daily_tip = llm_tip if is_usable_daily_tip(llm_tip, lang) else build_daily_tip(target, g, lang)
+            if not is_usable_daily_tip(llm_tip, lang):
                 self.logger.info("LLM daily_tip 미사용/보완 → 규칙 기반 팁 사용")
-            composed = build_narration_script(target, g, daily_tip)
+            composed = build_narration_script(target, g, daily_tip, lang=lang)
             # 낭독 대본은 8~20초 분량으로 짧게 유지한다(너무 길면 영상 초반이 늘어진다).
-            if (
-                is_usable_narration_script(llm_script)
-                and g.name in llm_script
-                and 30 <= len(llm_script) <= 130
-            ):
-                narration_script = llm_script
-                if "복 받아" not in narration_script and "두 번" not in narration_script:
-                    narration_script = f"{narration_script} {NARRATION_CTA}"
+            if lang == "zh":
+                ok_script = is_usable_narration_script(llm_script, lang) and (g.hanja in llm_script or g.name in llm_script) and 20 <= len(llm_script) <= 120
+                cta_ok = ("接福" in llm_script) or ("双击" in llm_script)
+                cta_add = banks.ZH_NARRATION_CTA
+            elif lang == "en":
+                ok_script = is_usable_narration_script(llm_script, lang) and 60 <= len(llm_script) <= 320
+                cta_ok = ("Double-tap" in llm_script) or ("good luck" in llm_script.lower())
+                cta_add = banks.EN_NARRATION_CTA
+            else:
+                ok_script = is_usable_narration_script(llm_script, lang) and g.name in llm_script and 30 <= len(llm_script) <= 130
+                cta_ok = ("복 받아" in llm_script) or ("두 번" in llm_script)
+                cta_add = NARRATION_CTA
+            if ok_script:
+                narration_script = llm_script if cta_ok else f"{llm_script} {cta_add}"
             else:
                 if llm_script:
                     self.logger.info(
                         "LLM 나레이션 대본(%d자)은 길이/형식 기준을 벗어나 규칙 기반 대본으로 정리했습니다.", len(llm_script)
                     )
                 narration_script = composed
+            source_label = {
+                "ko": f"{self.provider} LLM 생성 ({target.isoformat()})",
+                "zh": f"{self.provider} LLM 生成 ({target.isoformat()})",
+                "en": f"{self.provider} LLM generated ({target.isoformat()})",
+            }.get(lang, f"{self.provider} LLM 생성 ({target.isoformat()})")
             day = validate_fortunes(
-                entries, target, f"{self.provider} LLM 생성 ({target.isoformat()})",
+                entries, target, source_label,
                 day_ganji=g.full_label, day_ganji_name=g.day_label, day_ganji_hanja=g.hanja, day_ganji_index=g.index,
-                daily_tip=daily_tip, narration_script=narration_script,
+                daily_tip=daily_tip, narration_script=narration_script, lang=lang,
             )
             self.last_provider_used = self.provider
-            self.logger.info("LLM(%s/%s)으로 %s 운세를 생성했습니다.", self.provider, self.model, target.isoformat())
+            self.logger.info("LLM(%s/%s)으로 %s(%s) 운세를 생성했습니다.", self.provider, self.model, target.isoformat(), lang)
             return day
         except Exception as exc:  # noqa: BLE001 - 어떤 실패든 폴백으로 이어 간다
             if self.fallback is None:
@@ -546,30 +686,47 @@ class LLMFortuneSource(FortuneSource):
             return self.fallback.get_day(target)
 
 
+def _clip_fortune_line(line: str, max_chars: int) -> str:
+    """LLM이 조금 길게 쓴 한 줄을 카드 폭 제한에 맞춰 단어(영문) 또는 글자(중문) 단위로 자른다."""
+    line = " ".join(str(line or "").split())
+    if len(line) <= max_chars:
+        return line
+    cut = line[:max_chars]
+    if " " in cut and " " in line[: max_chars + 1]:
+        sp = cut.rfind(" ")
+        if sp > max_chars * 0.55:
+            cut = cut[:sp]
+    return cut.rstrip(" ,;:—-·")
+
+
 # --------------------------------------------------------------------------- #
 # JSON 저장 / 자동 생성 진입점
 # --------------------------------------------------------------------------- #
 def day_to_payload(day: FortuneDay) -> dict[str, Any]:
+    lang = langs.normalize_lang(getattr(day, "lang", "ko"))
     g = day_ganji(day.date)
+    rels = relations_for(day.date, lang)
     payload: dict[str, Any] = {
         "date": day.iso_date,
         "date_label": day.date_label,
+        "lang": lang,
         "source": day.source,
         "day_ganji": g.to_dict(),
-        "daily_tip": day.daily_tip or build_daily_tip(day.date, g),
-        "narration_script": day.narration_script or build_narration_script(day.date, g, day.daily_tip),
-        "narration_script_short": build_narration_script(day.date, g, day.daily_tip, compact=True),
+        "daily_tip": day.daily_tip or build_daily_tip(day.date, g, lang),
+        "narration_script": day.narration_script or build_narration_script(day.date, g, day.daily_tip, lang=lang),
+        "narration_script_short": build_narration_script(day.date, g, day.daily_tip, compact=True, lang=lang),
         "fortunes": [
             {
                 "zodiac": f.name,
                 "years": list(f.years),
+                **(({"range": f.sub_label or f.zodiac.date_range}) if lang == "en" else {}),
                 "text": f.text,
                 "icon": f.icon,
-                "basis": f.basis or zodiac_relation(g, f.zodiac).label,
-                "relation": f.relation or zodiac_relation(g, f.zodiac).relation,
-                "basis_summary": f.basis_summary or zodiac_relation(g, f.zodiac).summary,
+                "basis": f.basis or rels[i].label,
+                "relation": f.relation or rels[i].relation,
+                "basis_summary": f.basis_summary or rels[i].summary,
             }
-            for f in day.fortunes
+            for i, f in enumerate(day.fortunes)
         ],
     }
     return payload
@@ -592,9 +749,11 @@ def generate_day(
     model: str | None = None,
     save: bool = True,
     logger_: logging.Logger | None = None,
+    lang: str = "ko",
 ) -> tuple[FortuneDay, str]:
-    """자동 생성 → (FortuneDay, 사용된 provider) 반환. 기본은 data/fortunes_YYYY-MM-DD.json에 저장."""
+    """자동 생성 → (FortuneDay, 사용된 provider) 반환. 기본은 data/fortunes_YYYY-MM-DD.json(ko) / _zh / _en에 저장."""
     log = logger_ or logger
+    lang = langs.normalize_lang(lang)
     provider = (provider or "auto").lower()
     if provider == "auto":
         if os.environ.get("GEMINI_API_KEY", "").strip():
@@ -606,10 +765,10 @@ def generate_day(
 
     g = day_ganji(target)
     log.info("오늘의 일진 계산: %s (index=%d, 2000-01-01 무오 기준)", g.full_label, g.index)
-    log.info("%s", describe_day(g))
+    log.info("%s", describe_day(g, lang))
 
     if provider == "local":
-        source: FortuneSource = TemplateFortuneSource()
+        source: FortuneSource = TemplateFortuneSource(lang=lang)
         used = "local"
     elif provider in ("gemini", "openai"):
         env_name = "GEMINI_API_KEY" if provider == "gemini" else "OPENAI_API_KEY"
@@ -619,7 +778,7 @@ def generate_day(
                 f"해결: 환경변수 {env_name}를 설정하거나, 키 없이 생성하려면 --provider local "
                 f"(또는 --provider auto)로 실행하세요."
             )
-        src = LLMFortuneSource(provider, api_key=api_key, model=model, fallback=TemplateFortuneSource(), logger_=log)
+        src = LLMFortuneSource(provider, api_key=api_key, model=model, fallback=TemplateFortuneSource(lang=lang), logger_=log, lang=lang)
         source = src
         used = provider
     else:
@@ -634,7 +793,8 @@ def generate_day(
         )
 
     if save:
-        out = Path(data_dir) / f"fortunes_{target.isoformat()}.json"
+        suffix = "" if lang == "ko" else f"_{lang}"
+        out = Path(data_dir) / f"fortunes_{target.isoformat()}{suffix}.json"
         save_day_json(day, out)
-        log.info("자동 생성된 운세를 저장했습니다: %s (provider=%s)", out, used)
+        log.info("자동 생성된 운세를 저장했습니다: %s (provider=%s, lang=%s)", out, used, lang)
     return day, used

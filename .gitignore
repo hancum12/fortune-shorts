@@ -16,6 +16,14 @@ outputs/2026-12-18/*
 outputs/2026-12-19/*
 !outputs/2026-12-19/preview.png
 !outputs/2026-12-19/metadata.txt
+!outputs/2026-12-20-zh/
+outputs/2026-12-20-zh/*
+!outputs/2026-12-20-zh/preview.png
+!outputs/2026-12-20-zh/metadata.txt
+!outputs/2026-12-20-en/
+outputs/2026-12-20-en/*
+!outputs/2026-12-20-en/preview.png
+!outputs/2026-12-20-en/metadata.txt
 
 # 비밀 정보 (절대 커밋 금지)
 config/client_secrets.json

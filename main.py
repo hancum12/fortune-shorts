@@ -25,6 +25,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from src.errors import FortuneShortsError, UploadError  # noqa: E402
 from src.generator import generate_day  # noqa: E402
+from src.langs import LANG_KEYS  # noqa: E402
 from src.loader import create_source  # noqa: E402
 from src.metadata import VideoMetadata, build_metadata  # noqa: E402
 from src.models import FortuneDay, parse_date_arg  # noqa: E402
@@ -35,6 +36,7 @@ from src.theme import (  # noqa: E402
     ELEMENT_ORDER,
     THEME_MODES,
     Theme,
+    apply_lang_theme,
     load_theme,
     resolve_theme_for_date,
     theme_mode_of,
@@ -63,6 +65,10 @@ def setup_logging(verbose: bool) -> None:
 
 def add_common_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--date", default=None, help="날짜: 2026-12-18 또는 '12월 18일 금요일' (기본: 오늘)")
+    p.add_argument(
+        "--lang", default="ko", choices=list(LANG_KEYS),
+        help="버전 언어/콘텐츠: ko=한국 12띠(기본) | zh=중국 十二生肖(간체중문) | en=미국 12별자리(영어)",
+    )
     p.add_argument("--data", default=None, help="운세 데이터 파일(.json/.csv) 경로")
     p.add_argument("--data-dir", default=None, help="운세 데이터 폴더 (기본: 프로젝트의 data/)")
     p.add_argument("--auto", action="store_true", help="데이터가 없어도 12띠 운세를 자동 생성해 진행 (키 있으면 LLM, 없으면 내장 생성기)")
@@ -95,7 +101,9 @@ def resolve_out_dir(args: argparse.Namespace, day: FortuneDay) -> Path:
     if args.out_dir:
         p = Path(args.out_dir).expanduser()
         return p if p.is_absolute() else (Path.cwd() / p)
-    return PROJECT_ROOT / "outputs" / day.iso_date
+    lang = getattr(args, "lang", "ko") or "ko"
+    folder = day.iso_date if lang == "ko" else f"{day.iso_date}-{lang}"
+    return PROJECT_ROOT / "outputs" / folder
 
 
 def status_icon_option(args: argparse.Namespace) -> bool | None:
@@ -107,7 +115,7 @@ def status_icon_option(args: argparse.Namespace) -> bool | None:
 
 
 def themed(theme: Theme, target, args: argparse.Namespace) -> Theme:
-    """날짜(또는 --theme-mode)의 오행 테마를 적용한 Theme를 반환하고 적용 내역을 로그로 남긴다."""
+    """날짜(또는 --theme-mode)의 오행 테마 + --lang 언어 문구/음성 설정을 적용한 Theme를 반환한다."""
     mode = getattr(args, "theme_mode", None) or theme_mode_of(theme)
     resolved = resolve_theme_for_date(theme, target, mode)
     element = resolved.get("resolved_element")
@@ -116,13 +124,18 @@ def themed(theme: Theme, target, args: argparse.Namespace) -> Theme:
         log.info("배경 테마: %s(%s) — %s (theme_mode=%s)", meta["ko"], meta["hanja"], meta["tone"], mode)
     else:
         log.info("배경 테마: theme.json colors 그대로 (theme_mode=%s)", mode)
+    lang = getattr(args, "lang", "ko") or "ko"
+    if lang != "ko":
+        resolved = apply_lang_theme(resolved, lang)
+        log.info("언어 버전: %s (콘텐츠·나레이션 문구 전환)", lang)
     return resolved
 
 
 def load_day(args: argparse.Namespace, target, theme: Theme) -> tuple[FortuneDay, str]:
     """CLI 옵션에 따라 데이터 파일 또는 자동 생성으로 FortuneDay를 얻는다."""
+    lang = getattr(args, "lang", "ko") or "ko"
     if getattr(args, "data", None):
-        source = create_source(PROJECT_ROOT, target, data_file=args.data)
+        source = create_source(PROJECT_ROOT, target, data_file=args.data, lang=lang)
         day = source.get_day(target)
         log.info("데이터 로드: %s", source.describe())
         return day, "file"
@@ -132,11 +145,11 @@ def load_day(args: argparse.Namespace, target, theme: Theme) -> tuple[FortuneDay
             data_dir = (PROJECT_ROOT / data_dir).resolve()
         day, used = generate_day(
             target, data_dir, provider=args.provider, api_key=args.api_key, model=args.model,
-            save=not args.no_save, logger_=log,
+            save=not args.no_save, logger_=log, lang=lang,
         )
-        log.info("자동 생성 provider: %s", used)
+        log.info("자동 생성 provider: %s (lang=%s)", used, lang)
         return day, used
-    source = create_source(PROJECT_ROOT, target, data_dir=args.data_dir)
+    source = create_source(PROJECT_ROOT, target, data_dir=args.data_dir, lang=lang)
     day = source.get_day(target)
     log.info("데이터 로드: %s", source.describe())
     return day, "file"
@@ -160,8 +173,8 @@ def cmd_preview(args: argparse.Namespace) -> int:
         out_path = (Path.cwd() / out_path).resolve()
     renderer.save_preview(out_path)
     print(f"미리보기 저장: {out_path}")
-    print(f"날짜: {day.date_label} ({day.iso_date}) / 데이터: {day.source}")
-    print(f"일진: {day.day_ganji} / 오행: {renderer.element_label}")
+    print(f"날짜: {day.date_label} ({day.iso_date}) / 데이터: {day.source} / 언어: {getattr(day, 'lang', 'ko')}")
+    print(f"일진: {renderer.ganji_label} / 오행: {renderer.element_label}")
     print(f"오늘의 팁: {day.daily_tip}")
     return 0
 
@@ -239,7 +252,9 @@ def cmd_play(args: argparse.Namespace) -> int:
         if not video.is_absolute():
             video = (Path.cwd() / video).resolve()
     else:
-        base = Path(args.out_dir).expanduser() if args.out_dir else (PROJECT_ROOT / "outputs" / target.isoformat())
+        lang = getattr(args, "lang", "ko") or "ko"
+        default_dir = target.isoformat() if lang == "ko" else f"{target.isoformat()}-{lang}"
+        base = Path(args.out_dir).expanduser() if args.out_dir else (PROJECT_ROOT / "outputs" / default_dir)
         if args.out_dir and not base.is_absolute():
             base = (Path.cwd() / base).resolve()
         video = base / "shorts.mp4"
@@ -294,7 +309,9 @@ def cmd_upload(args: argparse.Namespace) -> int:
         day_for_upload = None
     else:
         day, _ = load_day(args, target, theme)
-        base = Path(args.out_dir).expanduser() if args.out_dir else (PROJECT_ROOT / "outputs" / day.iso_date)
+        lang = getattr(args, "lang", "ko") or "ko"
+        default_dir = day.iso_date if lang == "ko" else f"{day.iso_date}-{lang}"
+        base = Path(args.out_dir).expanduser() if args.out_dir else (PROJECT_ROOT / "outputs" / default_dir)
         if args.out_dir and not base.is_absolute():
             base = (Path.cwd() / base).resolve()
         video = base / "shorts.mp4"
@@ -327,9 +344,10 @@ def cmd_narrate(args: argparse.Namespace) -> int:
         theme = themed(base, target, args)
         day, _ = load_day(args, target, theme)
         res = prepare_daily_narration(
-            day, theme, PROJECT_ROOT / "outputs" / day.iso_date, project_root=PROJECT_ROOT,
+            day, theme, PROJECT_ROOT / "outputs" / (day.iso_date if (getattr(args, "lang", "ko") or "ko") == "ko" else f"{day.iso_date}-{getattr(args, 'lang', 'ko')}"), project_root=PROJECT_ROOT,
             provider=args.tts_provider, voice=args.voice, rate=args.tts_rate,
             publish=not getattr(args, "no_publish_daily", False), force=args.force_tts, logger_=log,
+            lang=getattr(args, "lang", "ko") or "ko",
         )
         if res is None:
             print(f"{target.isoformat()} ({day.day_ganji}) — 실패")
@@ -349,7 +367,9 @@ def cmd_verify(args: argparse.Namespace) -> int:
     """생성된 영상을 ffprobe로 검증해 출력한다."""
     check_ffmpeg()
     target = parse_date_arg(args.date)
-    base = Path(args.out_dir).expanduser() if args.out_dir else (PROJECT_ROOT / "outputs" / target.isoformat())
+    lang = getattr(args, "lang", "ko") or "ko"
+    default_dir = target.isoformat() if lang == "ko" else f"{target.isoformat()}-{lang}"
+    base = Path(args.out_dir).expanduser() if args.out_dir else (PROJECT_ROOT / "outputs" / default_dir)
     video = Path(args.file).expanduser() if args.file else base / "shorts.mp4"
     if not video.exists():
         log.error("검증할 영상이 없습니다: %s", video)
@@ -361,6 +381,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
     print(f"오디오   : {p['audio_codec']} ({p['audio_sample_rate']}Hz)")
     print(f"길이     : {p['duration']:.2f}초")
     print(f"용량     : {p['size_bytes'] / 1024 / 1024:.2f}MB")
+    print(f"언어     : {lang}")
     ok = (
         p["width"] == 1080 and p["height"] == 1920
         and p["video_codec"] == "h264" and p["audio_codec"] == "aac"

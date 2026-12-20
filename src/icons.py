@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 
+import math
 from functools import lru_cache
 
 from PIL import Image, ImageDraw
@@ -181,8 +182,6 @@ def _draw_face(kind: str) -> Image.Image:
 
     elif kind == "goat":  # 양
         # 구름 같은 털
-        import math
-
         bumps = []
         for i in range(12):
             ang = i * (360 / 12)
@@ -253,6 +252,203 @@ def _draw_face(kind: str) -> Image.Image:
         ell(54.5, 64, 2.2, 3.2, fill=(182, 92, 116, 255), outline=None)
         blush(((26, 60), (74, 60)), 5.5, 3.4)
         eyes(((36, 47), (64, 47)), r=4.2)
+
+    # ================================================================== #
+    # 🇺🇸 미국 12별자리 (Western Zodiac) — 웹 Canvas(drawZodiacIcon)와 같은 좌표/색
+    # ================================================================== #
+    elif kind == "aries":  # 양 — 둥글게 말린 뿔
+        arc(22, 46, 15, 17, 60, 300, fill=(216, 170, 92, 255), width=7.5)
+        arc(78, 46, 15, 17, 240, 480, fill=(216, 170, 92, 255), width=7.5)
+        arc(22, 46, 7, 8, 70, 290, fill=(176, 128, 58, 255), width=2.4)
+        arc(78, 46, 7, 8, 250, 470, fill=(176, 128, 58, 255), width=2.4)
+        ell(27, 60, 8, 5, fill=(250, 222, 200, 255))
+        ell(73, 60, 8, 5, fill=(250, 222, 200, 255))
+        ell(50, 58, 21, 20, fill=(255, 238, 220, 255))
+        for wx, wy, wr in ((38, 40, 9), (62, 40, 9), (50, 35, 10), (44, 44, 8.5), (56, 44, 8.5)):
+            ell(wx, wy, wr, fill=(252, 248, 240, 255), width=2.0)
+        ell(50, 43, 14, 7.5, fill=(252, 248, 240, 255), outline=None)
+        eyes(((42, 60), (58, 60)))
+        ell(50, 68, 4.2, 3.2, fill=(240, 150, 165, 255), width=1.2)
+        line([(50, 71), (50, 73)], width=1.5)
+        arc(46, 74, 4, 3, 10, 170, width=1.5)
+        arc(54, 74, 4, 3, 10, 170, width=1.5)
+        blush(((31, 68), (69, 68)), 5, 3)
+
+    elif kind == "taurus":  # 황소 — 뿔과 금빛 코링
+        poly([(30, 32), (20, 18), (8, 10), (12, 24), (26, 40)], fill=(244, 228, 196, 255))
+        poly([(70, 32), (80, 18), (92, 10), (88, 24), (74, 40)], fill=(244, 228, 196, 255))
+        ell(16, 50, 9, 6, fill=(206, 150, 110, 255))
+        ell(84, 50, 9, 6, fill=(206, 150, 110, 255))
+        ell(50, 56, 29, 28, fill=(186, 132, 90, 255))
+        ell(50, 30, 9, 5.5, fill=(120, 78, 46, 255), outline=None)
+        ell(50, 68, 19, 12.5, fill=(250, 236, 218, 255))
+        ell(43, 67, 2.5, 3.1, fill=(122, 74, 44, 255), outline=None)
+        ell(57, 67, 2.5, 3.1, fill=(122, 74, 44, 255), outline=None)
+        arc(50, 73, 6, 3.2, 20, 160, width=1.6)
+        ell(50, 83, 6.5, 6.5, fill=None, outline=(244, 200, 105, 255), width=2.4)
+        blush(((25, 62), (75, 62)), 5.4, 3.1)
+        eyes(((37, 54), (63, 54)))
+
+    elif kind == "gemini":  # 쌍둥이 — 두 얼굴
+        for cx_, hair in ((33, (146, 190, 232, 255)), (67, (244, 172, 188, 255))):
+            ell(cx_, 52, 21, 22, fill=(255, 240, 226, 255))
+            arc(cx_, 50, 21, 22, 180, 360, fill=hair, width=9)
+            ell(cx_, 56, 3.4, 4.0, fill=EYE, outline=None)
+            ell(cx_ - 1.1, 54.6, 1.1, 1.1, fill=WHITE, outline=None)
+            arc(cx_, 63, 5, 3, 20, 160, width=1.7)
+            ell(cx_ - 11, 63, 4, 2.4, fill=BLUSH, outline=None)
+            ell(cx_ + 11, 63, 4, 2.4, fill=BLUSH, outline=None)
+        poly([(50, 12), (55, 21), (50, 30), (45, 21)], fill=(244, 200, 105, 255))
+
+    elif kind == "cancer":  # 게 — 집게발과 눈두덩
+        for sx in (-1, 1):
+            for x0_, y0_, x1_, y1_ in ((36, 72, 24, 84), (43, 76, 36, 90)):
+                line([(50 + sx * (x0_ - 50), y0_), (50 + sx * (x1_ - 50), y1_)], fill=(206, 92, 70, 255), width=3.0)
+        for sx in (-1, 1):
+            line([(50 + sx * 17, 52), (50 + sx * 26, 40)], fill=(206, 92, 70, 255), width=4.5)
+            ell(50 + sx * 30, 34, 10, 12, fill=(240, 120, 96, 255))
+            poly([(50 + sx * 35, 24), (50 + sx * 43, 30), (50 + sx * 37, 37)], fill=(240, 120, 96, 255), width=2.0)
+            poly([(50 + sx * 28, 24), (50 + sx * 21, 30), (50 + sx * 27, 36)], fill=(240, 120, 96, 255), width=2.0)
+        ell(50, 60, 23, 17, fill=(240, 120, 96, 255))
+        for sx in (-1, 1):
+            line([(50 + sx * 8, 48), (50 + sx * 8, 40)], fill=(206, 92, 70, 255), width=3.0)
+            ell(50 + sx * 8, 36, 6.2, 6.2, fill=WHITE)
+            ell(50 + sx * 8 + sx * 0.6, 37, 2.6, 2.8, fill=EYE, outline=None)
+        arc(50, 64, 8, 4, 20, 160, width=1.8)
+        blush(((36, 67), (64, 67)), 4.5, 2.6)
+
+    elif kind == "leo":  # 사자 — 황금 갈기
+        for i in range(12):
+            ang = i * 30
+            bx = 50 + 30 * math.cos(math.radians(ang))
+            by = 50 + 30 * math.sin(math.radians(ang))
+            ell(bx, by, 12, fill=(234, 148, 56, 255), width=2.0)
+        ell(50, 50, 29, 29, fill=(234, 148, 56, 255))
+        for sx in (-1, 1):
+            ell(50 + sx * 17, 36, 7.5, fill=(250, 208, 120, 255))
+            ell(50 + sx * 17, 36, 3.8, fill=(240, 150, 130, 255), outline=None)
+        ell(50, 54, 20, 19, fill=(250, 204, 118, 255))
+        ell(50, 64, 11, 8, fill=(255, 240, 214, 255), outline=None)
+        poly([(46, 60), (54, 60), (50, 66)], fill=(140, 74, 46, 255), outline=OUT, width=1.3)
+        line([(50, 66), (50, 70)], width=1.7)
+        arc(46, 71, 4, 3, 10, 170, width=1.5)
+        arc(54, 71, 4, 3, 10, 170, width=1.5)
+        eyes(((41, 52), (59, 52)), r=4.2)
+        for sx in (-1, 1):
+            line([(50 + sx * 15, 66), (50 + sx * 27, 63)], width=1.2)
+            line([(50 + sx * 15, 69), (50 + sx * 27, 72)], width=1.2)
+
+    elif kind == "virgo":  # 처녀 — 초록 머리와 밀 이삭
+        ell(50, 55, 27, 29, fill=(124, 176, 142, 255))
+        ell(50, 56, 19, 20, fill=(255, 238, 220, 255))
+        ell(50, 40, 20, 11, fill=(124, 176, 142, 255))
+        ell(38, 47, 6, 10, fill=(124, 176, 142, 255), outline=None)
+        ell(62, 47, 6, 10, fill=(124, 176, 142, 255), outline=None)
+        eyes(((42, 57), (58, 57)), r=4.2)
+        for sx in (-1, 1):
+            line([(50 + sx * 8 - 3, 53), (50 + sx * 8 - 4.5, 51)], width=1.3)
+            line([(50 + sx * 8 + 3, 53), (50 + sx * 8 + 4.5, 51)], width=1.3)
+        ell(50, 65, 3.6, 2.8, fill=(240, 150, 165, 255), width=1.2)
+        arc(50, 71, 5, 3, 20, 160, width=1.6)
+        blush(((33, 65), (67, 65)), 5, 3)
+        line([(83, 84), (77, 44)], fill=(176, 140, 62, 255), width=2.4)
+        for gy in (52, 60, 68):
+            ell(73.5, gy, 4.4, 2.6, fill=(238, 198, 104, 255), width=1.4)
+            ell(80.5, gy, 4.4, 2.6, fill=(238, 198, 104, 255), width=1.4)
+        ell(77, 43, 4.2, 3.2, fill=(238, 198, 104, 255), width=1.4)
+
+    elif kind == "libra":  # 천칭 — 황금 저울
+        ell(50, 86, 20, 5.5, fill=(238, 198, 104, 255))
+        line([(50, 86), (50, 30)], fill=(196, 148, 62, 255), width=6.0)
+        line([(50, 86), (50, 30)], fill=(244, 202, 112, 255), width=3.4)
+        ell(50, 25, 6.5, 6.5, fill=(244, 202, 112, 255))
+        line([(17, 32), (83, 32)], fill=(196, 148, 62, 255), width=6.0)
+        line([(17, 32), (83, 32)], fill=(244, 202, 112, 255), width=3.4)
+        for sx in (-1, 1):
+            px = 50 + sx * 33
+            for dx in (-9, 9):
+                line([(px, 33), (px + dx, 52)], fill=(176, 128, 58, 255), width=1.8)
+            ell(px, 55, 15, 6.5, fill=(248, 214, 132, 255), width=2.0)
+            arc(px, 54, 13, 5, 0, 180, fill=(176, 128, 58, 255), width=1.6)
+
+    elif kind == "scorpio":  # 전갈 — 보라빛 몸통과 말린 꼬리
+        body = (148, 108, 188, 255)
+        dark = (104, 72, 142, 255)
+        for sx in (-1, 1):
+            for y0_, x1_, y1_ in ((54, 24, 62), (62, 20, 72), (70, 24, 82)):
+                line([(50 + sx * 12, y0_), (50 + sx * x1_, y1_)], fill=dark, width=2.6)
+        for sx in (-1, 1):
+            line([(50 + sx * 10, 46), (50 + sx * 24, 34)], fill=dark, width=4.6)
+            ell(50 + sx * 29, 29, 9, 8.5, fill=body)
+            poly([(50 + sx * 36, 22), (50 + sx * 42, 30), (50 + sx * 33, 30)], fill=body, width=2.0)
+        ell(50, 78, 8, 7.5, fill=body)
+        ell(50, 66, 11, 10, fill=body)
+        ell(50, 52, 14, 12.5, fill=body)
+        line([(57, 78), (74, 80), (84, 68), (80, 54)], fill=dark, width=7.0)
+        line([(57, 78), (74, 80), (84, 68), (80, 54)], fill=body, width=4.2)
+        poly([(80, 54), (74, 44), (86, 48)], fill=(232, 96, 84, 255), width=1.8)
+        ell(45, 49, 2.2, 2.6, fill=EYE, outline=None)
+        ell(55, 49, 2.2, 2.6, fill=EYE, outline=None)
+        arc(50, 55, 5, 2.8, 20, 160, width=1.5)
+
+    elif kind == "sagittarius":  # 사수 — 활과 화살
+        arc(42, 50, 26, 36, 295, 65, fill=(176, 120, 66, 255), width=7.0)
+        arc(42, 50, 26, 36, 295, 65, fill=(224, 170, 96, 255), width=3.6)
+        line([(53, 17), (53, 83)], fill=(120, 84, 52, 255), width=1.8)
+        line([(18, 82), (82, 28)], fill=(196, 148, 62, 255), width=5.0)
+        line([(18, 82), (82, 28)], fill=(244, 202, 112, 255), width=2.6)
+        poly([(86, 24), (72, 26), (80, 36), (84, 30)], fill=(232, 96, 84, 255))
+        poly([(16, 84), (30, 80), (24, 70), (14, 76)], fill=(232, 96, 84, 255))
+
+    elif kind == "capricorn":  # 염소자리 — 염소 머리와 물고기 꼬리
+        ell(46, 78, 24, 12, fill=(96, 168, 204, 255))
+        poly([(66, 78), (88, 66), (84, 90)], fill=(96, 168, 204, 255))
+        arc(42, 78, 8, 5, 200, 340, fill=(196, 232, 246, 255), width=1.6)
+        arc(52, 80, 8, 5, 200, 340, fill=(196, 232, 246, 255), width=1.6)
+        arc(37, 22, 11, 11, 160, 420, fill=(204, 168, 112, 255), width=5.2)
+        arc(63, 22, 11, 11, 120, 380, fill=(204, 168, 112, 255), width=5.2)
+        ell(24, 42, 9, 5.5, fill=(244, 232, 214, 255))
+        ell(76, 42, 9, 5.5, fill=(244, 232, 214, 255))
+        ell(50, 42, 21, 20, fill=(250, 242, 228, 255))
+        poly([(45, 58), (55, 58), (50, 72)], fill=(212, 204, 190, 255), width=1.8)
+        ell(45, 50, 2.4, 2.8, fill=EYE, outline=None)
+        ell(55, 50, 2.4, 2.8, fill=EYE, outline=None)
+        ell(50, 55, 4.0, 3.0, fill=(240, 160, 170, 255), width=1.2)
+        arc(46, 60, 4, 2.8, 10, 170, width=1.5)
+        arc(54, 60, 4, 2.8, 10, 170, width=1.5)
+        blush(((30, 52), (70, 52)), 4.8, 2.8)
+
+    elif kind == "aquarius":  # 물병자리 — 물을 붓는 항아리와 물결
+        blue = (110, 174, 222, 255)
+        dark = (62, 118, 172, 255)
+        arc(28, 42, 10, 12, 90, 270, fill=dark, width=4.4)
+        arc(72, 42, 10, 12, 270, 450, fill=dark, width=4.4)
+        ell(50, 52, 21, 23, fill=blue)
+        d.rounded_rectangle((41 * _S, 24 * _S, 59 * _S, 36 * _S), radius=4 * _S, fill=blue, outline=OUT, width=_w(2.2))
+        ell(50, 23, 12, 4.5, fill=(196, 228, 248, 255))
+        arc(44, 48, 8, 5, 190, 350, fill=(206, 234, 250, 255), width=1.8)
+        arc(56, 56, 8, 5, 190, 350, fill=(206, 234, 250, 255), width=1.8)
+        arc(44, 64, 8, 5, 190, 350, fill=(206, 234, 250, 255), width=1.8)
+        for wy in (82, 90):
+            for wx0 in (20, 44, 68):
+                arc(wx0, wy - 3, 12, 5, 20, 160, fill=(110, 174, 222, 255), width=3.2)
+        for dx_, dy_, dr in ((84, 60, 3.4), (88, 72, 2.4), (14, 68, 2.8)):
+            ell(dx_, dy_, dr, fill=(110, 174, 222, 255), outline=None)
+
+    elif kind == "pisces":  # 물고기자리 — 마주 보는 두 물고기
+        poly([(12, 34), (28, 24), (28, 44)], fill=(110, 174, 222, 255))
+        ell(42, 34, 19, 11, fill=(110, 174, 222, 255))
+        ell(54, 32, 2.6, 2.6, fill=EYE, outline=None)
+        ell(53.3, 31.1, 0.9, 0.9, fill=WHITE, outline=None)
+        arc(42, 34, 7, 5, 30, 150, fill=(206, 234, 250, 255), width=1.6)
+        poly([(88, 66), (72, 56), (72, 76)], fill=(244, 166, 188, 255))
+        ell(58, 66, 19, 11, fill=(244, 166, 188, 255))
+        ell(46, 64, 2.6, 2.6, fill=EYE, outline=None)
+        ell(45.3, 63.1, 0.9, 0.9, fill=WHITE, outline=None)
+        arc(58, 66, 7, 5, 30, 150, fill=(255, 224, 232, 255), width=1.6)
+        ell(76, 34, 3.2, 3.2, fill=None, outline=(110, 174, 222, 255), width=1.6)
+        ell(82, 44, 2.2, 2.2, fill=None, outline=(110, 174, 222, 255), width=1.6)
+        ell(22, 62, 2.8, 2.8, fill=None, outline=(244, 166, 188, 255), width=1.6)
     else:
         raise ValueError(f"알 수 없는 띠 아이콘 종류: {kind}")
 
@@ -267,8 +463,13 @@ def zodiac_icon(kind: str, size: int = 64) -> Image.Image:
 
 
 if __name__ == "__main__":  # 미리보기용: icons.py 를 직접 실행하면 모든 아이콘 시트를 저장
-    sheet = Image.new("RGBA", (6 * 110, 2 * 110), (255, 244, 220, 255))
-    kinds = ["rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig"]
+    sheet = Image.new("RGBA", (6 * 110, 4 * 110), (255, 244, 220, 255))
+    kinds = [
+        "rat", "ox", "tiger", "rabbit", "dragon", "snake",
+        "horse", "goat", "monkey", "rooster", "dog", "pig",
+        "aries", "taurus", "gemini", "cancer", "leo", "virgo",
+        "libra", "scorpio", "sagittarius", "capricorn", "aquarius", "pisces",
+    ]
     for i, k in enumerate(kinds):
         sheet.alpha_composite(zodiac_icon(k, 96), (10 + (i % 6) * 110, 6 + (i // 6) * 110))
     sheet.convert("RGB").save("/tmp/zodiac_icons_sheet.png")
