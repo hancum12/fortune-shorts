@@ -972,6 +972,38 @@ const ELEMENT_PALETTES = {
   metal: { "bgTop":"#252E3D", "bgMid":"#425068", "bgBottom":"#D5DEEA", "gold":"#F4C869", "goldLight":"#FFE9B4", "goldDark":"#8E6A24", "frame":"#F4C869", "titleFill":"#1B2432", "titleOutline":"#FFE3A0", "titleOutlineEdge":"#8E6A24", "titleShadow":"#0B1018", "badgeFill":"#2B3648", "badgeFillDark":"#151C28", "badgeBorder":"#F4C869", "badgeText":"#FFE9B4", "cardShadow":"#0E141E", "cardBorderHighlight":"#F4C869", "textNotice":"#1E2635", "ctaFillLeft":"#2C3648", "ctaFillRight":"#4A5B78", "ctaBorder":"#F4C869", "sparkle":"#FFF0C8", "cloudFill":"#E8EDF5", "cloudOutline":"#F4C869", "pouchFill":"#5A6B88", "pouchDark":"#2C3648" },
   water: { "bgTop":"#13264B", "bgMid":"#23457C", "bgBottom":"#C5D8EF", "gold":"#F2D07C", "goldLight":"#FFF0C8", "goldDark":"#84631F", "frame":"#EED184", "titleFill":"#0E2142", "titleOutline":"#FFE9B4", "titleOutlineEdge":"#7E5E1C", "titleShadow":"#07132A", "badgeFill":"#142A52", "badgeFillDark":"#0A1A36", "badgeBorder":"#F2D07C", "badgeText":"#FFF0C8", "cardShadow":"#081832", "cardBorderHighlight":"#F2C24A", "textNotice":"#0F1E3C", "ctaFillLeft":"#1A3A6E", "ctaFillRight":"#2C5C9C", "ctaBorder":"#FFE9B4", "sparkle":"#FFF0C8", "cloudFill":"#E5EEF8", "cloudOutline":"#F2D07C", "pouchFill":"#2A5A96", "pouchDark":"#132A52" },
 };
+/* 천간 음양(홀짝) — 같은 오행이 이틀 연속(예: 무진=양토 → 기사=음토) 걸려도
+   배경 톤과 무늬 밀도로 한눈에 구분되게 한다. 양간(갑·병·무·경·임)=밝은 톤, 음간(을·정·기·신·계)=깊고 묵직한 톤.
+   (Python src/theme.py 의 POLARITY_META · apply_polarity_tone 과 동일) */
+const POLARITY_META = {
+  yang: { key:'yang', ko:'양', hanja:'陽', tone:'밝고 환한 톤' },
+  yin:  { key:'yin',  ko:'음', hanja:'陰', tone:'깊고 묵직한 톤' },
+};
+function hexMix(hex, other, t){
+  const a = hexToRgb(hex), b = hexToRgb(other);
+  const m = a.map((v, i) => Math.max(0, Math.min(255, Math.round(v * (1 - t) + b[i] * t))));
+  return '#' + m.map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+function applyPolarityTone(colors, polarity){
+  const out = Object.assign({}, colors);
+  if (polarity === 'yang'){
+    out.bgTop = hexMix(out.bgTop, '#FFF6E0', 0.11);
+    out.bgMid = hexMix(out.bgMid, '#FFF6E0', 0.11);
+    out.bgBottom = hexMix(out.bgBottom, '#FFF6E0', 0.11);
+    out.sparkle = hexMix(out.sparkle, '#FFFFFF', 0.28);
+    out.cloudFill = hexMix(out.cloudFill, '#FFFFFF', 0.20);
+  } else if (polarity === 'yin'){
+    out.bgTop = hexMix(out.bgTop, '#120A06', 0.17);
+    out.bgMid = hexMix(out.bgMid, '#120A06', 0.17);
+    out.bgBottom = hexMix(out.bgBottom, '#120A06', 0.17);
+    out.sparkle = hexMix(out.sparkle, '#D9B36A', 0.30);
+    out.cloudFill = hexMix(out.cloudFill, out.gold || '#D9B36A', 0.22);
+  }
+  return out;
+}
+function polarityOfDate(dateStr){
+  return (dayGanji(dateStr).stemIdx % 2 === 0) ? 'yang' : 'yin';
+}
 /* 오늘의 한 줄 팁 · 나레이션 대본 문구 뱅크 (Python src/fortune_generator.py 와 동일) */
 const SEASON_BY_MONTH = {"12": "winter", "1": "winter", "2": "winter", "3": "spring", "4": "spring", "5": "spring", "6": "summer", "7": "summer", "8": "summer", "9": "autumn", "10": "autumn", "11": "autumn"};
 const ELEMENT_SPOKEN = {"wood": "싱그러운 나무 기운이 도는", "fire": "따뜻한 불기운이 도는", "earth": "든든한 흙기운이 도는", "metal": "단단한 쇠기운이 도는", "water": "맑은 물기운이 도는"};
@@ -1009,6 +1041,8 @@ const state = {
   introStripLabel: '이어서 12띠 운세가 이어집니다',
   legendGood: '대길(합·내 띠 날)', legendNeutral: '무난(평·파)', legendCaution: '조심(충·형·해)',
   themeMode: 'auto_element',   // auto_element | custom (수동 색상) — 날짜별 오행 테마 자동 적용
+  polarity: 'yang',            // 천간 음양 — yang(양간·밝은 톤) | yin(음간·깊고 묵직한 톤)
+  patternElement: 'fire',      // 배경 무늬 오행 키(그날 일진 천간 오행)
   dailyTip: '',                // 오늘의 일진 · 생활 한 줄 팁 (자동 생성, 직접 수정 가능)
   tipSalt: 0,                  // ‘다시 만들기’ 횟수(문구 뱅크에서 다른 조합을 고를 때)
   tipEdited: false,            // 사용자가 한 줄 팁을 직접 고쳤는지
@@ -1050,8 +1084,12 @@ function elementOfDate(dateStr){
 }
 function applyThemeForDate(dateStr){
   const el = elementOfDate(dateStr);
+  const pol = polarityOfDate(dateStr);
+  state.polarity = pol;
+  state.patternElement = dayGanji(dateStr).element;
   if (!el){ refreshThemeUi(el); return null; }
-  state.colors = Object.assign({}, DEFAULT_COLORS, ELEMENT_PALETTES[el] || {});
+  // 오행 5색 팔레트 + 천간 음양 톤(양간=밝은 톤, 음간=깊고 묵직한 톤)
+  state.colors = applyPolarityTone(Object.assign({}, DEFAULT_COLORS, ELEMENT_PALETTES[el] || {}), pol);
   _cloudCache.clear();
   refreshThemeUi(el);
   return el;
@@ -1064,7 +1102,8 @@ function refreshThemeUi(el){
       badge.className = 'theme-now custom';
     } else {
       const m = ELEMENT_META[el];
-      badge.textContent = `${m.hanja} ${m.ko} · ${m.tone}`;
+      const pm = POLARITY_META[polarityOfDate(state.date)] || POLARITY_META.yang;
+      badge.textContent = `${m.hanja} ${m.ko} · ${pm.ko}(${pm.hanja}) ${pm.tone} · ${m.tone}`;
       badge.className = 'theme-now ' + el;
     }
   }
@@ -1503,6 +1542,290 @@ function drawCoverImage(c, img, w, h){
   c.drawImage(img, (w-nw)/2, (h-nh)/2, nw, nh);
 }
 
+/* =========================================================================
+   오행 5종 배경 무늬 + 천간 음양 변주 (Python src/renderer.py 의 _pattern_* 와 동일 배치)
+   목=대나무·잎사귀 / 화=전통 창살·등불 / 토=기와지붕·산수 능선 / 금=보름달·구름·별 / 수=물결·별빛
+   양간=더 밝고 여유 있게(sp) / 음간=더 촘촘하고 차분하게
+   ========================================================================= */
+function leafPath(c, cx, cy, length, width, angleDeg){
+  const ang = angleDeg * Math.PI / 180, ca = Math.cos(ang), sa = Math.sin(ang), n = 12;
+  const idx = []; for (let i = 0; i <= n; i++) idx.push(i);
+  c.beginPath();
+  let first = true;
+  for (const side of [1, -1]){
+    const seq = side === 1 ? idx : idx.slice().reverse();
+    for (const i of seq){
+      const t = i / n, u = (t - 0.5) * length, v = side * Math.sin(t * Math.PI) * width * 0.5;
+      const x = cx + u * ca - v * sa, y = cy + u * sa + v * ca;
+      if (first){ c.moveTo(x, y); first = false; } else c.lineTo(x, y);
+    }
+  }
+  c.closePath();
+}
+
+function drawPatternWood(c, L, col, k, sp){
+  const GA = (hex, a) => rgba(hex, Math.max(0, Math.min(1, a * k / 255)));
+  c.save();
+  const stalks = [76, 136, 196, W - 196, W - 136, W - 76];
+  stalks.forEach((x, i) => {
+    const xo = x + (i % 2 === 0 ? 5 : -4);
+    const w = i % 3 ? 15 : 18;
+    fillRR(c, xo - w/2, 0, w, H, w/2, GA(col.goldLight, 34));
+    c.fillStyle = GA(col.goldLight, 50); c.fillRect(xo - w/2 + 2, 0, 2, H);
+    const step = Math.max(60, Math.round(150 * sp));
+    for (let y = 52; y < H; y += step){
+      c.fillStyle = GA(col.goldDark, 74); c.fillRect(xo - w/2 - 3, y, w + 6, 5);
+      c.fillStyle = GA(col.goldLight, 96); c.fillRect(xo - w/2 + 2, y + 1, w - 4, 2);
+    }
+  });
+  const leaves = [];
+  for (const [baseX, dirn] of [[126, 1], [W - 126, -1]]){
+    for (let j = 0; j < 5; j++){
+      leaves.push([baseX + dirn * (40 + j * 26), 50 + j * 34 + (j % 2 ? 8 : 0), 96 - j * 6, 21, 24 * dirn - j * 15 * dirn]);
+      leaves.push([baseX - dirn * (18 + j * 20), 96 + j * 32, 80, 18, -34 * dirn + j * 12 * dirn]);
+    }
+  }
+  for (let j = 0; j < 10; j++){
+    const x = 96 + j * (W - 192) / 9;
+    leaves.push([x, 188 - (j % 3) * 18, 74 * sp, 15, ((j * 37) % 90) - 45]);
+    leaves.push([x + 26 * Math.sin(j * 1.7), H - 58 - (j % 4) * 22, 80 * sp, 16, ((j * 53) % 120) - 60]);
+  }
+  for (let j = 0; j < 12; j++){
+    const x = 120 + ((j * 173) % Math.max(1, W - 240));
+    const y = 280 + ((j * 271) % Math.max(1, H - 560));
+    leaves.push([x, y, 70, 14, ((j * 61) % 140) - 70]);
+  }
+  for (const [cx_, cy_, ln, wd, an] of leaves){
+    leafPath(c, cx_, cy_, ln, wd, an);
+    c.fillStyle = GA(col.goldLight, 62); c.fill();
+    const ang = an * Math.PI / 180, dx = Math.cos(ang) * ln * 0.36, dy = Math.sin(ang) * ln * 0.36;
+    c.strokeStyle = GA(col.goldDark, 52); c.lineWidth = 2; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(cx_ - dx, cy_ - dy); c.lineTo(cx_ + dx, cy_ + dy); c.stroke();
+  }
+  c.restore();
+}
+
+function drawLantern(c, cx, cy, s, col, k, cord){
+  const GA = (hex, a) => rgba(hex, Math.max(0, Math.min(1, a * k / 255)));
+  const rw = 27 * s, rh = 33 * s;
+  c.save();
+  if (cord){
+    c.strokeStyle = GA(col.goldDark, 110); c.lineWidth = Math.max(2, 3 * s); c.lineCap = 'round';
+    c.beginPath(); c.moveTo(cx, cy - rh - 46 * s); c.lineTo(cx, cy - rh - 8 * s); c.stroke();
+  }
+  for (const rr of [2.2, 1.8, 1.45, 1.15]){
+    c.beginPath(); c.ellipse(cx, cy, rw * rr, rh * rr, 0, 0, Math.PI * 2); c.fillStyle = GA(col.goldLight, 12); c.fill();
+  }
+  fillRR(c, cx - rw * 0.45, cy - rh - 7 * s, rw * 0.9, 8 * s, 3 * s, GA(col.goldDark, 190));
+  c.beginPath(); c.ellipse(cx, cy, rw, rh, 0, 0, Math.PI * 2);
+  c.fillStyle = GA(col.goldLight, 78); c.fill();
+  c.strokeStyle = GA(col.gold, 190); c.lineWidth = Math.max(2, 3 * s); c.stroke();
+  c.strokeStyle = GA(col.goldDark, 90); c.lineWidth = Math.max(1, 2 * s);
+  for (const dx of [-0.5, 0, 0.5]){
+    const spanA = 40 * (1 - Math.abs(dx) * 2) * Math.PI / 180;
+    c.beginPath(); c.ellipse(cx, cy, rw * 0.92, rh * 0.92, 0, Math.PI * 1.5 - spanA, Math.PI * 1.5 + spanA); c.stroke();
+  }
+  c.beginPath(); c.moveTo(cx - rw * 0.72, cy); c.lineTo(cx + rw * 0.72, cy); c.stroke();
+  fillRR(c, cx - rw * 0.4, cy + rh - 2 * s, rw * 0.8, 8 * s, 2 * s, GA(col.goldDark, 190));
+  c.strokeStyle = GA(col.gold, 150); c.lineWidth = Math.max(1, 2 * s);
+  for (let i = -2; i <= 2; i++){
+    c.beginPath(); c.moveTo(cx + i * 3.2 * s, cy + rh + 6 * s); c.lineTo(cx + i * 4.2 * s, cy + rh + 26 * s); c.stroke();
+  }
+  c.restore();
+}
+
+function drawPatternFire(c, L, col, k, sp){
+  const GA = (hex, a) => rgba(hex, Math.max(0, Math.min(1, a * k / 255)));
+  c.save();
+  const cell = Math.max(80, Math.round(126 * sp));
+  c.lineWidth = 3; c.strokeStyle = GA(col.gold, 15);
+  for (let x = 0; x <= W + cell; x += cell){ c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
+  for (let y = 0; y <= H + cell; y += cell){ c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+  const s = 17;
+  for (let gy = 0, y = 0; y <= H + cell; gy++, y += cell){
+    for (let gx = 0, x = 0; x <= W + cell; gx++, x += cell){
+      if ((gx + gy) % 2 === 0){
+        c.strokeStyle = GA(col.gold, 26); c.lineWidth = 2;
+        c.strokeRect(x - s, y - s, s * 2, s * 2);
+        c.beginPath(); c.moveTo(x - s, y); c.lineTo(x + s, y); c.stroke();
+        c.beginPath(); c.moveTo(x, y - s); c.lineTo(x, y + s); c.stroke();
+      }
+    }
+  }
+  const frieze = (y0) => {
+    const h = 34, col1 = GA(col.goldLight, 54), step = Math.max(44, Math.round(58 * sp));
+    c.strokeStyle = GA(col.gold, 60); c.lineWidth = 3;
+    c.beginPath(); c.moveTo(0, y0); c.lineTo(W, y0); c.stroke();
+    c.beginPath(); c.moveTo(0, y0 + h); c.lineTo(W, y0 + h); c.stroke();
+    for (let x = 0; x <= W + step; x += step){
+      c.strokeStyle = col1; c.lineWidth = 2;
+      c.strokeRect(x, y0, step - 4, h);
+      const mx = x + (step - 4) / 2;
+      c.beginPath(); c.moveTo(mx, y0); c.lineTo(mx, y0 + h); c.stroke();
+      c.beginPath(); c.moveTo(x, y0 + h/2); c.lineTo(x + step - 4, y0 + h/2); c.stroke();
+    }
+  };
+  frieze(16); frieze(H - 50);
+  for (const [lx, ly, sc, cord] of [[178, 74, 1.0, true], [W - 178, 74, 1.0, true], [146, H - 62, 0.62, false], [W - 146, H - 62, 0.62, false]]){
+    drawLantern(c, lx, ly, sc, col, k, cord);
+  }
+  c.restore();
+}
+
+function drawPatternEarth(c, L, col, k, sp){
+  const GA = (hex, a) => rgba(hex, Math.max(0, Math.min(1, a * k / 255)));
+  c.save();
+  const eave = (y, flip) => {
+    const step = Math.max(56, Math.round(90 * sp));
+    c.lineCap = 'butt';
+    c.strokeStyle = GA(col.gold, 70); c.lineWidth = 4; c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke();
+    c.strokeStyle = GA(col.goldDark, 72); c.lineWidth = 3; c.beginPath(); c.moveTo(0, y + flip * 9); c.lineTo(W, y + flip * 9); c.stroke();
+    for (let x = -step / 2; x <= W + step; x += step){
+      c.strokeStyle = GA(col.goldLight, 76); c.lineWidth = 4; c.beginPath();
+      if (flip > 0) c.ellipse(x + (step - 12) / 2, y + 12, (step - 12) / 2, 46, 0, Math.PI, Math.PI * 2);
+      else c.ellipse(x + (step - 12) / 2, y - 12, (step - 12) / 2, 46, 0, 0, Math.PI);
+      c.stroke();
+      c.strokeStyle = GA(col.goldDark, 54); c.lineWidth = 2; c.beginPath();
+      if (flip > 0) c.ellipse(x + (step - 12) / 2, y + 12, (step - 12) / 2, 46, 0, 0, Math.PI);
+      else c.ellipse(x + (step - 12) / 2, y - 12, (step - 12) / 2, 46, 0, Math.PI, Math.PI * 2);
+      c.stroke();
+      c.strokeStyle = GA(col.goldDark, 50); c.lineWidth = 2; c.beginPath(); c.moveTo(x + 6, y + flip * 4); c.lineTo(x + 6, y + flip * 16); c.stroke();
+    }
+  };
+  eave(48, 1); eave(H - 48, -1);
+  const ridges = [[0.68, 120, 2.6, 38, 0.4, 22], [0.76, 140, 3.4, 34, 1.7, 30], [0.84, 110, 2.9, 30, 3.1, 40], [0.92, 90, 4.1, 26, 0.9, 52]];
+  for (const [baseFrac, amp, freq, fillA, phase, lineA] of ridges){
+    const pts = [];
+    for (let x = -40; x <= W + 60; x += 24){
+      const t = x / W * Math.PI * 2.0;
+      const y = H * baseFrac - amp * (0.5 + 0.5 * Math.sin(t * freq + phase)) - amp * 0.22 * Math.sin(t * freq * 2.3 + phase * 1.4);
+      pts.push([x, y]);
+    }
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); pts.forEach(p => c.lineTo(p[0], p[1]));
+    c.lineTo(W + 60, H + 40); c.lineTo(-40, H + 40); c.closePath();
+    c.fillStyle = GA(col.goldDark, fillA); c.fill();
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); pts.forEach(p => c.lineTo(p[0], p[1]));
+    c.strokeStyle = GA(col.goldLight, lineA * 2.0); c.lineWidth = 4; c.lineJoin = 'round'; c.stroke();
+    c.beginPath(); pts.forEach((p, i) => i === 0 ? c.moveTo(p[0], p[1] + 6) : c.lineTo(p[0], p[1] + 6));
+    c.strokeStyle = GA(col.goldDark, lineA); c.lineWidth = 2; c.stroke();
+  }
+  for (let j = 0; j < 16; j++){
+    const x = 70 + ((j * 197) % Math.max(1, W - 140));
+    const y = H * 0.86 - 26 * Math.sin((x / W) * 2 * Math.PI * 2.6 + 0.4);
+    c.strokeStyle = GA(col.goldDark, 60); c.lineWidth = 2;
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x, y - 14); c.stroke();
+    c.beginPath(); c.ellipse(x, y - 19, 8, 7, 0, 0, Math.PI * 2); c.strokeStyle = GA(col.goldDark, 55); c.stroke();
+  }
+  c.restore();
+}
+
+function drawPatternMetal(c, L, col, k, sp){
+  const GA = (hex, a) => rgba(hex, Math.max(0, Math.min(1, a * k / 255)));
+  c.save();
+  const cx = L.cx, my = 150, mr = 98;
+  for (let rr = Math.round(mr + 76); rr > mr; rr -= 8){
+    c.beginPath(); c.ellipse(cx, my, rr, rr, 0, 0, Math.PI * 2); c.fillStyle = `rgba(255,246,220,${Math.max(0, Math.min(1, 9 * k / 255))})`; c.fill();
+  }
+  c.beginPath(); c.ellipse(cx, my, mr, mr, 0, 0, Math.PI * 2);
+  c.fillStyle = `rgba(255,245,214,${Math.max(0, Math.min(1, 64 * k / 255))})`; c.fill();
+  c.strokeStyle = GA(col.gold, 128); c.lineWidth = 3; c.stroke();
+  c.beginPath(); c.ellipse(cx, my, mr - 14, mr - 14, 0, 0, Math.PI * 2); c.strokeStyle = GA(col.goldLight, 60); c.lineWidth = 2; c.stroke();
+  for (const [dx, dy, r] of [[-34, -18, 17], [22, -28, 11], [30, 26, 20], [-16, 30, 9]]){
+    c.beginPath(); c.ellipse(cx + dx, my + dy, r, r, 0, 0, Math.PI * 2); c.fillStyle = GA(col.gold, 30); c.fill();
+  }
+  const cfill = rgba(col.cloudFill, Math.max(0, Math.min(1, 70 * k / 255)));
+  const cout = rgba(col.cloudOutline, Math.max(0, Math.min(1, 90 * k / 255)));
+  for (const [gx, gy, gw] of [[cx - 210, 118, 190], [cx + 235, 186, 220], [150, H - 120, 150], [W - 170, H - 180, 170], [W * 0.3, H * 0.58, 130], [W * 0.72, H * 0.66, 150]]){
+    const w = Math.round(gw * sp), h = Math.max(24, Math.round(w * 0.62));
+    const spr = getCloudSprite(w, h, cfill, cout);
+    c.drawImage(spr.canvas, gx - w/2 - spr.pad, gy - h/2 - spr.pad);
+  }
+  for (let j = 0; j < 22; j++){
+    const x = 60 + ((j * 149) % Math.max(1, W - 120));
+    const y = j < 10 ? 40 + ((j * 97) % 190) : 260 + ((j * 283) % Math.max(1, H - 520));
+    const r = j % 3 ? 5 : 8;
+    drawSparkle(c, x, y, r, GA(col.goldLight, 170));
+    c.beginPath(); c.ellipse(x, y, 1.6, 1.6, 0, 0, Math.PI * 2); c.fillStyle = `rgba(255,255,255,${Math.max(0, Math.min(1, 190 * k / 255))})`; c.fill();
+  }
+  c.restore();
+}
+
+function drawPatternWater(c, L, col, k, sp){
+  const GA = (hex, a) => rgba(hex, Math.max(0, Math.min(1, a * k / 255)));
+  c.save();
+  const waves = [[0.60, 15, 300, 30, 3], [0.66, 19, 340, 34, 3], [0.72, 15, 280, 38, 4], [0.78, 21, 360, 42, 4], [0.84, 17, 300, 46, 4], [0.90, 21, 340, 52, 5], [0.96, 14, 260, 46, 4]];
+  waves.forEach(([baseFrac, amp, wavelength, alpha, lw], i) => {
+    const wl = wavelength * sp;
+    const pts = [];
+    for (let x = -20; x <= W + 40; x += 18){
+      const y = H * baseFrac + amp * Math.sin((x / wl + i * 0.37) * 2 * Math.PI) + amp * 0.35 * Math.sin((x / (wl * 0.45) + i * 0.6) * 2 * Math.PI);
+      pts.push([x, y]);
+    }
+    if (baseFrac >= 0.82){
+      c.beginPath(); pts.forEach((p, k2) => k2 === 0 ? c.moveTo(p[0], p[1] + 5) : c.lineTo(p[0], p[1] + 5));
+      c.strokeStyle = GA(col.goldDark, alpha * 0.78); c.lineWidth = 3; c.lineJoin = 'round'; c.lineCap = 'round'; c.stroke();
+    }
+    c.beginPath(); pts.forEach((p, k2) => k2 === 0 ? c.moveTo(p[0], p[1]) : c.lineTo(p[0], p[1]));
+    c.strokeStyle = GA(col.goldLight, alpha); c.lineWidth = lw; c.lineJoin = 'round'; c.lineCap = 'round'; c.stroke();
+    if (i % 2 === 0){
+      c.strokeStyle = GA(col.gold, 90); c.lineWidth = 2;
+      for (let p = 4; p < pts.length; p += 9){
+        c.beginPath(); c.ellipse(pts[p][0], pts[p][1] - 5, 10, 7, 0, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
+      }
+    }
+  });
+  for (let j = 0; j < 30; j++){
+    const x = 54 + ((j * 163) % Math.max(1, W - 108));
+    const y = j < 14 ? 36 + ((j * 89) % 205) : 260 + ((j * 311) % Math.max(1, H - 520));
+    if (j % 4 === 0){
+      drawSparkle(c, x, y, 7, GA(col.sparkle, 185));
+    } else {
+      const rr = 1.6 + (j % 3) * 0.9;
+      c.beginPath(); c.ellipse(x, y, rr, rr, 0, 0, Math.PI * 2);
+      c.fillStyle = `rgba(255,252,238,${Math.max(0, Math.min(1, 150 * k / 255))})`; c.fill();
+    }
+  }
+  c.restore();
+}
+
+function drawElementPattern(c, L, el, pol){
+  const col = state.colors;
+  const k = pol === 'yang' ? 1.0 : 0.84;
+  const sp = pol === 'yang' ? 1.14 : 0.86;
+  c.save();
+  // 음양 분위기: 양간=위쪽 햇살 광휘, 음간=위·아래·좌우 깊은 비네트
+  if (pol === 'yang'){
+    const cx = L.cx, cy = 150, radius = 600;
+    c.save();
+    c.translate(cx, cy); c.scale(1, 1.39); c.translate(-cx, -cy);
+    const rg = c.createRadialGradient(cx, cy, 0, cx, cy, radius);
+    rg.addColorStop(0, 'rgba(255,244,212,0.172)');
+    rg.addColorStop(0.5, 'rgba(255,244,212,0.05)');
+    rg.addColorStop(1, 'rgba(255,244,212,0)');
+    c.fillStyle = rg; c.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+    c.restore();
+  } else {
+    let lg = c.createLinearGradient(0, 0, 0, 300);
+    lg.addColorStop(0, 'rgba(16,8,4,0.251)'); lg.addColorStop(1, 'rgba(16,8,4,0)');
+    c.fillStyle = lg; c.fillRect(0, 0, W, 300);
+    lg = c.createLinearGradient(0, H - 330, 0, H);
+    lg.addColorStop(0, 'rgba(16,8,4,0)'); lg.addColorStop(1, 'rgba(16,8,4,0.306)');
+    c.fillStyle = lg; c.fillRect(0, H - 330, W, 330);
+    let sg = c.createLinearGradient(0, 0, 150, 0);
+    sg.addColorStop(0, 'rgba(16,8,4,0.133)'); sg.addColorStop(1, 'rgba(16,8,4,0)');
+    c.fillStyle = sg; c.fillRect(0, 0, 150, H);
+    sg = c.createLinearGradient(W - 150, 0, W, 0);
+    sg.addColorStop(0, 'rgba(16,8,4,0)'); sg.addColorStop(1, 'rgba(16,8,4,0.133)');
+    c.fillStyle = sg; c.fillRect(W - 150, 0, 150, H);
+  }
+  if (el === 'wood') drawPatternWood(c, L, col, k, sp);
+  else if (el === 'earth') drawPatternEarth(c, L, col, k, sp);
+  else if (el === 'metal') drawPatternMetal(c, L, col, k, sp);
+  else if (el === 'water') drawPatternWater(c, L, col, k, sp);
+  else drawPatternFire(c, L, col, k, sp);
+  c.restore();
+}
+
 function drawBackground(c, L){
   const col = state.colors;
   if (state.templateImage){ drawCoverImage(c, state.templateImage, W, H); return; }
@@ -1510,14 +1833,11 @@ function drawBackground(c, L){
   g.addColorStop(0, col.bgTop); g.addColorStop(0.55, col.bgMid); g.addColorStop(1, col.bgBottom);
   c.fillStyle = g; c.fillRect(0, 0, W, H);
 
-  // 은은한 동심원 물결
-  c.save();
-  let i = 0;
-  for (let radius = 360; radius < 1500; radius += 78){
-    c.beginPath(); c.ellipse(L.cx, -260, radius, radius*0.75, 0, 0, Math.PI*2);
-    c.strokeStyle = `rgba(255,214,150,${i % 2 === 0 ? 0.065 : 0.04})`; c.lineWidth = 3; c.stroke(); i++;
-  }
-  c.restore();
+  // 오행 5종 배경 무늬 + 천간 음양 변주 — 날짜(일진)가 바뀌면 색과 무늬가 함께 달라진다
+  const gj = dayGanji(state.date);
+  const patEl = (gj && gj.element) || state.patternElement || 'fire';
+  const patPol = state.polarity || polarityOfDate(state.date);
+  drawElementPattern(c, L, patEl, patPol);
 
   // 금색 테두리
   const fx0 = L.frameLeft, fy0 = L.frameTop, fx1 = L.frameRight, fy1 = L.frameBottom;
@@ -2606,6 +2926,7 @@ function buildThemeJson(){
     },
     theme_mode: state.themeMode,
     resolved_element: elementOfDate(state.date) || '',
+    resolved_polarity: state.polarity || '',
     lang: state.lang || 'ko',
     content: {
       title: state.title,
@@ -4594,7 +4915,8 @@ function bindEvents(){
       applyThemeToEditors();
       renderPreview();
       const el = elementOfDate(state.date);
-      toast(el ? `🎨 ${ELEMENT_META[el].ko}(${ELEMENT_META[el].hanja}) ${ELEMENT_META[el].tone} 테마를 적용했어요` : '테마를 적용했어요');
+      const pm = el ? POLARITY_META[polarityOfDate(state.date)] : null;
+      toast(el ? `🎨 ${ELEMENT_META[el].ko}(${ELEMENT_META[el].hanja}) ${pm.ko}(${pm.hanja}) ${pm.tone} 테마를 적용했어요` : '테마를 적용했어요');
     });
   });
   // 오늘의 한 줄 팁

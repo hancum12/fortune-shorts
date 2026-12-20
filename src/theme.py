@@ -110,6 +110,74 @@ ELEMENT_THEMES: dict[str, dict[str, Any]] = {
 
 THEME_MODES: tuple[str, ...] = ("auto_element", "wood", "fire", "earth", "metal", "water", "custom")
 
+# 천간 음양(홀짝) — 같은 오행이 이틀 연속(예: 무진=양토 → 기사=음토) 걸려도
+# 배경 톤과 무늬 밀도로 한눈에 구분되도록 한다. 양간(갑·병·무·경·임)=밝은 톤, 음간(을·정·기·신·계)=깊고 묵직한 톤.
+POLARITY_META: dict[str, dict[str, str]] = {
+    "yang": {"key": "yang", "ko": "양", "hanja": "陽", "name": "양간", "tone": "밝고 환한 톤"},
+    "yin": {"key": "yin", "ko": "음", "hanja": "陰", "name": "음간", "tone": "깊고 묵직한 톤"},
+}
+POLARITY_ORDER: tuple[str, ...] = ("yang", "yin")
+
+
+def _hex_to_rgb(value: str) -> tuple[int, int, int] | None:
+    s = str(value).strip().lstrip("#")
+    if len(s) == 3:
+        s = "".join(c * 2 for c in s)
+    if len(s) != 6:
+        return None
+    try:
+        return int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16)
+    except ValueError:
+        return None
+
+
+def _mix_hex(color: str, other: str, amount: float) -> str:
+    """color를 other 쪽으로 amount(0~1)만큼 섞은 #RRGGBB. 파싱 실패 시 원래 값 유지."""
+    a, b = _hex_to_rgb(color), _hex_to_rgb(other)
+    if a is None or b is None:
+        return color
+    t = max(0.0, min(1.0, float(amount)))
+    rgb = tuple(int(round(a[i] * (1.0 - t) + b[i] * t)) for i in range(3))
+    return "#{:02X}{:02X}{:02X}".format(*rgb)
+
+
+def apply_polarity_tone(colors: dict[str, Any], polarity: str | None) -> dict[str, Any]:
+    """오행 팔레트에 천간 음양 톤을 반영한다(양간=밝은 톤, 음간=깊고 묵직한 톤).
+
+    배경 그라데이션(bg_stops)의 밝기·깊이를 바꾸고, 반짝임·구름 색도 톤에 맞춰 살짝 조정한다.
+    하늘색 계열만 건드리므로 카드·배지·배너의 대비는 그대로 유지된다.
+    """
+    out = copy.deepcopy(colors)
+    if polarity not in POLARITY_META:
+        return out
+    stops = out.get("bg_stops") or []
+    if polarity == "yang":
+        # 양간: 따뜻한 흰빛을 섞어 한 톤 환하게
+        out["bg_stops"] = [[p, _mix_hex(str(c), "#FFF6E0", 0.11)] for p, c in stops]
+        if out.get("sparkle"):
+            out["sparkle"] = _mix_hex(str(out["sparkle"]), "#FFFFFF", 0.28)
+        if out.get("cloud_fill"):
+            out["cloud_fill"] = _mix_hex(str(out["cloud_fill"]), "#FFFFFF", 0.20)
+    else:
+        # 음간: 먹빛을 섞어 한 톤 깊고 묵직하게
+        out["bg_stops"] = [[p, _mix_hex(str(c), "#120A06", 0.17)] for p, c in stops]
+        if out.get("sparkle"):
+            out["sparkle"] = _mix_hex(str(out["sparkle"]), "#D9B36A", 0.30)
+        if out.get("cloud_fill"):
+            out["cloud_fill"] = _mix_hex(str(out["cloud_fill"]), str(out.get("gold", "#D9B36A")), 0.22)
+    return out
+
+
+def polarity_of(target: Any) -> str:
+    """날짜의 일진 천간으로 음양을 정한다 — 양간(갑·병·무·경·임)=yang, 음간(을·정·기·신·계)=yin."""
+    from .ganji import day_ganji
+
+    try:
+        stem_idx = int(getattr(day_ganji(target), "stem_idx", 0))
+    except Exception:  # noqa: BLE001 - 날짜 해석 실패 시 기본 양간
+        return "yang"
+    return "yang" if stem_idx % 2 == 0 else "yin"
+
 
 def element_palette(element: str) -> dict[str, Any]:
     """오행 키 → colors 팔레트(딕셔너리 복사본)."""
@@ -133,28 +201,39 @@ def resolve_element_key(target: Any, mode: str = "auto_element") -> str | None:
     return day_ganji(target).element
 
 
-def apply_element_theme(theme: "Theme", element: str) -> "Theme":
-    """테마의 colors를 해당 오행 팔레트로 교체한 새 Theme를 돌려준다."""
+def apply_element_theme(theme: "Theme", element: str, polarity: str | None = None) -> "Theme":
+    """테마의 colors를 해당 오행 팔레트로 교체한 새 Theme를 돌려준다.
+
+    polarity('yang'|'yin')가 주어지면 같은 오행이 이틀 연속 걸려도 구분되도록
+    음양 톤(양간=밝은 톤, 음간=깊고 묵직한 톤)을 함께 적용한다.
+    """
     if element not in ELEMENT_THEMES:
         return theme
     data = copy.deepcopy(theme.data)
     colors = dict(data.get("colors", {}) or {})
     colors.update(element_palette(element))
+    if polarity in POLARITY_META:
+        colors = apply_polarity_tone(colors, polarity)
     data["colors"] = colors
     data["resolved_element"] = element
     meta = ELEMENT_META[element]
     data["resolved_element_label"] = f"{meta['ko']}({meta['hanja']})"
     data["resolved_element_tone"] = meta["tone"]
+    if polarity in POLARITY_META:
+        pm = POLARITY_META[polarity]
+        data["resolved_polarity"] = polarity
+        data["resolved_polarity_label"] = f"{pm['ko']}({pm['hanja']})"
+        data["resolved_polarity_tone"] = pm["tone"]
     return Theme(data, theme.project_root, theme.path)
 
 
 def resolve_theme_for_date(theme: "Theme", target: Any, mode: str | None = None) -> "Theme":
-    """날짜(또는 수동 theme_mode)에 맞는 오행 테마를 적용한 Theme을 반환한다."""
+    """날짜(또는 수동 theme_mode)에 맞는 오행 테마(+천간 음양 톤)를 적용한 Theme을 반환한다."""
     use_mode = str(mode).strip().lower() if mode else theme_mode_of(theme)
     element = resolve_element_key(target, use_mode)
     if element is None:
         return theme
-    return apply_element_theme(theme, element)
+    return apply_element_theme(theme, element, polarity=polarity_of(target))
 
 
 def apply_lang_theme(theme: "Theme", lang: str = "ko") -> "Theme":

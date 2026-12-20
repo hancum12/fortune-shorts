@@ -21,7 +21,7 @@ from . import langs
 from .ganji import day_ganji
 from .icons import zodiac_icon
 from .models import FortuneDay, ZodiacFortune
-from .theme import Theme
+from .theme import POLARITY_META, Theme
 
 logger = logging.getLogger(__name__)
 
@@ -516,6 +516,266 @@ class SceneRenderer:
         )
 
     # ---- 배경 ------------------------------------------------------------- #
+    def _bg_element(self) -> str:
+        """배경 무늬에 쓸 오행 키(테마에 없으면 그날 일진의 천간 오행)."""
+        el = str(self.theme.get("resolved_element", "") or self.ganji.element or "fire").lower()
+        return el if el in ("wood", "fire", "earth", "metal", "water") else "fire"
+
+    def _bg_polarity(self) -> str:
+        """천간 음양 — 양간(짝수 천간)=yang(밝은 톤), 음간(홀수 천간)=yin(깊고 묵직한 톤)."""
+        pol = str(self.theme.get("resolved_polarity", "") or "").lower()
+        if pol in POLARITY_META:
+            return pol
+        return "yang" if int(getattr(self.ganji, "stem_idx", 0)) % 2 == 0 else "yin"
+
+    @staticmethod
+    def _leaf_points(cx: float, cy: float, length: float, width: float, angle_deg: float) -> list[tuple[float, float]]:
+        """대나무 잎 모양(양 끝이 뾰족한 잎) 폴리곤 좌표."""
+        ang = math.radians(angle_deg)
+        ca, sa = math.cos(ang), math.sin(ang)
+        n = 12
+        pts: list[tuple[float, float]] = []
+        for side in (1, -1):
+            seq = range(n + 1) if side == 1 else range(n, -1, -1)
+            for i in seq:
+                t = i / n
+                u = (t - 0.5) * length
+                v = side * math.sin(t * math.pi) * width * 0.5
+                pts.append((cx + u * ca - v * sa, cy + u * sa + v * ca))
+        return pts
+
+    def _paste_mood_layer(self, layer: Image.Image, polarity: str, L: Layout) -> Image.Image:
+        """음양 분위기 — 양간은 위쪽에 환한 햇살 광휘, 음간은 위·아래 가장자리에 깊은 비네트."""
+        W, H = self.width, self.height
+        yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+        if polarity == "yang":
+            cx, cy, radius = L.cx, 150.0, 600.0
+            dist = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2 * 0.72) / radius
+            alpha = np.clip(1.0 - dist, 0.0, 1.0) ** 2 * 44.0
+            mood_arr = np.zeros((H, W, 4), dtype=np.uint8)
+            mood_arr[..., 0], mood_arr[..., 1], mood_arr[..., 2] = 255, 244, 212
+            mood_arr[..., 3] = np.clip(alpha, 0, 255).astype(np.uint8)
+            return Image.alpha_composite(layer, Image.fromarray(mood_arr, "RGBA"))
+        # 음간: 위·아래 가장자리와 좌우 모서리를 깊게 가라앉힌다
+        top = np.clip(1.0 - yy / 300.0, 0.0, 1.0) ** 1.6 * 64.0
+        bottom = np.clip((yy - (H - 330.0)) / 330.0, 0.0, 1.0) ** 1.6 * 78.0
+        side = np.clip(1.0 - np.minimum(xx, W - 1 - xx) / 150.0, 0.0, 1.0) ** 1.8 * 34.0
+        alpha = np.clip(top + bottom + side, 0.0, 110.0)
+        mood_arr = np.zeros((H, W, 4), dtype=np.uint8)
+        mood_arr[..., 0], mood_arr[..., 1], mood_arr[..., 2] = 16, 8, 4
+        mood_arr[..., 3] = alpha.astype(np.uint8)
+        return Image.alpha_composite(layer, Image.fromarray(mood_arr, "RGBA"))
+
+    def _build_element_pattern_layer(self) -> Image.Image:
+        """오행 5종 배경 무늬 + 천간 음양 변주 레이어.
+
+        - 목(木): 대나무 줄기·잎사귀  - 화(火): 전통 창살·등불  - 토(土): 기와지붕·산수 능선
+        - 금(金): 보름달·구름·별     - 수(水): 물결·별빛
+        - 양간=더 밝고 여유 있게(sp)·음간=더 촘촘하고 차분하게
+        """
+        W, H = self.width, self.height
+        L = self.layout
+        element = self._bg_element()
+        polarity = self._bg_polarity()
+        k = 1.0 if polarity == "yang" else 0.84          # 음간은 무늬를 조금 더 차분하게
+        sp = 1.14 if polarity == "yang" else 0.86          # 음간은 무늬 간격을 촘촘하게(묵직한 결)
+        layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        layer = self._paste_mood_layer(layer, polarity, L)
+        pat = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(pat)
+        gold = hex_rgba(self.theme.color("gold", "#F4C869"))
+        gold_light = hex_rgba(self.theme.color("gold_light", "#FFE9B4"))
+        gold_dark = hex_rgba(self.theme.color("gold_dark", "#A56E26"))
+        sparkle = hex_rgba(self.theme.color("sparkle", "#FFE6A8"))
+        cloud_fill = hex_rgba(self.theme.color("cloud_fill", "#FFE9CC"))
+        cloud_outline = hex_rgba(self.theme.color("cloud_outline", "#F4C869"))
+        if element == "wood":
+            self._pattern_wood(d, L, gold, gold_light, gold_dark, k, sp)
+        elif element == "fire":
+            self._pattern_fire(pat, d, L, gold, gold_light, gold_dark, k, sp)
+        elif element == "earth":
+            self._pattern_earth(d, L, gold, gold_light, gold_dark, k, sp)
+        elif element == "metal":
+            self._pattern_metal(pat, d, L, gold, gold_light, gold_dark, sparkle, cloud_fill, cloud_outline, k, sp)
+        else:
+            self._pattern_water(d, L, gold, gold_light, gold_dark, sparkle, k, sp)
+        return Image.alpha_composite(layer, pat)
+
+    @staticmethod
+    def _rgba(color: RGBA, alpha: int) -> RGBA:
+        return (color[0], color[1], color[2], max(0, min(255, int(alpha))))
+
+    def _pattern_wood(self, d: ImageDraw.ImageDraw, L: Layout, gold: RGBA, gold_light: RGBA, gold_dark: RGBA, k: float, sp: float) -> None:
+        """목(木) — 좌우 대나무 줄기와 위·아래 띠의 잎사귀."""
+        W, H = self.width, self.height
+        for i, x in enumerate((76, 136, 196, W - 196, W - 136, W - 76)):
+            xo = x + (5 if i % 2 == 0 else -4)
+            w = 15 if i % 3 else 18
+            d.rounded_rectangle((xo - w // 2, 0, xo + w // 2, H), radius=w // 2, fill=self._rgba(gold_light, 34 * k))
+            d.line([(xo - w // 2 + 3, 0), (xo - w // 2 + 3, H)], fill=self._rgba(gold_light, 50 * k), width=2)
+            step = int(150 * sp)
+            for y in range(52, H, max(60, step)):
+                d.rectangle((xo - w // 2 - 3, y, xo + w // 2 + 3, y + 5), fill=self._rgba(gold_dark, 74 * k))
+                d.line((xo - w // 2 + 2, y + 1, xo + w // 2 - 2, y + 1), fill=self._rgba(gold_light, 96 * k), width=2)
+        # 잎사귀 군락: 위·아래 띠 + 화면 전체에 옅게 흩어진 잎
+        leaves: list[tuple[float, float, float, float, float]] = []
+        for base_x, dirn in ((126, 1), (W - 126, -1)):
+            for j in range(5):
+                leaves.append((base_x + dirn * (40 + j * 26), 50 + j * 34 + (8 if j % 2 else 0), 96 - j * 6, 21, 24 * dirn - j * 15 * dirn))
+                leaves.append((base_x - dirn * (18 + j * 20), 96 + j * 32, 80, 18, -34 * dirn + j * 12 * dirn))
+        for j in range(10):
+            x = 96 + j * (W - 192) / 9
+            leaves.append((x, 188 - (j % 3) * 18, 74 * sp, 15, ((j * 37) % 90) - 45))
+            leaves.append((x + 26 * math.sin(j * 1.7), H - 58 - (j % 4) * 22, 80 * sp, 16, ((j * 53) % 120) - 60))
+        for j in range(12):
+            x = 120 + ((j * 173) % max(1, W - 240))
+            y = 280 + ((j * 271) % max(1, H - 560))
+            leaves.append((x, y, 70, 14, ((j * 61) % 140) - 70))
+        for cx_, cy_, ln, wd, an in leaves:
+            d.polygon(self._leaf_points(cx_, cy_, ln, wd, an), fill=self._rgba(gold_light, 62 * k))
+            ang = math.radians(an)
+            dx, dy = math.cos(ang) * ln * 0.36, math.sin(ang) * ln * 0.36
+            d.line([(cx_ - dx, cy_ - dy), (cx_ + dx, cy_ + dy)], fill=self._rgba(gold_dark, 52 * k), width=2)
+
+    def _pattern_fire(self, pat: Image.Image, d: ImageDraw.ImageDraw, L: Layout, gold: RGBA, gold_light: RGBA, gold_dark: RGBA, k: float, sp: float) -> None:
+        """화(火) — 은은한 전통 창살 격자와 위·아래 띠의 창살 프리즈, 등불."""
+        W, H = self.width, self.height
+        cell = max(80, int(126 * sp))
+        for x in range(0, W + cell, cell):
+            d.line([(x, 0), (x, H)], fill=self._rgba(gold, 15 * k), width=3)
+        for y in range(0, H + cell, cell):
+            d.line([(0, y), (W, y)], fill=self._rgba(gold, 15 * k), width=3)
+        s = 17
+        for gy, y in enumerate(range(0, H + cell, cell)):
+            for gx, x in enumerate(range(0, W + cell, cell)):
+                if (gx + gy) % 2 == 0:
+                    col = self._rgba(gold, 26 * k)
+                    d.rectangle((x - s, y - s, x + s, y + s), outline=col, width=2)
+                    d.line([(x - s, y), (x + s, y)], fill=col, width=2)
+                    d.line([(x, y - s), (x, y + s)], fill=col, width=2)
+        # 위·아래 띠: 연속 사각 창살 프리즈
+        def frieze(y0: int) -> None:
+            h = 34
+            col = self._rgba(gold_light, 54 * k)
+            d.line([(0, y0), (W, y0)], fill=self._rgba(gold, 60 * k), width=3)
+            d.line([(0, y0 + h), (W, y0 + h)], fill=self._rgba(gold, 60 * k), width=3)
+            step = max(44, int(58 * sp))
+            for x in range(0, W + step, step):
+                d.rectangle((x, y0, x + step - 4, y0 + h), outline=col, width=2)
+                d.line([(x + (step - 4) // 2, y0), (x + (step - 4) // 2, y0 + h)], fill=col, width=2)
+                d.line([(x, y0 + h // 2), (x + step - 4, y0 + h // 2)], fill=col, width=2)
+        frieze(16)
+        frieze(H - 50)
+        # 등불 — 위쪽 좌우(끈 달린 등불)와 아래쪽 좌우(작은 등불)
+        for lx, ly, sc, cord in ((178, 74, 1.0, True), (W - 178, 74, 1.0, True), (146, H - 62, 0.62, False), (W - 146, H - 62, 0.62, False)):
+            self._draw_lantern(d, lx, ly, sc, gold, gold_light, gold_dark, k, cord)
+
+    def _draw_lantern(self, d: ImageDraw.ImageDraw, cx: float, cy: float, s: float, gold: RGBA, gold_light: RGBA, gold_dark: RGBA, k: float, cord: bool = True) -> None:
+        rw, rh = 27 * s, 33 * s
+        if cord:
+            d.line([(cx, cy - rh - 46 * s), (cx, cy - rh - 8 * s)], fill=self._rgba(gold_dark, 110 * k), width=max(2, int(3 * s)))
+        for i, rr in enumerate((2.2, 1.8, 1.45, 1.15)):
+            d.ellipse((cx - rw * rr, cy - rh * rr, cx + rw * rr, cy + rh * rr), fill=self._rgba(gold_light, 12 * k))
+        d.rounded_rectangle((cx - rw * 0.45, cy - rh - 7 * s, cx + rw * 0.45, cy - rh + 1 * s), radius=3 * s, fill=self._rgba(gold_dark, 190 * k))
+        d.ellipse((cx - rw, cy - rh, cx + rw, cy + rh), fill=self._rgba(gold_light, 78 * k), outline=self._rgba(gold, 190 * k), width=max(2, int(3 * s)))
+        for dx in (-0.5, 0.0, 0.5):
+            d.arc((cx - rw * 0.92, cy - rh * 0.92, cx + rw * 0.92, cy + rh * 0.92), 270 - 40 * (1 - abs(dx) * 2), 270 + 40 * (1 - abs(dx) * 2), fill=self._rgba(gold_dark, 90 * k), width=max(1, int(2 * s)))
+        d.line([(cx - rw * 0.72, cy), (cx + rw * 0.72, cy)], fill=self._rgba(gold_dark, 100 * k), width=max(1, int(2 * s)))
+        d.rounded_rectangle((cx - rw * 0.4, cy + rh - 2 * s, cx + rw * 0.4, cy + rh + 6 * s), radius=2 * s, fill=self._rgba(gold_dark, 190 * k))
+        for i in range(-2, 3):
+            d.line([(cx + i * 3.2 * s, cy + rh + 6 * s), (cx + i * 4.2 * s, cy + rh + 26 * s)], fill=self._rgba(gold, 150 * k), width=max(1, int(2 * s)))
+
+    def _pattern_earth(self, d: ImageDraw.ImageDraw, L: Layout, gold: RGBA, gold_light: RGBA, gold_dark: RGBA, k: float, sp: float) -> None:
+        """토(土) — 위·아래 기와지붕 처마 띠와 아래쪽 겹겹의 산수 능선."""
+        W, H = self.width, self.height
+
+        def eave(y: int, flip: int) -> None:
+            step = max(56, int(90 * sp))
+            d.line([(0, y), (W, y)], fill=self._rgba(gold, 70 * k), width=4)
+            d.line([(0, y + flip * 9), (W, y + flip * 9)], fill=self._rgba(gold_dark, 72 * k), width=3)
+            for x in range(-step // 2, W + step, step):
+                box = (x, y - 34, x + step - 12, y + 12) if flip > 0 else (x, y - 12, x + step - 12, y + 34)
+                d.arc(box, 180, 360, fill=self._rgba(gold_light, 76 * k), width=4)
+                d.arc(box, 0, 180, fill=self._rgba(gold_dark, 54 * k), width=2)
+                d.line([(x + 6, y + flip * 4), (x + 6, y + flip * 16)], fill=self._rgba(gold_dark, 50 * k), width=2)
+
+        eave(48, 1)
+        eave(H - 48, -1)
+        # 산수 능선 — 아래쪽에 겹겹이 이어지는 산등성이
+        ridges = [(0.68, 120, 2.6, 38, 0.4, 22), (0.76, 140, 3.4, 34, 1.7, 30), (0.84, 110, 2.9, 30, 3.1, 40), (0.92, 90, 4.1, 26, 0.9, 52)]
+        for base_frac, amp, freq, fill_a, phase, line_a in ridges:
+            pts: list[tuple[float, float]] = []
+            for x in range(-40, W + 60, 24):
+                t = x / W * math.pi * 2.0
+                y = H * base_frac - amp * (0.5 + 0.5 * math.sin(t * freq + phase)) - amp * 0.22 * math.sin(t * freq * 2.3 + phase * 1.4)
+                pts.append((x, y))
+            poly = pts + [(W + 60, H + 40), (-40, H + 40)]
+            d.polygon(poly, fill=self._rgba(gold_dark, fill_a * k))
+            d.line(pts, fill=self._rgba(gold_light, line_a * 2.0 * k), width=4, joint="curve")
+            d.line([(px, py + 6) for px, py in pts], fill=self._rgba(gold_dark, line_a * k), width=2)
+        # 능선 위 작은 소나무/들풀 표시
+        for j in range(16):
+            x = 70 + ((j * 197) % max(1, W - 140))
+            y = H * 0.86 - 26 * math.sin((x / W) * 2 * math.pi * 2.6 + 0.4)
+            d.line([(x, y), (x, y - 14)], fill=self._rgba(gold_dark, 60 * k), width=2)
+            d.ellipse((x - 8, y - 26, x + 8, y - 12), outline=self._rgba(gold_dark, 55 * k), width=2)
+
+    def _pattern_metal(self, pat: Image.Image, d: ImageDraw.ImageDraw, L: Layout, gold: RGBA, gold_light: RGBA, gold_dark: RGBA, sparkle: RGBA, cloud_fill: RGBA, cloud_outline: RGBA, k: float, sp: float) -> None:
+        """금(金) — 위쪽 가운데 보름달과 구름, 별."""
+        W, H = self.width, self.height
+        cx, my, mr = L.cx, 150.0, 98.0
+        for rr in range(int(mr + 76), int(mr), -8):
+            d.ellipse((cx - rr, my - rr, cx + rr, my + rr), fill=(255, 246, 220, int(9 * k)))
+        d.ellipse((cx - mr, my - mr, cx + mr, my + mr), fill=(255, 245, 214, int(64 * k)), outline=self._rgba(gold, 128 * k), width=3)
+        d.ellipse((cx - mr + 14, my - mr + 14, cx + mr - 14, my + mr - 14), outline=self._rgba(gold_light, 60 * k), width=2)
+        for dx, dy, r in ((-34, -18, 17), (22, -28, 11), (30, 26, 20), (-16, 30, 9)):
+            d.ellipse((cx + dx - r, my + dy - r, cx + dx + r, my + dy + r), fill=self._rgba(gold, 30 * k))
+        # 구름 — 달을 스치는 긴 구름과 화면 곳곳의 작은 구름
+        cfill = self._rgba(cloud_fill, 70 * k)
+        cout = self._rgba(cloud_outline, 90 * k)
+        for gx, gy, gw in ((cx - 210, 118, 190), (cx + 235, 186, 220), (150, H - 120, 150), (W - 170, H - 180, 170), (W * 0.3, H * 0.58, 130), (W * 0.72, H * 0.66, 150)):
+            self._draw_cloud(pat, int(gx), int(gy), int(gw * sp), cfill, cout)
+        d = ImageDraw.Draw(pat)
+        # 별
+        stars = []
+        for j in range(22):
+            x = 60 + ((j * 149) % max(1, W - 120))
+            y = 40 + ((j * 97) % 190) if j < 10 else 260 + ((j * 283) % max(1, H - 520))
+            r = 5 if j % 3 else 8
+            stars.append((x, y, r))
+        for sx, sy, sr in stars:
+            self._draw_sparkle(d, int(sx), int(sy), sr, self._rgba(gold_light, 170 * k))
+            d.ellipse((sx - 1.6, sy - 1.6, sx + 1.6, sy + 1.6), fill=(255, 255, 255, int(190 * k)))
+
+    def _pattern_water(self, d: ImageDraw.ImageDraw, L: Layout, gold: RGBA, gold_light: RGBA, gold_dark: RGBA, sparkle: RGBA, k: float, sp: float) -> None:
+        """수(水) — 아래쪽 절반의 물결과 위쪽 밤하늘의 별빛."""
+        W, H = self.width, self.height
+        waves = [
+            (0.60, 15, 300, 30, 3), (0.66, 19, 340, 34, 3), (0.72, 15, 280, 38, 4),
+            (0.78, 21, 360, 42, 4), (0.84, 17, 300, 46, 4), (0.90, 21, 340, 52, 5), (0.96, 14, 260, 46, 4),
+        ]
+        for i, (base_frac, amp, wavelength, alpha, width) in enumerate(waves):
+            wl = wavelength * sp
+            pts = []
+            for x in range(-20, W + 40, 18):
+                y = H * base_frac + amp * math.sin((x / wl + i * 0.37) * 2 * math.pi) + amp * 0.35 * math.sin((x / (wl * 0.45) + i * 0.6) * 2 * math.pi)
+                pts.append((x, y))
+            if base_frac >= 0.82:
+                d.line([(px, py + 5) for px, py in pts], fill=self._rgba(gold_dark, alpha * 0.78 * k), width=3, joint="curve")
+            d.line(pts, fill=self._rgba(gold_light, alpha * k), width=width, joint="curve")
+            if i % 2 == 0:
+                for px, py in pts[4::9]:
+                    d.arc((px - 10, py - 12, px + 10, py + 2), 200, 340, fill=self._rgba(gold, 90 * k), width=2)
+        # 별빛 — 위쪽과 화면 곳곳의 점별·반짝임
+        for j in range(30):
+            x = 54 + ((j * 163) % max(1, W - 108))
+            y = 36 + ((j * 89) % 205) if j < 14 else 260 + ((j * 311) % max(1, H - 520))
+            if j % 4 == 0:
+                self._draw_sparkle(d, int(x), int(y), 7, self._rgba(sparkle, 185 * k))
+            else:
+                rr = 1.6 + (j % 3) * 0.9
+                d.ellipse((x - rr, y - rr, x + rr, y + rr), fill=(255, 252, 238, int(150 * k)))
+
     def _build_background(self) -> Image.Image:
         W, H = self.width, self.height
         if self.template_path is not None:
@@ -541,12 +801,11 @@ class SceneRenderer:
         gold_light = hex_rgba(self.theme.color("gold_light", "#FFE9B4"))
         gold_dark = hex_rgba(self.theme.color("gold_dark", "#A56E26"))
         L = self.layout
-
-        # 2) 은은한 동심원 물결 무늬 (전통 창호지 느낌)
         cx = L.cx
-        for i, radius in enumerate(range(360, 1500, 78)):
-            alpha = 16 if i % 2 == 0 else 10
-            d.ellipse((cx - radius, -260 - radius // 2, cx + radius, -260 + radius * 3 // 2), outline=(255, 214, 150, alpha), width=3)
+
+        # 2) 오행 5종 배경 무늬(목=대나무·화=창살과 등불·토=기와지붕과 산수·금=보름달과 구름·수=물결과 별빛)
+        #    + 천간 음양 변주(양간=환한 톤·음간=깊고 묵직한 톤) — 테마 색·무늬가 날짜별로 실제로 달라진다.
+        bg = Image.alpha_composite(bg, self._build_element_pattern_layer())
 
         # 3) 금색 전통 테두리 + 모서리 격자 문양
         fx0, fy0, fx1, fy1 = L.frame

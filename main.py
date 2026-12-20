@@ -121,7 +121,12 @@ def themed(theme: Theme, target, args: argparse.Namespace) -> Theme:
     element = resolved.get("resolved_element")
     if element:
         meta = ELEMENT_META[str(element)]
-        log.info("배경 테마: %s(%s) — %s (theme_mode=%s)", meta["ko"], meta["hanja"], meta["tone"], mode)
+        pol = str(resolved.get("resolved_polarity_label", "") or "")
+        log.info(
+            "배경 테마: %s(%s) · %s — %s %s (theme_mode=%s)",
+            meta["ko"], meta["hanja"], pol or "-", meta["tone"],
+            resolved.get("resolved_polarity_tone", ""), mode,
+        )
     else:
         log.info("배경 테마: theme.json colors 그대로 (theme_mode=%s)", mode)
     lang = getattr(args, "lang", "ko") or "ko"
@@ -206,7 +211,7 @@ def cmd_generate(args: argparse.Namespace) -> int:
     print(f"날짜      : {day.date_label} ({day.iso_date})")
     if day.day_ganji:
         print(f"일진      : {day.day_ganji} · 오행 {renderer.element_label}")
-    print(f"배경 테마 : {theme.get('resolved_element_label', '-')} {theme.get('resolved_element_tone', '')}".rstrip())
+    print(f"배경 테마 : {theme.get('resolved_element_label', '-')} {theme.get('resolved_polarity_label', '')} {theme.get('resolved_element_tone', '')}".rstrip())
     print(f"오늘의 팁 : {day.daily_tip}")
     print(f"나레이션 대본: {day.narration_script}")
     for f in day.fortunes:

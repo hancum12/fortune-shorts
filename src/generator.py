@@ -35,7 +35,7 @@ from .ganji import (
     western_relations,
     zodiac_relation,
 )
-from .loader import FortuneSource, validate_fortunes
+from .loader import MAX_LINE_CHARS, FortuneSource, validate_fortunes
 from .models import (
     EN_SIGN_INFOS,
     ZODIAC_INFOS,
