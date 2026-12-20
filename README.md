@@ -70,7 +70,7 @@
 | 나레이션 | `edge-tts` `en-US-JennyNeural` (+5%) · 고정 CTA `assets/narration_cta_en.mp3` |
 | 유튜브 쇼츠 복붙 양식 | 제목 `Dec 20 · Sun · Today's Zodiac Horoscope | Aries~Pisces #zodiac #horoscope #shorts` · 해시태그 `#zodiac #horoscope #astrology #dailyhoroscope #Shorts` · 영어 설명·고정 댓글 |
 
-> 글로벌 버전의 복붙 양식은 **유튜브 쇼츠 전용**이며 틱톡·더우인 문구/해시태그(`#fyp` 등)는 넣지 않습니다.
+> 글로벌 버전의 복붙 양식은 **유튜브 쇼츠 전용**으로만 구성하며, 다른 플랫폼용 문구·해시태그는 넣지 않습니다.
 
 ### Python CLI 사용법
 
