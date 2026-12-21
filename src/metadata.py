@@ -116,21 +116,29 @@ def build_hashtags(day: FortuneDay, lang: str | None = None) -> list[str]:
 
 
 def build_description(day: FortuneDay, hashtags: list[str], lang: str | None = None) -> str:
-    """설명 & 해시태그 (3줄 블록)."""
+    """설명 & 해시태그 블록. ko는 설명 끝·해시태그 앞에 운명당 링크 문구가 들어간다."""
     lang = _meta_lang(day, lang)
     cfg = langs.METADATA_CONFIG[lang]
     fields = _fmt_fields(day, lang)
     lines = [
         str(cfg["desc1"]).format(**fields),
         str(cfg["desc2"]).format(**fields),
-        " ".join(hashtags),
     ]
+    link_block = str(cfg.get("link_block") or "").strip()
+    if link_block:
+        lines += ["", link_block.format(**fields), ""]
+    lines.append(" ".join(hashtags))
     return "\n".join(lines)[:YOUTUBE_DESC_MAX]
 
 
 def build_pinned_comment(lang: str | None = None) -> str:
     lang = langs.normalize_lang(lang or "ko")
-    return str(langs.METADATA_CONFIG[lang]["pinned"])
+    cfg = langs.METADATA_CONFIG[lang]
+    comment = str(cfg["pinned"])
+    link_block = str(cfg.get("link_block") or "").strip()
+    if link_block:
+        comment = f"{comment}\n\n{link_block}"
+    return comment
 
 
 def build_metadata(day: FortuneDay, theme: Theme | None = None, lang: str | None = None) -> VideoMetadata:

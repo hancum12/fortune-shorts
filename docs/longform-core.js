@@ -701,6 +701,8 @@
     return lines.join('\n');
   }
 
+  const UNMYEONGDANG_LINK_BLOCK = '👉 내 생년월일로 동자님께 무료 사주·삼재 풀이 직접 받아보기 (운명당)\nhttps://hancum12.github.io/unmyeongdang/';
+
   function buildYoutubeMeta(pack, chapters, durations) {
     const g = pack.ganji;
     const dur = Array.isArray(durations) && durations.length === chapters.length ? durations : chapters.map(() => 15);
@@ -731,10 +733,13 @@
       ...stamps,
       '',
       '일진과 12띠 전통 상성으로 계산한 재미와 참고용 콘텐츠입니다. 오늘도 따뜻한 하루 보내세요!',
+      '',
+      UNMYEONGDANG_LINK_BLOCK,
+      '',
       hashtags.join(' '),
     ];
     const description = descLines.join('\n').slice(0, 5000);
-    const comment = '오늘 내 띠는 대길인가요, 조심인가요? 댓글에 띠와 함께 "복 받아 갑니다!" 남겨 주시면 기분 좋은 일이 찾아올 거예요 🧧';
+    const comment = '오늘 내 띠는 대길인가요, 조심인가요? 댓글에 띠와 함께 "복 받아 갑니다!" 남겨 주시면 기분 좋은 일이 찾아올 거예요 🧧\n\n' + UNMYEONGDANG_LINK_BLOCK;
     const text = [
       '[제목]', title, '',
       '[설명]', description, '',

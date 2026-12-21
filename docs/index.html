@@ -390,9 +390,9 @@
 <div class="toast" id="toast"></div>
 
 <!-- 롱폼 스튜디오와 공유하는 코어 (일진·상성·롱폼 대본 빌더) -->
-<script src="./longform-core.js?v=3"></script>
+<script src="./longform-core.js?v=4"></script>
 <!-- 글로벌 3개국(ko/zh/en) 문구·규칙 데이터 (python3 -m src.export_web_i18n 로 생성) -->
-<script src="./i18n-data.js?v=1"></script>
+<script src="./i18n-data.js?v=2"></script>
 <!-- mp4-muxer 5.1.3 (로컬 번들 — 외부 CDN 장애 없이 GitHub Pages에서 직접 로드) -->
 <script src="./vendor/mp4-muxer.min.js"></script>
 <script>
@@ -3919,6 +3919,7 @@ function shareVideoFile(){
    ko(운세복주머니) · zh(今日生肖运势) · en(TODAY'S ZODIAC) 모두 유튜브 쇼츠 전용 양식만 쓴다. */
 const META_BRAND = '운세복주머니';
 const META_PINNED_COMMENT = '오늘 내 띠 운세는 어떠셨나요? 댓글에 띠와 함께 "복 받아 갑니다!" 남겨주시면 기분 좋은 하루가 찾아올 거예요 🧧';
+const META_LINK_BLOCK = '👉 내 생년월일로 동자님께 무료 사주·삼재 풀이 직접 받아보기 (운명당)\nhttps://hancum12.github.io/unmyeongdang/';
 function metaConfigOf(lang){
   const meta = (I18N && I18N.metadata) || {};
   return meta[lang] || meta.ko || {
@@ -3927,6 +3928,7 @@ function metaConfigOf(lang){
     hashtags: ['#오늘의운세', '#띠별운세', '{month}월운세', '#운세복주머니', '#쇼츠', '#매일운세'],
     desc1: '{date_label}, {brand}에서 오늘의 띠별 운세를 전해 드립니다.',
     desc2: '출생연도는 입춘 이후 기준이며, 기분 좋은 하루를 위한 가벼운 참고로 봐 주세요.',
+    linkBlock: META_LINK_BLOCK,
     pinned: META_PINNED_COMMENT,
     extraTags: ['12띠운세', '오늘운세', '운세풀이', '{date_label} 운세', 'shorts', '쇼츠'],
   };
@@ -3954,9 +3956,13 @@ function buildMetadataParts(){
     const h = fmtMeta(raw, fields);
     if (h && !hashtags.includes(h)) hashtags.push(h);
   }
-  const descLines = [fmtMeta(cfg.desc1, fields), fmtMeta(cfg.desc2, fields), hashtags.join(' ')];
+  const linkBlock = String(cfg.linkBlock || cfg.link_block || '').trim(); // ko 설정에만 있음 — zh/en은 빈 값
+  const descLines = [fmtMeta(cfg.desc1, fields), fmtMeta(cfg.desc2, fields)];
+  if (linkBlock) descLines.push('', fmtMeta(linkBlock, fields), '');
+  descLines.push(hashtags.join(' '));
   const description = descLines.join('\n').slice(0, 5000);
-  const comment = cfg.pinned || META_PINNED_COMMENT;
+  let comment = cfg.pinned || META_PINNED_COMMENT;
+  if (linkBlock) comment = `${comment}\n\n${fmtMeta(linkBlock, fields)}`;
 
   const tagCandidates = [...hashtags.map(h => h.replace(/^#+/, '')), ...(cfg.extraTags || cfg.extra_tags || []).map(t => fmtMeta(t, fields))];
   const tags = [];
