@@ -344,7 +344,7 @@ def _build_prompt_ko(target: date, g: DayGanji, relations: list[ZodiacRelation])
         "이모지/영문/따옴표 금지.\n"
         "6) narration_script: 쇼츠 인트로에서 읽을 낭독용 대본. "
         "'12월 19일 토요일, 오늘은 정묘일이에요. 따뜻한 불기운이 도는 토끼의 날이라 토끼띠와 양띠, 개띠, 돼지띠가 특히 좋습니다. "
-        "{daily_tip} 내 띠를 찾으셨다면 화면을 두 번 눌러 복 받아 가세요!' 와 같은 형식으로, "
+        "{daily_tip} 두 번 톡톡 누르고, 무료 사주는 고정 댓글 운명당에서 받아 보세요!' 와 같은 형식으로, "
         "날짜·일진·오행·가장 좋은(○ 대길) 띠·daily_tip·마무리 CTA를 자연스러운 구어체로 담습니다. 따옴표 금지.\n"
         "7) 출력은 아래 JSON 스키마와 정확히 같은 JSON 객체 하나만 출력합니다. icon은 위에서 확정된 등급을 그대로 적습니다.\n"
         '{"daily_tip":"...","narration_script":"...","fortunes":[{"zodiac":"쥐띠","text":"첫째 줄\\n둘째 줄","icon":"○"}, ...]}'
@@ -655,7 +655,7 @@ class LLMFortuneSource(FortuneSource):
                 cta_add = banks.EN_NARRATION_CTA
             else:
                 ok_script = is_usable_narration_script(llm_script, lang) and g.name in llm_script and 30 <= len(llm_script) <= 130
-                cta_ok = ("복 받아" in llm_script) or ("두 번" in llm_script)
+                cta_ok = ("복 받아" in llm_script) or ("두 번" in llm_script) or ("운명당" in llm_script)
                 cta_add = NARRATION_CTA
             if ok_script:
                 narration_script = llm_script if cta_ok else f"{llm_script} {cta_add}"

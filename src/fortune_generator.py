@@ -18,8 +18,8 @@ from . import langs
 from . import langs_banks as banks
 from .ganji import DayGanji, all_relations, day_ganji, western_relations
 
-# 하루의 낭독 대본 마무리 문구(모든 날짜 공통 CTA)
-NARRATION_CTA = "내 띠를 찾으셨다면 화면을 두 번 눌러 복 받아 가세요!"
+# 하루의 낭독 대본 마무리 문구(모든 날짜 공통 CTA — 아웃트로 고정 CTA 나레이션 narration_cta.mp3와 같은 문구)
+NARRATION_CTA = "두 번 톡톡 누르고, 무료 사주는 고정 댓글 운명당에서 받아 보세요!"
 # 5~8초 분량의 아주 짧은 대본용 마무리 멘트
 NARRATION_CTA_SHORT = "내 띠를 찾으면 두 번 눌러 주세요!"
 
