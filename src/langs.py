@@ -383,7 +383,7 @@ METADATA_CONFIG: dict[str, dict[str, Any]] = {
     "ko": {
         "brand": "운세복주머니",
         "title_suffix": "오늘의 띠별 운세 | 쥐띠~돼지띠 #오늘의운세 #띠별운세",
-        "hashtags": ["#오늘의운세", "#띠별운세", "{month}월운세", "#운세복주머니", "#쇼츠", "#매일운세"],
+        "hashtags": ["#오늘의운세", "#띠별운세", "#{month}월운세", "#운세복주머니", "#쇼츠", "#매일운세"],
         "desc1": "{date_label}, {brand}에서 오늘의 띠별 운세를 전해 드립니다.",
         "desc2": "출생연도는 입춘 이후 기준이며, 기분 좋은 하루를 위한 가벼운 참고로 봐 주세요.",
         "link_block": "👉 내 생년월일로 동자님께 무료 사주·삼재 풀이 직접 받아보기 (운명당)\nhttps://hancum12.github.io/unmyeongdang/",

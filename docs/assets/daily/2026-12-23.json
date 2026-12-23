@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-23",
+  "date_label": "12월 23일 수요일",
+  "day_ganji": "신미(辛未)일 · 양의 날",
+  "ganji_name": "신미일",
+  "ganji_hanja": "辛未",
+  "element": "metal",
+  "element_ko": "금",
+  "element_hanja": "金",
+  "element_label": "금(金)",
+  "daily_tip": "차가운 쇠 기운이 감도는 신미일이에요. 따뜻한 차 한 잔으로 몸을 녹이고 차분하게 하루 일정을 정리해 보세요.",
+  "narration_script": "12월 23일 수요일, 오늘은 신미일이에요. 단단한 쇠기운이 도는 양의 날이라 토끼띠와 말띠, 양띠, 돼지띠가 특히 좋습니다. 따뜻한 차 한 잔으로 몸을 녹이고 차분하게 하루 일정을 정리해 보시고, 두 번 톡톡 누르고, 무료 사주는 고정 댓글 운명당에서 받아 보세요!",
+  "narration_script_short": "12월 23일 수요일, 신미일이에요. 토끼·말·양·돼지띠가 특히 좋아요. 내 띠를 찾으면 두 번 눌러 주세요!",
+  "audio": "./assets/daily/2026-12-23.mp3",
+  "voice": "ko-KR-SunHiNeural",
+  "provider": "edge",
+  "duration_sec": 19.344,
+  "generated_at": "2026-12-23T02:38:34"
+}
