@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-25",
+  "date_label": "12월 25일 금요일",
+  "day_ganji": "계유(癸酉)일 · 닭의 날",
+  "ganji_name": "계유일",
+  "ganji_hanja": "癸酉",
+  "element": "water",
+  "element_ko": "수",
+  "element_hanja": "水",
+  "element_label": "수(水)",
+  "daily_tip": "차가운 물 기운이 흐르는 성탄절이니 몸을 따뜻하게 감싸주세요. 들뜬 분위기 속에서도 차분히 주변을 살피면 복이 옵니다.",
+  "narration_script": "12월 25일 금요일, 오늘은 계유일이에요. 맑은 물기운이 도는 닭의 날이라 소띠와 용띠, 뱀띠, 닭띠가 특히 좋습니다. 들뜬 분위기 속에서도 차분히 주변을 살피면 복이 옵니다, 두 번 톡톡 누르고, 무료 사주는 고정 댓글 운명당에서 받아 보세요!",
+  "narration_script_short": "12월 25일 금요일, 계유일이에요. 소·용·뱀·닭띠가 특히 좋아요. 내 띠를 찾으면 두 번 눌러 주세요!",
+  "audio": "./assets/daily/2026-12-25.mp3",
+  "voice": "ko-KR-SunHiNeural",
+  "provider": "edge",
+  "duration_sec": 18.744,
+  "generated_at": "2026-12-24T08:46:48"
+}

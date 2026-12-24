@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-26",
+  "date_label": "12월 26일 토요일",
+  "day_ganji": "갑술(甲戌)일 · 개의 날",
+  "ganji_name": "갑술일",
+  "ganji_hanja": "甲戌",
+  "element": "wood",
+  "element_ko": "목",
+  "element_hanja": "木",
+  "element_label": "목(木)",
+  "daily_tip": "갑술일인 오늘은 곧은 나무와 든든한 흙의 기운이 함께해요. 연말의 분주함을 잠시 내려놓고 따뜻한 차 한잔으로 여유를 찾아보세요.",
+  "narration_script": "12월 26일 토요일, 오늘은 갑술일이에요. 싱그러운 나무 기운이 도는 개의 날이라 호랑이띠와 토끼띠, 말띠, 개띠가 특히 좋습니다. 연말의 분주함을 잠시 내려놓고 따뜻한 차 한잔으로 여유를 찾아보시고, 두 번 톡톡 누르고, 무료 사주는 고정 댓글 운명당에서 받아 보세요!",
+  "narration_script_short": "12월 26일 토요일, 갑술일이에요. 호랑이·토끼·말·개띠가 특히 좋아요. 내 띠를 찾으면 두 번 눌러 주세요!",
+  "audio": "./assets/daily/2026-12-26.mp3",
+  "voice": "ko-KR-SunHiNeural",
+  "provider": "edge",
+  "duration_sec": 20.304,
+  "generated_at": "2026-12-24T10:52:54"
+}

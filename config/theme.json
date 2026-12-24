@@ -120,6 +120,13 @@
   "hashtags": ["#오늘의운세", "#띠별운세", "#운세복주머니", "#쇼츠", "#매일운세"],
   "audio": {
     "bgm": "assets/bgm_calm.mp3",
+    "bgm_by_element": {
+      "wood": "assets/bgm_wood.mp3",
+      "fire": "assets/bgm_fire.mp3",
+      "earth": "assets/bgm_earth.mp3",
+      "metal": "assets/bgm_metal.mp3",
+      "water": "assets/bgm_water.mp3"
+    },
     "bgm_volume": 0.14,
     "bgm_fade_in_sec": 0.4,
     "bgm_fade_out_sec": 1.2,

@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-24",
+  "date_label": "12월 24일 목요일",
+  "day_ganji": "임신(壬申)일 · 원숭이의 날",
+  "ganji_name": "임신일",
+  "ganji_hanja": "壬申",
+  "element": "water",
+  "element_ko": "수",
+  "element_hanja": "水",
+  "element_label": "수(水)",
+  "daily_tip": "차가운 물 기운이 흐르는 원숭이날이에요. 따뜻한 차 한잔으로 속을 달래고 여유롭게 하루를 열어보세요.",
+  "narration_script": "12월 24일 목요일, 오늘은 임신일이에요. 맑은 물기운이 도는 원숭이의 날이라 쥐띠와 용띠, 뱀띠, 원숭이띠가 특히 좋습니다. 따뜻한 차 한잔으로 속을 달래고 여유롭게 하루를 열어보시고, 두 번 톡톡 누르고, 무료 사주는 고정 댓글 운명당에서 받아 보세요!",
+  "narration_script_short": "12월 24일 목요일, 임신일이에요. 쥐·용·뱀·원숭이띠가 특히 좋아요. 내 띠를 찾으면 두 번 눌러 주세요!",
+  "audio": "./assets/daily/2026-12-24.mp3",
+  "voice": "ko-KR-SunHiNeural",
+  "provider": "edge",
+  "duration_sec": 19.128,
+  "generated_at": "2026-12-23T11:56:02"
+}

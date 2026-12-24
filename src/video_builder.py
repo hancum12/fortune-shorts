@@ -20,6 +20,36 @@ from .theme import Theme
 
 logger = logging.getLogger(__name__)
 
+# 일진 천간 오행별 전용 BGM — 파일이 없으면 theme.json audio.bgm(bgm_calm.mp3)으로 폴백
+ELEMENT_BGM_FILES: dict[str, str] = {
+    "wood": "assets/bgm_wood.mp3",
+    "fire": "assets/bgm_fire.mp3",
+    "earth": "assets/bgm_earth.mp3",
+    "metal": "assets/bgm_metal.mp3",
+    "water": "assets/bgm_water.mp3",
+}
+
+
+def resolve_default_bgm(day: FortuneDay | None, theme: Theme, audio_cfg: dict[str, Any] | None = None) -> Path | None:
+    """그날 일진 천간 오행(wood|fire|earth|metal|water)에 맞는 전용 BGM을 고른다.
+
+    audio.bgm_by_element(없으면 ELEMENT_BGM_FILES)에서 오행별 파일을 찾아 존재하면 그 파일을,
+    파일이 없거나 오행을 알 수 없으면 테마 기본 audio.bgm(bgm_calm.mp3)을 돌려준다.
+    """
+    cfg = audio_cfg if audio_cfg is not None else (theme.get("audio", {}) or {})
+    fallback_raw = str(cfg.get("bgm", "") or "").strip()
+    fallback = theme.resolve_path(fallback_raw) if fallback_raw else None
+    element = str(getattr(day, "element", "") or "").strip().lower()
+    mapping = cfg.get("bgm_by_element")
+    if not isinstance(mapping, dict) or not mapping:
+        mapping = ELEMENT_BGM_FILES
+    rel = str(mapping.get(element, "") or "").strip()
+    if rel:
+        cand = theme.resolve_path(rel)
+        if cand is not None and cand.exists():
+            return cand
+    return fallback
+
 
 @dataclass
 class FFmpegInfo:
@@ -367,7 +397,7 @@ def build_video(
     elif bgm:
         bgm_path = Path(bgm)
     else:
-        bgm_path = theme.resolve_path(str(audio_cfg.get("bgm", "") or "") if audio_cfg.get("bgm") else None)
+        bgm_path = resolve_default_bgm(day, theme, audio_cfg)
     sfx_path: Path | None = Path(sfx) if sfx else theme.resolve_path(str(audio_cfg.get("sfx", "") or "") if audio_cfg.get("sfx") else None)
     narr_cfg = audio_cfg.get("narration_path", audio_cfg.get("narration", ""))
     if narration is False:
@@ -546,7 +576,7 @@ def build_video(
         renderer.width, renderer.height, renderer.fps, renderer.total_duration, renderer.total_frames, audio_mode,
     )
     if bgm_path:
-        log.info("  BGM: %s (volume=%.2f)", bgm_path, float(audio_cfg.get("bgm_volume", 0.14)))
+        log.info("  BGM: %s (volume=%.2f, 오행=%s)", bgm_path, float(audio_cfg.get("bgm_volume", 0.14)), getattr(day, "element", "-") or "-")
     for tr in narration_tracks:
         slots = ", ".join(
             f"{d:.2f}초에 시작 → {min(renderer.total_duration, d + (daily_dur if tr['label'] == 'daily' else narration_dur)):.2f}초에 끝"
