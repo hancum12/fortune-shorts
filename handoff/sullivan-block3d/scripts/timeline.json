@@ -1,0 +1,166 @@
+{
+ "lead": 0.5,
+ "lines": [
+  {
+   "key": "s1a",
+   "text": "반짝반짝, 장난감 같은 작은 마을.",
+   "scene": "1",
+   "speaker": "narr",
+   "start": 0.5,
+   "end": 3.658
+  },
+  {
+   "key": "s1b",
+   "text": "이 소녀는 누구일까요?",
+   "scene": "1",
+   "speaker": "narr",
+   "start": 3.938,
+   "end": 5.656
+  },
+  {
+   "key": "s2a",
+   "text": "1876년, 엄마를 잃고 아빠와 헤어진 열 살 애니는 동생 지미와 벽돌집에 왔어요.",
+   "scene": "2",
+   "speaker": "narr",
+   "start": 7.206,
+   "end": 14.516
+  },
+  {
+   "key": "s2b",
+   "text": "하지만 지미마저 하늘나라로 떠나고, <sigh> 애니는 혼자 남았어요.",
+   "scene": "2",
+   "speaker": "narr",
+   "start": 14.796,
+   "end": 19.885
+  },
+  {
+   "key": "s3a",
+   "text": "그때, 다정한 매기 이모가 애니를 꼬옥 안아 주었어요.",
+   "scene": "3",
+   "speaker": "narr",
+   "start": 20.435,
+   "end": 24.225
+  },
+  {
+   "key": "s3b",
+   "text": "작은 도서관에서 친구들이 책을 읽어 주자, 애니의 눈이 반짝였어요.",
+   "scene": "3",
+   "speaker": "narr",
+   "start": 24.505,
+   "end": 29.429
+  },
+  {
+   "key": "s4a",
+   "text": "어느 날, 앞이 보이지 않는 친구가 속삭였어요.",
+   "scene": "4",
+   "speaker": "narr",
+   "start": 29.979,
+   "end": 33.439
+  },
+  {
+   "key": "s4F",
+   "text": "눈이 안 보여도 공부할 수 있는 학교가 있대!",
+   "scene": "4",
+   "speaker": "friend",
+   "start": 33.719,
+   "end": 36.247
+  },
+  {
+   "key": "s4b",
+   "text": "그 순간, 애니 머릿속에 반짝! 노란 별이 떠올랐어요.",
+   "scene": "4",
+   "speaker": "narr",
+   "start": 36.527,
+   "end": 40.498
+  },
+  {
+   "key": "s5a",
+   "text": "1880년, 양복 입은 아저씨들이 집을 둘러보러 왔어요.",
+   "scene": "5",
+   "speaker": "narr",
+   "start": 41.048,
+   "end": 45.954
+  },
+  {
+   "key": "s5b",
+   "text": "돌아가려는 순간, 열네 살 애니가 용기를 냈어요.",
+   "scene": "5",
+   "speaker": "narr",
+   "start": 46.234,
+   "end": 49.402
+  },
+  {
+   "key": "s6a",
+   "text": "문이 닫히기 직전! <short pause> 애니가 손을 번쩍 들고 외쳤습니다.",
+   "scene": "6",
+   "speaker": "narr",
+   "start": 49.952,
+   "end": 54.09
+  },
+  {
+   "key": "s6A",
+   "text": "저, 학교에 가고 싶습니다!",
+   "scene": "6",
+   "speaker": "annie",
+   "start": 54.37,
+   "end": 56.345
+  },
+  {
+   "key": "s6b",
+   "text": "깜짝 놀란 아저씨들은, 이내 따뜻하게 웃어 주었어요.",
+   "scene": "6",
+   "speaker": "narr",
+   "start": 56.625,
+   "end": 60.098
+  },
+  {
+   "key": "s7a",
+   "text": "꿈에 그리던 퍼킨스 맹학교에 들어간 애니는, 누구보다 열심히 공부했어요.",
+   "scene": "7",
+   "speaker": "narr",
+   "start": 60.648,
+   "end": 65.295
+  },
+  {
+   "key": "s7b",
+   "text": "스무 살, 졸업 모자를 쓰고 수석으로 졸업했습니다!",
+   "scene": "7",
+   "speaker": "narr",
+   "start": 65.575,
+   "end": 68.869
+  },
+  {
+   "key": "s8a",
+   "text": "1887년, 편지 한 통을 받은 애니는 마당으로 걸어갔어요.",
+   "scene": "8",
+   "speaker": "narr",
+   "start": 69.769,
+   "end": 74.935
+  },
+  {
+   "key": "s8b",
+   "text": "일곱 살 아이의 손을 잡아 주었지요.",
+   "scene": "8",
+   "speaker": "narr",
+   "start": 75.215,
+   "end": 77.496
+  },
+  {
+   "key": "s8c",
+   "text": "시원한 물이 손에 닿자, 아이가 환하게 웃었어요.",
+   "scene": "8",
+   "speaker": "narr",
+   "start": 77.776,
+   "end": 81.452
+  },
+  {
+   "key": "s8d",
+   "text": "그 아이는 헬렌 켈러! 이 소녀는 앤 설리번 선생님이었습니다!",
+   "scene": "8",
+   "speaker": "narr",
+   "start": 81.732,
+   "end": 86.084
+  }
+ ],
+ "narration_end": 86.084
+}
